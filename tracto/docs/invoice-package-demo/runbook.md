@@ -2,7 +2,7 @@
 
 Created: 2026-11-30 | Last updated: 2026-11-30
 
-How to prepare, run and show the invoice package demo. The design is in `design.md`, the stories in `stories.md`.
+How to prepare, run and show the invoice package demo. Testing step by step, with every input, output and mail, is in `testing-guide.md`; the design is in `design.md`, the stories in `stories.md`.
 
 ## Once per machine
 
@@ -26,7 +26,8 @@ The billing portal's password in `.env` and in the secret `billing-password` mus
 3. Prove the mail: on the Orchestrator UI, Run now `invoice-mail-test`. A test mail with a PDF arrives in the Outlook mailbox. If the run's reply shows `MAIL_AUTH_FAILED`, check the tenant ID, client ID, the client secret and the `Mail.Send` consent.
 4. Open, side by side: the Orchestrator UI (`http://localhost:4000`), the Outlook inbox, the Gmail inbox, and File Explorer on `C:\InvoiceDemo`.
 5. Close `C:\InvoiceDemo\invoice-config.xlsx` and every workbook under `C:\InvoiceDemo\Runs` in Excel: the sheet service cannot write to an open workbook.
-6. Turn notifications off; leave the machine alone while the robot works.
+6. Only this worktree's browser runtime may run: a browser runtime from another worktree takes invoice jobs and fails them with `POLICY_DENIED`.
+7. Turn notifications off; leave the machine alone while the robot works.
 
 ## The run
 
