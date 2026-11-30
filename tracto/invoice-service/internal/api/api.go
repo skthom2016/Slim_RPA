@@ -33,6 +33,7 @@ func New(s *Server) *Server {
 	s.mux.HandleFunc("POST /mail/test", s.mailTest)
 	if s.Engine != nil {
 		s.RegisterRuns()
+		s.RegisterApproval()
 	}
 	return s
 }
