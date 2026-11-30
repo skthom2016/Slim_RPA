@@ -18,7 +18,7 @@ type dispatchCounts struct {
 
 // Dispatch is flow 2: read each entity's mailbox and file every payment advice.
 func (e *Env) Dispatch(ctx context.Context, b *store.Batch, req Request) {
-	c, err := e.Config()
+	c, err := e.Config(ctx)
 	if err != nil {
 		b.Finish(store.Failed, map[string]any{"error": "CONFIG_UNREADABLE: " + err.Error()})
 		return

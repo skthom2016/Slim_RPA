@@ -29,7 +29,7 @@ type carunCounts struct {
 // CARun is flow 5: download the open invoices and unapplied receipts, match the advices to the bank
 // statement and the invoices, post the receipts and write the reports.
 func (e *Env) CARun(ctx context.Context, b *store.Batch, req Request) {
-	c, err := e.Config()
+	c, err := e.Config(ctx)
 	if err != nil {
 		b.Finish(store.Failed, map[string]any{"error": "CONFIG_UNREADABLE: " + err.Error()})
 		return

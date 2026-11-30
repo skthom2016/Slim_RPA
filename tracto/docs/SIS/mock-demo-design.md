@@ -13,7 +13,7 @@ How the services of the mock demo fit together and the exact calls between them.
 | Mock Fusion | `tracto/sis-mock/mock-fusion` | 5130 | The mock Oracle Fusion reports, upload page and receipts |
 | Demo data | `tracto/sis-mock/demo-data` | none | The scenario file and the generators (PDFs, Fusion XML, configuration workbooks, mail pack) and the mail sender |
 | Extraction service | outside this repository | 8080 | PDF to fields. Called by the SIS service |
-| Sheet service | `tracto/sheet-service` | 5090 | Unchanged; it stays for spreadsheet work |
+| Sheet service | `tracto/sheet-service` | 5090 | Unchanged. The SIS service reads the configuration workbooks (entities, settings, customer aliases) through it; the SIS service writes its own output workbooks itself, because the sheet service cannot yet create a workbook, write typed dates and numbers or append |
 
 Every Go service uses only its own `go.mod`, reads its settings from environment variables and a `.env` file next to the executable or in the working directory (a real environment variable wins), and has a `.env.example` listing every variable with a placeholder. `.env` is git-ignored.
 
@@ -33,7 +33,7 @@ Every Go service uses only its own `go.mod`, reads its settings from environment
 | `SIS_DEMO_ROOT` | integration, sis, demo-data | the run data folder; every file call stays under it |
 | `SIS_PORT` | sis | default 5120 |
 | `SIS_SCHEMA` | sis | schema for the batch, item and run tables (default `sis_demo`) |
-| `INTEGRATION_URL`, `MOCK_FUSION_URL` | sis | the other services' addresses |
+| `INTEGRATION_URL`, `MOCK_FUSION_URL`, `SHEET_SERVICE_URL` | sis | the other services' addresses (the sheet service default is `http://127.0.0.1:5090`) |
 | `EXTRACTION_URL`, `EXTRACTION_PROMPT_ID`, `EXTRACTION_API_KEY` | sis | the extraction service address, the prompt id for payment advices and its key if it needs one |
 | `EXTRACTION_MODE` | sis | `live` or `stub` |
 | `SIS_CONFIG_DIR` | sis | folder of the configuration workbooks (default `tracto/sis-mock/config`) |
@@ -179,4 +179,4 @@ All four take `{date:"yyyy-MM-dd" (default today in the zone), entities:["DEMOIN
 
 ## Test and rehearsal
 
-`go run ./cmd/rehearse` in `tracto/sis-service` builds the three services, starts them on ports 5197 to 5199 with scratch database schemas and a scratch run folder, serves the scenario mails from a local IMAP server, captures the report mails with a local SMTP server, runs the four flows, uploads the scenario to mock Fusion while the bank check retries, and compares the outcome with `demo-data/out/expected.json`. It prints one line per check and exits non-zero when any fails. Credentials in its requests carry a `server` object (host, port, `tls: none`) that points a mailbox at the local servers; the main jobs never set it.
+`go run ./cmd/rehearse` in `tracto/sis-service` starts the sheet service, the integration service, mock Fusion and the SIS service with `go run` (no built executable) on ports 5196 to 5199 with scratch database schemas and a scratch run folder, serves the scenario mails from a local IMAP server, captures the report mails with a local SMTP server, runs the four flows, uploads the scenario to mock Fusion while the bank check retries, and compares the outcome with `demo-data/out/expected.json`. It prints one line per check and exits non-zero when any fails. Credentials in its requests carry a `server` object (host, port, `tls: none`) that points a mailbox at the local servers; the main jobs never set it.

@@ -34,7 +34,8 @@ A start call takes `{"date":"yyyy-MM-dd","entities":["DEMOIN"],"force":false,"cr
 | `internal/mapping` | Extraction result to the 24-column or 15-column table |
 | `internal/integ`, `internal/fusion` | Clients of the integration service and of the Fusion reports |
 | `internal/store` | Batches, kept in memory and written to PostgreSQL |
-| `internal/xl`, `internal/cfg` | Workbook reading and writing, the configuration workbooks |
+| `internal/sheetsvc`, `internal/cfg` | The sheet service client and the configuration workbooks read through it |
+| `internal/xl` | Reads and writes the service's own output workbooks (the sheet service cannot yet create a workbook, write typed cells or append) |
 
 ## Extraction mode
 

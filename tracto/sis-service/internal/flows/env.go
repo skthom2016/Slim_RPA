@@ -16,6 +16,7 @@ import (
 	"tracto/sis-service/internal/integ"
 	"tracto/sis-service/internal/scenario"
 	"tracto/sis-service/internal/settings"
+	"tracto/sis-service/internal/sheetsvc"
 	"tracto/sis-service/internal/store"
 )
 
@@ -49,6 +50,7 @@ func (r *Request) Normalize() {
 type Env struct {
 	S     settings.Settings
 	Integ *integ.Client
+	Sheet *sheetsvc.Client
 	Store *store.Store
 	Log   *slog.Logger
 	Now   func() time.Time
@@ -59,7 +61,7 @@ type Env struct {
 
 // NewEnv returns an Env with the real extractor selection.
 func NewEnv(s settings.Settings, st *store.Store, log *slog.Logger) *Env {
-	e := &Env{S: s, Integ: integ.New(s.IntegrationURL), Store: st, Log: log, Now: time.Now}
+	e := &Env{S: s, Integ: integ.New(s.IntegrationURL), Sheet: sheetsvc.New(s.SheetURL), Store: st, Log: log, Now: time.Now}
 	e.NewExtractor = func(req Request) (extract.Extractor, error) {
 		if s.ExtractionMode == "live" {
 			key := ""
@@ -77,8 +79,10 @@ func NewEnv(s settings.Settings, st *store.Store, log *slog.Logger) *Env {
 	return e
 }
 
-// Config reloads the configuration workbooks.
-func (e *Env) Config() (*cfg.Config, error) { return cfg.Load(e.S.ConfigDir) }
+// Config reads the configuration workbooks through the sheet service.
+func (e *Env) Config(ctx context.Context) (*cfg.Config, error) {
+	return cfg.Load(ctx, e.Sheet, e.S.ConfigDir)
+}
 
 // Day returns the run date: the request's, or today in the service's zone.
 func (e *Env) Day(req Request) (time.Time, error) {

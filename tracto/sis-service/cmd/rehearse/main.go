@@ -1,5 +1,5 @@
 // Command rehearse runs the whole mock demo scenario end to end on test ports and compares the
-// outcome with the expected results of the scenario. It builds and starts the integration service,
+// outcome with the expected results of the scenario. It starts (with go run) the integration service,
 // mock Fusion and the SIS service, serves the scenario mails from local IMAP servers, captures the
 // report mails with a local SMTP server, and stops everything afterwards.
 //
@@ -94,6 +94,7 @@ func main() {
 	tracto, err := findTracto()
 	must(err)
 	_, _ = envfile.Load(filepath.Join(tracto, "sis-service", ".env"))
+	_, _ = envfile.Load(filepath.Join(tracto, "sheet-service", ".env")) // TRACTO_SECRET_KEY for the sheet service
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
 		fatal("DATABASE_URL is not set (tracto/sis-service/.env)")
@@ -107,11 +108,11 @@ func main() {
 	tmp, err := os.MkdirTemp("", "sis-rehearse-")
 	must(err)
 	suffix := fmt.Sprintf("%x", rand.Uint32())
-	schemas := []string{"rehearse_int_" + suffix, "rehearse_fus_" + suffix, "rehearse_sis_" + suffix}
+	schemas := []string{"rehearse_int_" + suffix, "rehearse_fus_" + suffix, "rehearse_sis_" + suffix, "rehearse_sheet_" + suffix}
 	var procs []*exec.Cmd
 	defer func() {
 		for _, p := range procs {
-			_ = p.Process.Kill()
+			_ = exec.Command("taskkill", "/T", "/F", "/PID", fmt.Sprint(p.Process.Pid)).Run()
 			_, _ = p.Process.Wait()
 		}
 		dropSchemas(dbURL, schemas)
@@ -122,47 +123,34 @@ func main() {
 		}
 	}()
 
-	// ---- build and start the three services on test ports ----
-	bin := filepath.Join(tmp, "bin")
-	must(os.MkdirAll(bin, 0o755))
-	build := func(dir, out, pkg string) string {
-		path := filepath.Join(bin, out+".exe")
-		cmd := exec.Command("go", "build", "-o", path, pkg)
-		cmd.Dir = filepath.Join(tracto, dir)
-		if b, err := cmd.CombinedOutput(); err != nil {
-			fatal("build %s failed:\n%s", out, b)
-		}
-		return path
-	}
-	intBin := build("integration-service", "integration-service", ".")
-	fusBin := build("sis-mock", "mock-fusion", "./mock-fusion")
-	sisBin := build("sis-service", "sis-service", ".")
-
-	const intPort, fusPort, sisPort = 5198, 5197, 5199
+	// ---- start the services with go run (no built executable) on test ports ----
+	const intPort, fusPort, sisPort, sheetPort = 5198, 5197, 5199, 5196
 	runRoot := filepath.Join(tmp, "run")
 	fusUser, fusPass := "rehearse", "r-"+hex.EncodeToString([]byte(suffix))
 	cfgDir := filepath.Join(tracto, "sis-mock", "config")
 	outDir := filepath.Join(tracto, "sis-mock", "demo-data", "out")
 
-	start := func(name, path string, env ...string) {
-		cmd := exec.Command(path)
-		cmd.Dir = tmp
+	start := func(name, dir, pkg string, env ...string) {
+		cmd := exec.Command("go", "run", pkg)
+		cmd.Dir = filepath.Join(tracto, dir)
 		cmd.Env = append(os.Environ(), env...)
 		logf, _ := os.Create(filepath.Join(tmp, name+".log"))
 		cmd.Stdout, cmd.Stderr = logf, logf
 		must(cmd.Start())
 		procs = append(procs, cmd)
 	}
-	start("integration", intBin, "INTEGRATION_PORT="+fmt.Sprint(intPort), "DATABASE_URL="+dbURL, "INTEGRATION_SCHEMA="+schemas[0],
+	start("sheet", "sheet-service", ".", "SHEET_SERVICE_PORT="+fmt.Sprint(sheetPort), "DATABASE_URL="+dbURL, "SHEET_SERVICE_SCHEMA="+schemas[3])
+	start("integration", "integration-service", ".", "INTEGRATION_PORT="+fmt.Sprint(intPort), "DATABASE_URL="+dbURL, "INTEGRATION_SCHEMA="+schemas[0],
 		"SIS_DEMO_ROOT="+runRoot, "SIS_TIMEZONE=Asia/Kolkata")
-	start("mockfusion", fusBin, "MOCK_FUSION_PORT="+fmt.Sprint(fusPort), "DATABASE_URL="+dbURL, "MOCK_FUSION_SCHEMA="+schemas[1],
+	start("mockfusion", "sis-mock", "./mock-fusion", "MOCK_FUSION_PORT="+fmt.Sprint(fusPort), "DATABASE_URL="+dbURL, "MOCK_FUSION_SCHEMA="+schemas[1],
 		"FUSION_USER="+fusUser, "FUSION_PASSWORD="+fusPass, "MOCK_FUSION_CONFIG_DIR="+cfgDir, "MOCK_FUSION_SCENARIO_DIR="+filepath.Join(outDir, "fusion"))
-	start("sis", sisBin, "SIS_PORT="+fmt.Sprint(sisPort), "DATABASE_URL="+dbURL, "SIS_SCHEMA="+schemas[2], "SIS_DEMO_ROOT="+runRoot,
+	start("sis", "sis-service", ".", "SIS_PORT="+fmt.Sprint(sisPort), "DATABASE_URL="+dbURL, "SIS_SCHEMA="+schemas[2], "SIS_DEMO_ROOT="+runRoot,
 		"SIS_CONFIG_DIR="+cfgDir, "SIS_SCENARIO="+filepath.Join(tracto, "sis-mock", "demo-data", "scenario.json"), "SIS_DEMO_OUT="+outDir,
-		"INTEGRATION_URL=http://127.0.0.1:"+fmt.Sprint(intPort), "MOCK_FUSION_URL=http://127.0.0.1:"+fmt.Sprint(fusPort),
+		"INTEGRATION_URL=http://127.0.0.1:"+fmt.Sprint(intPort), "SHEET_SERVICE_URL=http://127.0.0.1:"+fmt.Sprint(sheetPort), "MOCK_FUSION_URL=http://127.0.0.1:"+fmt.Sprint(fusPort),
 		"EXTRACTION_MODE=stub", "BANKCHECK_RETRY_SECONDS=2", "SIS_TIMEZONE=Asia/Kolkata")
+	waitHealth(fmt.Sprintf("http://127.0.0.1:%d/health", sheetPort), 240*time.Second)
 	for _, p := range []int{intPort, fusPort, sisPort} {
-		waitHealth(fmt.Sprintf("http://127.0.0.1:%d/healthz", p), 60*time.Second)
+		waitHealth(fmt.Sprintf("http://127.0.0.1:%d/healthz", p), 240*time.Second)
 	}
 
 	// ---- local mail servers: one IMAP server holding both mailboxes, one SMTP capture ----

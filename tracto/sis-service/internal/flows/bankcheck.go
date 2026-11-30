@@ -37,7 +37,7 @@ func (e *Env) retryEvery(c *cfg.Config) time.Duration {
 // BankCheck is flow 1: check which statements have arrived, mail the missing ones, keep checking,
 // and download each statement as soon as all the entity's accounts have one.
 func (e *Env) BankCheck(ctx context.Context, b *store.Batch, req Request) {
-	c, err := e.Config()
+	c, err := e.Config(ctx)
 	if err != nil {
 		b.Finish(store.Failed, map[string]any{"error": "CONFIG_UNREADABLE: " + err.Error()})
 		return

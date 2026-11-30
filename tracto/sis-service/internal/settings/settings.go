@@ -21,6 +21,7 @@ type Settings struct {
 	DemoOutDir     string // SIS_DEMO_OUT: the generated PDFs, hashed by the stub extractor
 	IntegrationURL string
 	FusionURL      string
+	SheetURL       string // the sheet service, which reads the configuration workbooks
 
 	ExtractionURL    string
 	ExtractionPrompt string
@@ -56,6 +57,7 @@ func Load() (Settings, error) {
 		DemoOutDir:       env("SIS_DEMO_OUT", filepath.Join("..", "sis-mock", "demo-data", "out")),
 		IntegrationURL:   env("INTEGRATION_URL", "http://127.0.0.1:5110"),
 		FusionURL:        env("MOCK_FUSION_URL", "http://127.0.0.1:5130"),
+		SheetURL:         env("SHEET_SERVICE_URL", "http://127.0.0.1:5090"),
 		ExtractionURL:    env("EXTRACTION_URL", "http://127.0.0.1:8080"),
 		ExtractionPrompt: env("EXTRACTION_PROMPT_ID", "payment-advice"),
 		ExtractionMode:   env("EXTRACTION_MODE", "stub"),

@@ -27,7 +27,7 @@ type advicePayload struct {
 
 // PAdvice is flow 4: extract every pending PDF and write the standard table.
 func (e *Env) PAdvice(ctx context.Context, b *store.Batch, req Request) {
-	c, err := e.Config()
+	c, err := e.Config(ctx)
 	if err != nil {
 		b.Finish(store.Failed, map[string]any{"error": "CONFIG_UNREADABLE: " + err.Error()})
 		return

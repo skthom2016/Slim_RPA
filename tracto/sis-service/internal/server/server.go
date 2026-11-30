@@ -21,7 +21,7 @@ type Server struct {
 type flow struct {
 	name string
 	run  func(*flows.Env, context.Context, *store.Batch, flows.Request)
-	need func(req flows.Request, e *flows.Env) error // checks the credentials the flow cannot work without
+	need func(ctx context.Context, req flows.Request, e *flows.Env) error // checks the credentials the flow cannot work without
 }
 
 func fail(w http.ResponseWriter, status int, code, msg string) {
@@ -43,7 +43,7 @@ func (s *Server) Handler() http.Handler {
 
 	def := map[string]flow{
 		"/maildispatch/start": {"maildispatch", (*flows.Env).Dispatch, s.needMailboxes},
-		"/padvice/start":      {"padvice", (*flows.Env).PAdvice, func(flows.Request, *flows.Env) error { return nil }},
+		"/padvice/start":      {"padvice", (*flows.Env).PAdvice, func(context.Context, flows.Request, *flows.Env) error { return nil }},
 		"/bankcheck/start":    {"bankcheck", (*flows.Env).BankCheck, needFusion},
 		"/carun/start":        {"carun", (*flows.Env).CARun, needFusion},
 	}
@@ -66,7 +66,7 @@ func (s *Server) Handler() http.Handler {
 	return mux
 }
 
-func needFusion(req flows.Request, _ *flows.Env) error {
+func needFusion(_ context.Context, req flows.Request, _ *flows.Env) error {
 	f := req.Credentials.Fusion
 	if f == nil || f.User == "" || f.Password == "" {
 		return fmt.Errorf("fusion")
@@ -74,8 +74,8 @@ func needFusion(req flows.Request, _ *flows.Env) error {
 	return nil
 }
 
-func (s *Server) needMailboxes(req flows.Request, e *flows.Env) error {
-	c, err := e.Config()
+func (s *Server) needMailboxes(ctx context.Context, req flows.Request, e *flows.Env) error {
+	c, err := e.Config(ctx)
 	if err != nil {
 		return fmt.Errorf("configuration: %v", err)
 	}
@@ -105,14 +105,14 @@ func (s *Server) start(f flow) http.HandlerFunc {
 			fail(w, 400, "INVALID_DATE", err.Error())
 			return
 		}
-		if c, err := s.Env.Config(); err != nil {
+		if c, err := s.Env.Config(r.Context()); err != nil {
 			fail(w, 500, "CONFIG_UNREADABLE", err.Error())
 			return
 		} else if _, err := c.Select(req.Entities); err != nil {
 			fail(w, 400, "INVALID_ENTITY", err.Error())
 			return
 		}
-		if err := f.need(req, s.Env); err != nil {
+		if err := f.need(r.Context(), req, s.Env); err != nil {
 			fail(w, 400, "CREDENTIAL_MISSING", "missing credentials for "+err.Error())
 			return
 		}
@@ -177,7 +177,7 @@ func (s *Server) chain(def map[string]flow) http.HandlerFunc {
 			fail(w, 400, "INVALID_DATE", err.Error())
 			return
 		}
-		if c, err := s.Env.Config(); err != nil {
+		if c, err := s.Env.Config(r.Context()); err != nil {
 			fail(w, 500, "CONFIG_UNREADABLE", err.Error())
 			return
 		} else if _, err := c.Select(req.Entities); err != nil {
@@ -185,7 +185,7 @@ func (s *Server) chain(def map[string]flow) http.HandlerFunc {
 			return
 		}
 		for _, p := range order {
-			if err := def[p].need(req, s.Env); err != nil {
+			if err := def[p].need(r.Context(), req, s.Env); err != nil {
 				fail(w, 400, "CREDENTIAL_MISSING", "missing credentials for "+err.Error())
 				return
 			}

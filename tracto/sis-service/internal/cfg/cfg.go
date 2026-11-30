@@ -1,7 +1,8 @@
-// Package cfg reads the configuration workbooks of the demo entities.
+// Package cfg reads the configuration workbooks of the demo entities through the sheet service.
 package cfg
 
 import (
+	"context"
 	"fmt"
 	"path/filepath"
 	"strconv"
@@ -9,6 +10,11 @@ import (
 
 	"tracto/sis-service/internal/xl"
 )
+
+// Reader reads all rows of a sheet of a workbook.
+type Reader interface {
+	ReadAll(ctx context.Context, path, sheet string) ([]xl.Row, error)
+}
 
 // Entity is one row of entities.xlsx.
 type Entity struct {
@@ -25,31 +31,54 @@ type Config struct {
 	Dir      string
 	Entities []Entity
 	Settings map[string]string
+	aliases  map[string]map[string][]string // entity -> customer -> names and aliases
 }
 
-// Load reads entities.xlsx and the Settings sheet of masterconfig.xlsx.
-func Load(dir string) (*Config, error) {
-	c := &Config{Dir: dir, Settings: map[string]string{}}
-	_, rows, err := xl.ReadFirst(filepath.Join(dir, "entities.xlsx"), "")
+// Load reads entities.xlsx, the Settings sheet of masterconfig.xlsx and the alias workbook of each
+// entity (a missing alias workbook gives no aliases).
+func Load(ctx context.Context, r Reader, dir string) (*Config, error) {
+	c := &Config{Dir: dir, Settings: map[string]string{}, aliases: map[string]map[string][]string{}}
+	rows, err := r.ReadAll(ctx, filepath.Join(dir, "entities.xlsx"), "Entities")
 	if err != nil {
 		return nil, fmt.Errorf("entities.xlsx: %w", err)
 	}
-	for _, r := range rows {
-		if strings.TrimSpace(r["Entity"]) == "" {
+	for _, row := range rows {
+		if strings.TrimSpace(row["Entity"]) == "" {
 			continue
 		}
 		c.Entities = append(c.Entities, Entity{
-			Name: strings.TrimSpace(r["Entity"]), Mailbox: strings.ToLower(strings.TrimSpace(r["Mailbox"])),
-			MailFilter: strings.TrimSpace(r["MailFilter"]), Layout: strings.ToUpper(strings.TrimSpace(r["Layout"])),
-			LegalEntity: strings.TrimSpace(r["LegalEntity"]), OrgID: strings.TrimSpace(r["OrgId"]),
+			Name: strings.TrimSpace(row["Entity"]), Mailbox: strings.ToLower(strings.TrimSpace(row["Mailbox"])),
+			MailFilter: strings.TrimSpace(row["MailFilter"]), Layout: strings.ToUpper(strings.TrimSpace(row["Layout"])),
+			LegalEntity: strings.TrimSpace(row["LegalEntity"]), OrgID: strings.TrimSpace(row["OrgId"]),
 		})
 	}
-	_, srows, err := xl.ReadFirst(filepath.Join(dir, "masterconfig.xlsx"), "Settings")
+	srows, err := r.ReadAll(ctx, filepath.Join(dir, "masterconfig.xlsx"), "Settings")
 	if err != nil {
 		return nil, fmt.Errorf("masterconfig.xlsx: %w", err)
 	}
-	for _, r := range srows {
-		c.Settings[strings.TrimSpace(r["Key"])] = strings.TrimSpace(r["Value"])
+	for _, row := range srows {
+		c.Settings[strings.TrimSpace(row["Key"])] = strings.TrimSpace(row["Value"])
+	}
+	for _, ent := range c.Entities {
+		arows, err := r.ReadAll(ctx, filepath.Join(dir, "customer_alias_"+ent.Name+".xlsx"), "Alias")
+		if err != nil {
+			c.aliases[ent.Name] = map[string][]string{}
+			continue
+		}
+		m := map[string][]string{}
+		for _, row := range arows {
+			name := strings.TrimSpace(row["CustomerName"])
+			if name == "" {
+				continue
+			}
+			if len(m[name]) == 0 {
+				m[name] = append(m[name], name)
+			}
+			if a := strings.TrimSpace(row["Alias"]); a != "" {
+				m[name] = append(m[name], a)
+			}
+		}
+		c.aliases[ent.Name] = m
 	}
 	return c, nil
 }
@@ -83,7 +112,7 @@ func (c *Config) Select(names []string) ([]Entity, error) {
 // Receivers returns the report mail receivers.
 func (c *Config) Receivers() []string {
 	var out []string
-	for _, p := range strings.Split(c.Settings["ReportReceivers"], ";") {
+	for p := range strings.SplitSeq(c.Settings["ReportReceivers"], ";") {
 		if p = strings.TrimSpace(p); p != "" {
 			out = append(out, p)
 		}
@@ -99,25 +128,12 @@ func (c *Config) Float(key string, def float64) float64 {
 	return def
 }
 
-// Aliases returns, per customer name, the aliases from customer_alias_<entity>.xlsx. A missing
-// workbook gives an empty map.
+// Aliases returns, per customer name, the names and aliases of the entity's customers.
 func (c *Config) Aliases(entity string) map[string][]string {
-	out := map[string][]string{}
-	_, rows, err := xl.ReadFirst(filepath.Join(c.Dir, "customer_alias_"+entity+".xlsx"), "")
-	if err != nil {
-		return out
+	if m, ok := c.aliases[entity]; ok {
+		return m
 	}
-	for _, r := range rows {
-		name := strings.TrimSpace(r["CustomerName"])
-		if name == "" {
-			continue
-		}
-		out[name] = append(out[name], name)
-		if a := strings.TrimSpace(r["Alias"]); a != "" {
-			out[name] = append(out[name], a)
-		}
-	}
-	return out
+	return map[string][]string{}
 }
 
 // FindCustomer returns the customer whose name or alias appears in the text, or "".
