@@ -10,6 +10,7 @@ using TractoRuntime.Browser.Context;
 using TractoRuntime.Browser.Contracts;
 using TractoRuntime.Browser.Extraction;
 using TractoRuntime.Browser.Failure;
+using TractoRuntime.Browser.FileTransfer;
 using TractoRuntime.Browser.Locators;
 using TractoRuntime.Browser.Session;
 
@@ -88,7 +89,7 @@ public sealed partial class BrowserRunEngine(
             foreach (var flat in script.Steps)
             {
                 var stepId = $"step.{flat.StepNumber}";
-                StepTranslator.Translate(stepId, flat.Action, flat.Parameters, options.AllowCss);
+                StepTranslator.Translate(stepId, flat.Action, flat.Parameters, options.AllowCss, DownloadFolder);
                 ResolveSecrets(stepId, flat.Parameters, validateOnly: true);
                 plan.Add((flat, stepId));
             }
@@ -102,6 +103,39 @@ public sealed partial class BrowserRunEngine(
         {
             _log.LogError(ex, "Run {RunId}: artifact is not valid JSON.", lease.RunId);
             return new RunOutcome("Failed", "VALIDATION", "Artifact is not valid JSON.", steps, outputs);
+        }
+
+        // ── 2b. Variables the script reads ────────────────────
+        // Fetched before the browser opens, so a refused or missing one fails the run at once and
+        // names the variable. They live in memory for this run only.
+        var secrets = new RunSecrets();
+        try
+        {
+            var paramVars = lease.Params.ToDictionary(p => "param." + p.Key, p => p.Value, StringComparer.OrdinalIgnoreCase);
+            var envNames = RunSecrets.CollectNames(
+                plan.Select(p => (p.StepId, (IReadOnlyDictionary<string, string?>)p.Flat.Parameters)), paramVars);
+            if (envNames.Count > 0)
+            {
+                _log.LogInformation("Run {RunId}: reading {Count} variable(s) [{Names}] from the Orchestrator.",
+                    lease.RunId, envNames.Count, string.Join(", ", envNames));
+                secrets.Load(await orchestrator.GetEnvAsync(lease, options.WorkerId, envNames, ct).ConfigureAwait(false));
+                SecretMask.Set(secrets.MaskValues());
+            }
+        }
+        catch (ScriptValidationException ex)
+        {
+            _log.LogError("Run {RunId}: script rejected — {Message}", lease.RunId, ex.Message);
+            return new RunOutcome("Failed", "VALIDATION", ex.Message, steps, outputs);
+        }
+        catch (CredentialRefusedException ex)
+        {
+            _log.LogError("Run {RunId}: {Message}", lease.RunId, ex.Message);
+            return new RunOutcome("Failed", "POLICY_DENIED", ex.Message, steps, outputs);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _log.LogError(ex, "Run {RunId}: could not read variables.", lease.RunId);
+            return new RunOutcome("Failed", "ENVIRONMENT", "Could not read variables from the Orchestrator.", steps, outputs);
         }
 
         // The script may set its own mode; otherwise the host's own setting applies. How long
@@ -156,10 +190,17 @@ public sealed partial class BrowserRunEngine(
         var resolver   = new WaitingSelectorStrategy(
             new LocatorResolver(), options.LocatorWaitMs, loggerFactory.CreateLogger<WaitingSelectorStrategy>());
         var classifier = new FailureClassifier(loggerFactory.CreateLogger<FailureClassifier>());
+        // Downloads and uploads are allowed only inside the host's file roots.
+        var fileRoots = options.FileRootList;
+        var filePolicy = new FileTransferPolicy(
+            new FileTransferPolicyOptions { ApprovedDownloadRoots = fileRoots, ApprovedUploadRoots = fileRoots },
+            loggerFactory.CreateLogger<FileTransferPolicy>());
         var executor   = new ActionExecutor(
             resolver,
             classifier,
             loggerFactory.CreateLogger<ActionExecutor>(),
+            fileDownloadHandler:  new FileDownloadHandler(filePolicy, resolver, loggerFactory.CreateLogger<FileDownloadHandler>()),
+            fileUploadHandler:    new FileUploadHandler(filePolicy, resolver, loggerFactory.CreateLogger<FileUploadHandler>()),
             domAssertionService:  new DomAssertionService(resolver, loggerFactory.CreateLogger<DomAssertionService>()),
             domExtractionService: new DomExtractionService(resolver, loggerFactory.CreateLogger<DomExtractionService>()));
 
@@ -203,10 +244,15 @@ public sealed partial class BrowserRunEngine(
                 ct.ThrowIfCancellationRequested();
                 SeedBuiltIns(vars);
 
-                var expanded = ExpandVariables(flat.Parameters, vars);
+                // Variable references become stand-ins first, so that expanding the
+                // other variables (and ${secret:...}) never touches the real values.
+                var secretValues = new List<string>();
+                var forExpansion = secrets.IsEmpty ? flat.Parameters : secrets.Protect(flat.Parameters, vars, secretValues);
+                var expanded = ExpandVariables(forExpansion, vars);
                 ResolveSecrets(stepId, expanded, validateOnly: false);
+                RunSecrets.Reveal(expanded, secretValues);
 
-                var translated = StepTranslator.Translate(stepId, flat.Action, expanded, options.AllowCss);
+                var translated = StepTranslator.Translate(stepId, flat.Action, expanded, options.AllowCss, DownloadFolder);
                 var sw = Stopwatch.StartNew();
 
                 _log.LogInformation("[{StepId}] {Action}  {Description}",
@@ -229,6 +275,17 @@ public sealed partial class BrowserRunEngine(
 
                 sw.Stop();
 
+                // A password or one-time code must not become an output of the run.
+                if (result.Succeeded && translated.StoreAs is not null && !secrets.IsEmpty &&
+                    FileOutputs(translated.Action, result.Evidence).Values.Any(v => secrets.HoldsSecret(v?.ToString())))
+                {
+                    result = new ActionResult
+                    {
+                        Succeeded = false, ErrorCategory = ErrorCategory.VALIDATION, DetailCode = "CREDENTIAL_IN_OUTPUT",
+                        ErrorMessage = "the step's output would hold a secret value, so it is not stored"
+                    };
+                }
+
                 if (!result.Succeeded && ct.IsCancellationRequested)
                     throw new OperationCanceledException(ct);
 
@@ -246,7 +303,7 @@ public sealed partial class BrowserRunEngine(
                     break;
                 }
 
-                StoreEvidence(translated.StoreAs, result.Evidence, vars, outputs);
+                StoreEvidence(translated.StoreAs, FileOutputs(translated.Action, result.Evidence), vars, outputs);
                 _log.LogInformation("[{StepId}] OK ({Ms} ms)", stepId, sw.ElapsedMilliseconds);
             }
         }
@@ -287,6 +344,38 @@ public sealed partial class BrowserRunEngine(
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    /// <summary>Where <c>download</c> saves when a step names no folder: the first file root.</summary>
+    private string? DownloadFolder => options.FileRootList.FirstOrDefault();
+
+    /// <summary>
+    /// Gives the file steps short output names: <c>download</c> yields <c>path</c>,
+    /// <c>fileName</c> and <c>size</c>, and <c>upload</c> yields <c>path</c>. The path is
+    /// also the step's main value, so <c>${report}</c> is the downloaded file.
+    /// </summary>
+    private static IReadOnlyDictionary<string, object?> FileOutputs(
+        string action, IReadOnlyDictionary<string, object?> evidence)
+    {
+        if (action == StepTranslator.DownloadAction)
+        {
+            var path = evidence.GetValueOrDefault("downloadedFilePath");
+            return new Dictionary<string, object?>
+            {
+                ["value"]    = path,
+                ["path"]     = path,
+                ["fileName"] = evidence.GetValueOrDefault("filename"),
+                ["size"]     = evidence.GetValueOrDefault("fileSizeBytes")
+            };
+        }
+
+        if (action == StepTranslator.UploadAction)
+        {
+            var path = evidence.GetValueOrDefault("uploadedFile");
+            return new Dictionary<string, object?> { ["value"] = path, ["path"] = path };
+        }
+
+        return evidence;
+    }
 
     /// <summary>
     /// <c>getTexts</c>: the visible text of every element the target matches, joined with the
