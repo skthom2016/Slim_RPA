@@ -1,11 +1,12 @@
 # Resets the invoice package demo for a fresh run:
-#   - empties Runs, Invoice_Packages, Exceptions and Archive under the work folder (keeps invoice-config.xlsx);
+#   - empties Runs, Invoice_Packages, Exceptions and Archive in the work folder, which is this folder
+#     (keeps invoice-config.xlsx, the scripts and everything else here);
 #   - deletes the invoice service's runs (schema invoicing) in the tracto-postgres container.
 # It shows what it removes and asks first; -Yes skips the question.
 #
-#   powershell -ExecutionPolicy Bypass -File tracto\demo\invoice-package\reset-demo.ps1 [-WorkFolder C:\InvoiceDemo] [-Yes]
+#   powershell -ExecutionPolicy Bypass -File tracto\demo\invoice-package\reset-demo.ps1 [-Yes]
 param(
-    [string]$WorkFolder = 'C:\InvoiceDemo',
+    [string]$WorkFolder = $PSScriptRoot,
     [switch]$Yes,
     [switch]$KeepDatabase
 )

@@ -8,7 +8,7 @@ The work to build the invoice package demo, story by story. The process is in `E
 
 | Item | Value |
 |---|---|
-| Work folder | `C:/InvoiceDemo` (set in the `Settings` sheet). Must be listed in the browser worker's `BROWSER_FILE_ROOTS`. |
+| Work folder | The project folder `tracto/demo/invoice-package` itself, by its full path (set in the `Settings` sheet). Must be listed in the browser worker's `BROWSER_FILE_ROOTS`. The run folders and the workbook with real addresses are git-ignored. |
 | Billing portal | `http://localhost:5180`, Go, `tracto/billing-portal` |
 | Invoice service | `http://localhost:5185`, Go, `tracto/invoice-service`, PostgreSQL schema `invoicing` |
 | Sheet service | `http://localhost:5090` (exists) |
@@ -18,7 +18,7 @@ The work to build the invoice package demo, story by story. The process is in `E
 | Mail credentials | Only scripts can read group variables. `invoice-main` and `invoice-release-main` read the four mail variables and pass them in their `http.post` body; the invoice service keeps them in memory for the run and never writes them to the database, a file or a log. |
 | Run id | `RUN-yyyyMMdd-HHmmss`, made by the invoice service |
 | Script files | `tracto/demo/invoice-package/<id>_<version>.json`, validated with the skill validators, published and tagged `latest` |
-| Paths inside JSON | Forward slashes (`C:/InvoiceDemo/...`), which Windows accepts and JSON needs no escaping for |
+| Paths inside JSON | Forward slashes (`tracto/demo/invoice-package/...`), which Windows accepts and JSON needs no escaping for |
 
 ## All stories
 
@@ -104,7 +104,7 @@ V1 includes a test mail through Graph, so the app registration is proven before 
 |---|---|
 | Docx steps | 3 (report parameters), 16 (customer mapping), 20 (summary recipients) |
 | Depends on | none |
-| Builds | `tracto/demo/invoice-package/make-config.py`, which writes the template `invoice-config.xlsx` beside it (placeholder addresses) and, with `--out`, `--sender` and `--client`, the copy `C:/InvoiceDemo/invoice-config.xlsx` used for runs |
+| Builds | `tracto/demo/invoice-package/make-config.py`, which writes `invoice-config.example.xlsx` beside it (placeholder addresses, committed) and, with `--real`, `--sender` and `--client`, `invoice-config.xlsx` (git-ignored), the workbook runs use |
 
 **Story.** As a finance user, I want every input of a run in one workbook I can edit, so that I change companies, dates, clients or recipients without touching a script.
 
@@ -132,11 +132,11 @@ V1 includes a test mail through Graph, so the app registration is proven before 
 |---|---|
 | Reviewer email | (the Outlook address) |
 | Internal team email | (the Outlook address) |
-| Work folder | `C:/InvoiceDemo` |
+| Work folder | `tracto/demo/invoice-package` |
 | Mail subject template | `Invoice {invoice} - {client} - {period}` |
 | Mail body template | `Dear {client},` ... `Please find attached the invoice package for invoice {invoice} for {period}.` ... |
 
-Every `Client email` is the personal Gmail address; the reviewer and internal team are the Outlook address, which is also the sender. The real addresses are entered in the copy under `C:/InvoiceDemo`, not in the committed template.
+Every `Client email` is the personal Gmail address; the reviewer and internal team are the Outlook address, which is also the sender. The real addresses are entered in the copy under `tracto/demo/invoice-package`, not in the committed template.
 
 **Acceptance criteria.**
 1. `POST /batch` on the sheet service reads each of the three sheets with the headers above.
@@ -177,12 +177,12 @@ Every `Client email` is the personal Gmail address; the reviewer and internal te
 | `MAIL_FROM` | Plain: the Outlook address | `invoice-main`, `invoice-release-main` |
 
   The group lists the four scripts.
-- Browser worker: `BROWSER_FILE_ROOTS` includes `C:\InvoiceDemo` (and keeps Downloads).
+- Browser worker: `BROWSER_FILE_ROOTS` includes `tracto\demo\invoice-package` (and keeps Downloads).
 
 **Acceptance criteria.**
 1. A test script reading `${env:GP103_BILLING_USERNAME}` runs; a script not listed in the group is refused naming the variable.
 2. No secret value appears in a run log.
-3. A `download` into `C:/InvoiceDemo/test` succeeds; into `C:/Elsewhere` fails with `POLICY_DENIED`.
+3. A `download` into `tracto/demo/invoice-package/test` succeeds; into `C:/Elsewhere` fails with `POLICY_DENIED`.
 4. A client-credentials token request for the app succeeds (checked in V1.6 with the test mail).
 
 **Tasks.**
@@ -381,7 +381,7 @@ Each invoice holds: number, company, customer, client name, invoice date, period
     "customerCode": "*",
     "billingFrom": "2026-10-01",
     "billingTo": "2026-10-31",
-    "runFolder": "C:/InvoiceDemo/Runs/test"
+    "runFolder": "tracto/demo/invoice-package/Runs/test"
   },
   "segments": [
     {
@@ -426,7 +426,7 @@ Each invoice holds: number, company, customer, client name, invoice date, period
 ```json
 POST http://localhost:5090/process/start
 {
-  "source": { "path": "C:/InvoiceDemo/Runs/RUN-20261130-081500/invoice-batch.xlsx", "sheet": "Reports" },
+  "source": { "path": "tracto/demo/invoice-package/Runs/RUN-20261130-081500/invoice-batch.xlsx", "sheet": "Reports" },
   "child": { "artifactId": "invoice-report-child", "version": "latest" },
   "params": { "companyCode": "Company code", "customerCode": "Customer code",
               "billingFrom": "Billing from", "billingTo": "Billing to", "runFolder": "Run folder" },
@@ -472,7 +472,7 @@ POST http://localhost:5090/process/start
   "params": {
     "portalUrl": "http://localhost:5180",
     "invoice": "INV10001",
-    "runFolder": "C:/InvoiceDemo/Runs/test"
+    "runFolder": "tracto/demo/invoice-package/Runs/test"
   },
   "segments": [
     {
@@ -527,7 +527,7 @@ These numbers are tied to version 1.0.x of this script. A change to the step ord
 ```json
 POST http://localhost:5090/process/start
 {
-  "source": { "path": "C:/InvoiceDemo/Runs/RUN-20261130-081500/invoice-batch.xlsx", "sheet": "Invoices" },
+  "source": { "path": "tracto/demo/invoice-package/Runs/RUN-20261130-081500/invoice-batch.xlsx", "sheet": "Invoices" },
   "child": { "artifactId": "invoice-docs-child", "version": "latest" },
   "params": { "invoice": "Invoice", "runFolder": "Run folder" },
   "outputs": { "timesheet.path": "Timesheet", "annexure.path": "Annexure", "draft.path": "Draft", "final.path": "Final" },
@@ -571,7 +571,7 @@ The two main jobs read the mail credentials from group `inovice-package` (GP103)
   "id": "invoice-main",
   "name": "Invoice Main: Start An Invoice Run",
   "version": "1.0.0",
-  "params": { "configPath": "C:/InvoiceDemo/invoice-config.xlsx", "resumeRunId": "", "serviceUrl": "http://localhost:5185" },
+  "params": { "configPath": "tracto/demo/invoice-package/invoice-config.xlsx", "resumeRunId": "", "serviceUrl": "http://localhost:5185" },
   "segments": [
     { "name": "Start the run", "runtime": "desktop",
       "steps": [
@@ -609,7 +609,7 @@ The two main jobs read the mail credentials from group `inovice-package` (GP103)
   "id": "invoice-open-folder",
   "name": "Invoice Open Folder",
   "version": "1.0.0",
-  "params": { "folder": "C:\\InvoiceDemo" },
+  "params": { "folder": "H:\\Neelitech\\Slim_RPA-invoice\\tracto\\demo\\invoice-package" },
   "segments": [
     { "name": "Open the packages folder", "runtime": "desktop",
       "steps": [
@@ -710,9 +710,9 @@ Invoice `status` values: `Listed`, `Downloaded`, `Checked`, `Packaged`, `Merged`
 **API.**
 ```
 POST /runs
-{ "configPath": "C:/InvoiceDemo/invoice-config.xlsx", "resumeRunId": "",
+{ "configPath": "tracto/demo/invoice-package/invoice-config.xlsx", "resumeRunId": "",
   "mail": { "tenantId": "...", "clientId": "...", "clientSecret": "...", "from": "..." } }
-→ 202 { "runId": "RUN-20261130-081500", "state": "Running", "phase": "Reports", "runFolder": "C:/InvoiceDemo/Runs/RUN-20261130-081500" }
+→ 202 { "runId": "RUN-20261130-081500", "state": "Running", "phase": "Reports", "runFolder": "tracto/demo/invoice-package/Runs/RUN-20261130-081500" }
 → 400 { "error": { "code": "CONFIG_INVALID", "message": "Settings: Work folder is empty" } }
 → 400 { "error": { "code": "MAIL_SETTINGS_MISSING", "message": "mail.clientSecret is empty" } }
 → 409 { "error": { "code": "RUN_ACTIVE", "message": "RUN-... is still running" } }
@@ -1044,8 +1044,8 @@ Approved / rejected: 5 / 1
 Emails sent: 4
 With exceptions: 4
 Total processing time: 14 min 32 s
-Archive: C:\InvoiceDemo\Archive
-Exception report: C:\InvoiceDemo\Archive\_reports\2026-11-30\RUN-20261130-081500\Exception_Report.xlsx
+Archive: tracto\demo\invoice-package\Archive
+Exception report: tracto\demo\invoice-package\Archive\_reports\2026-11-30\RUN-20261130-081500\Exception_Report.xlsx
 ```
 A send failure is retried once after 30 seconds; if it fails again the run ends `Completed` with the message "Summary mail not sent: <error>". Then `finished_at` and the summary are saved.
 
@@ -1078,10 +1078,10 @@ A send failure is retried once after 30 seconds; if it fails again the run ends 
 - Schedule through `POST /admin/schedules`:
 ```json
 { "cronExpression": "0 9 1 * *", "timeZone": "Asia/Kolkata", "artifactId": "invoice-main", "version": "latest",
-  "params": { "configPath": "C:/InvoiceDemo/invoice-config.xlsx" }, "overlapPolicy": "skip", "enabled": false }
+  "params": { "configPath": "tracto/demo/invoice-package/invoice-config.xlsx" }, "overlapPolicy": "skip", "enabled": false }
 ```
   Disabled by default; the demo uses Run now, and the schedule is shown as the monthly trigger.
-- `demo/invoice-package/reset-demo.ps1`: empties `C:\InvoiceDemo\Runs`, `Invoice_Packages`, `Exceptions`, `Archive` (after showing what it removes), leaves `invoice-config.xlsx`.
+- `demo/invoice-package/reset-demo.ps1`: empties `tracto\demo\invoice-package\Runs`, `Invoice_Packages`, `Exceptions`, `Archive` (after showing what it removes), leaves `invoice-config.xlsx`.
 - `runbook.md`: before the demo (services, the Outlook and Gmail inboxes open, reset), the run with what to point out at each phase, the approval, and what to show at the end.
 
 **Acceptance criteria.**

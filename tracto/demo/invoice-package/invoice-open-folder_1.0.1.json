@@ -1,9 +1,9 @@
 {
   "id": "invoice-open-folder",
   "name": "Invoice Open Folder",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "params": {
-    "folder": "C:\\InvoiceDemo"
+    "folder": "H:\\Neelitech\\Slim_RPA-invoice\\tracto\\demo\\invoice-package"
   },
   "segments": [
     {

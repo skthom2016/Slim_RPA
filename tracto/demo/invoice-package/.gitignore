@@ -1,0 +1,7 @@
+# The demo's work folder: run outputs and the configuration workbook with real addresses stay local.
+Runs/
+Invoice_Packages/
+Exceptions/
+Archive/
+invoice-config.xlsx
+~$*.xlsx

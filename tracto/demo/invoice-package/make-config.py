@@ -1,10 +1,12 @@
-"""Writes the invoice demo's configuration workbook (invoice-config.xlsx).
+"""Writes the invoice demo's configuration workbook.
 
-    python make-config.py                       the template next to this script, placeholder addresses
-    python make-config.py --out C:/InvoiceDemo/invoice-config.xlsx --sender <outlook address> --client <client address>
+    python make-config.py                                        invoice-config.example.xlsx (placeholder addresses, committed)
+    python make-config.py --real --sender <outlook> --client <client address>
+                                                                 invoice-config.xlsx (the one runs use; git-ignored)
 
-The sender address is the reviewer and the internal team; the client address receives every
-invoice package. Real addresses only go into the copy outside the repository.
+Both go into this folder, which is also the demo's work folder: every run writes its Runs,
+Invoice_Packages, Exceptions and Archive folders here. The sender address is the reviewer and the
+internal team; the client address receives every invoice package.
 Needs openpyxl (pip install openpyxl).
 """
 import argparse
@@ -33,7 +35,7 @@ def sheet(wb, title, header, rows, widths):
     return ws
 
 
-def build(sender, client):
+def build(sender, client, work_folder):
     wb = Workbook()
     wb.remove(wb.active)
     sheet(wb, "Report_Runs",
@@ -55,7 +57,7 @@ def build(sender, client):
           ["Name", "Value"],
           [["Reviewer email", sender],
            ["Internal team email", sender],
-           ["Work folder", "C:/InvoiceDemo"],
+           ["Work folder", work_folder],
            ["Mail subject template", "Invoice {invoice} - {client} - {period}"],
            ["Mail body template",
             "Dear {client},\n\nPlease find attached the invoice package for invoice {invoice} for {period}: "
@@ -68,12 +70,14 @@ def build(sender, client):
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=os.path.join(here, "invoice-config.xlsx"))
+    ap.add_argument("--real", action="store_true", help="write invoice-config.xlsx, the workbook runs use")
     ap.add_argument("--sender", default="reviewer@example.com")
     ap.add_argument("--client", default="client@example.com")
+    ap.add_argument("--work-folder", default=here.replace("\\", "/"), help="default: this folder")
     a = ap.parse_args()
-    build(a.sender, a.client).save(a.out)
-    print("written", a.out)
+    out = os.path.join(here, "invoice-config.xlsx" if a.real else "invoice-config.example.xlsx")
+    build(a.sender, a.client, a.work_folder).save(out)
+    print("written", out, "(work folder", a.work_folder + ")")
 
 
 if __name__ == "__main__":

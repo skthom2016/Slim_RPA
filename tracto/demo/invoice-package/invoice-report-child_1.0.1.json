@@ -1,14 +1,14 @@
 {
   "id": "invoice-report-child",
   "name": "Invoice Report Child: Run One Report",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "params": {
     "portalUrl": "http://localhost:5180",
     "companyCode": "1000",
     "customerCode": "*",
     "billingFrom": "2026-10-01",
     "billingTo": "2026-10-31",
-    "runFolder": "C:/InvoiceDemo/Runs/test"
+    "runFolder": "H:/Neelitech/Slim_RPA-invoice/tracto/demo/invoice-package/Runs/test"
   },
   "segments": [
     {

@@ -10,8 +10,8 @@ How to test the whole flow by hand: what to start, which script to run, where ev
 |---|---|---|
 | Start every service | `./start-demo.sh` at the repository root | Tabs: database, orchestrator, sheet service, billing portal, invoice service, Orchestrator UI, desktop runtime, browser runtime |
 | Services answer | Open `http://localhost:5080/health`, `http://localhost:5090/health`, `http://localhost:5180/health`, `http://localhost:5185/health` | Each answers `ok` / `Healthy` |
-| One browser worker only | Only this worktree's browser runtime may run. A browser runtime started from another worktree (for example `Slim_RPA-finance`) takes invoice jobs too and fails them with `POLICY_DENIED`, because `C:\InvoiceDemo` is not in its file roots. | Close any other browser-runtime tab |
-| Workbooks closed | Close `C:\InvoiceDemo\invoice-config.xlsx` and every workbook under `C:\InvoiceDemo\Runs` in Excel | The sheet service cannot write to an open workbook |
+| One browser worker only | Only this worktree's browser runtime may run. A browser runtime started from another worktree (for example `Slim_RPA-finance`) takes invoice jobs too and fails them with `POLICY_DENIED`, because `tracto\demo\invoice-package` is not in its file roots. | Close any other browser-runtime tab |
+| Workbooks closed | Close `tracto\demo\invoice-package\invoice-config.xlsx` and every workbook under `tracto\demo\invoice-package\Runs` in Excel | The sheet service cannot write to an open workbook |
 | Clean start (optional) | `powershell -ExecutionPolicy Bypass -File tracto\demo\invoice-package\reset-demo.ps1`, then restart the invoice service tab | Empties `Runs`, `Invoice_Packages`, `Exceptions`, `Archive` and the invoice runs in the database; keeps `invoice-config.xlsx` |
 
 ## 2. The scripts
@@ -21,7 +21,7 @@ All are on the Orchestrator UI's Artifacts tab (`http://localhost:4000`), tagged
 | Script | Runtime | Started by | Parameters | Does |
 |---|---|---|---|---|
 | `invoice-mail-test` | Desktop | You (Run now), once before testing | none | Sends one test mail with a PDF from the Outlook mailbox to itself; proves the Graph app |
-| `invoice-main` | Desktop | You (Run now) or the monthly schedule | `configPath` (default `C:/InvoiceDemo/invoice-config.xlsx`), `resumeRunId` (blank for a new run) | Starts a run; the job ends at once and the run carries on in the invoice service |
+| `invoice-main` | Desktop | You (Run now) or the monthly schedule | `configPath` (default `tracto/demo/invoice-package/invoice-config.xlsx`), `resumeRunId` (blank for a new run) | Starts a run; the job ends at once and the run carries on in the invoice service |
 | `invoice-report-child` | Browser | The sheet service, once per active company | company, customer, dates, run folder (from the batch workbook) | Signs in to the billing portal, runs the report, exports the invoice list |
 | `invoice-docs-child` | Browser | The sheet service, once per invoice (and once more per failed invoice) | invoice, run folder | Signs in, opens the invoice, downloads its four PDFs |
 | `invoice-open-folder` | Desktop | The invoice service, after merging | folder | Opens `Invoice_Packages\<runId>` in File Explorer |
@@ -48,7 +48,7 @@ All are on the Orchestrator UI's Artifacts tab (`http://localhost:4000`), tagged
 
 | Input | Where | What it holds |
 |---|---|---|
-| Configuration workbook | `C:\InvoiceDemo\invoice-config.xlsx` (rebuild with `tracto/demo/invoice-package/make-config.py`) | `Report_Runs`: companies 1000 and 2000 active, 3000 inactive; blank customer = all customers, blank dates = previous month. `Customer_Mapping`: client email per company and customer (the Gmail address); C006 left out on purpose. `Settings`: reviewer and internal team (the Outlook address), work folder `C:/InvoiceDemo`, mail subject and body templates |
+| Configuration workbook | `tracto\demo\invoice-package\invoice-config.xlsx` (git-ignored; rebuild with `python tracto/demo/invoice-package/make-config.py --real --sender <Outlook address> --client <Gmail address>`) | `Report_Runs`: companies 1000 and 2000 active, 3000 inactive; blank customer = all customers, blank dates = previous month. `Customer_Mapping`: client email per company and customer (the Gmail address); C006 left out on purpose. `Settings`: reviewer and internal team (the Outlook address), work folder `tracto/demo/invoice-package`, mail subject and body templates |
 | Billing portal data | Built into the portal (`tracto/billing-portal/internal/data`), dated in the previous month | 10 invoices, 3 companies, 6 clients, with the planted faults below |
 | Billing portal sign-in | Group `inovice-package` (GP103): `BILLING_USERNAME`, `BILLING_PASSWORD` | Read by the browser children; the same values are in `tracto/billing-portal/.env` |
 | Mail app | GP103: `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET` (secret `ms-client-secret`), `MAIL_FROM` | Passed by `invoice-main` and `invoice-release-main` to the invoice service |
@@ -65,10 +65,10 @@ Planted faults and what the run does with them:
 
 ## 5. Outputs
 
-Everything is under the work folder `C:\InvoiceDemo`. Names from the example run:
+Everything is in the project folder `tracto\demo\invoice-package`, which is the demo's work folder; the run folders are git-ignored. Names from the example run:
 
 ```
-C:\InvoiceDemo\
+tracto\demo\invoice-package\
   invoice-config.xlsx                                   input, kept
   Runs\RUN-20261130-193312\                             the run's working folder (kept as its audit trail)
     invoice-batch.xlsx                                  Reports and Invoices sheets: status, result and paths per row
@@ -152,7 +152,7 @@ Checklist:
 |---|---|
 | `invoice-main` fails, reply `RUN_ACTIVE` | A run is still running: finish it or reset |
 | `invoice-main` fails, reply `CONFIG_INVALID` | The message names the sheet or setting; fix the workbook and close it in Excel |
-| A browser child fails with `POLICY_DENIED` | A browser runtime without `C:\InvoiceDemo` in `BROWSER_FILE_ROOTS` took the job: close other browser runtimes |
+| A browser child fails with `POLICY_DENIED` | A browser runtime without `tracto\demo\invoice-package` in `BROWSER_FILE_ROOTS` took the job: close other browser runtimes |
 | A child fails at step 2 or 3 | Portal sign-in: compare `tracto/billing-portal/.env` with GP103 `BILLING_USERNAME` and the secret `billing-password` |
 | Run message "Reviewer mail not sent" or "Mail credentials needed" | Fix the mail app or secret, then Run now `invoice-main` with `resumeRunId` = the run id |
 | `invoice-mail-test` reply `MAIL_AUTH_FAILED` with an AADSTS code | Tenant ID, client ID or client secret is wrong or expired |

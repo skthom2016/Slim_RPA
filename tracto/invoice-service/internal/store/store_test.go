@@ -17,9 +17,9 @@ func newStore(t *testing.T) *Store {
 func TestRunRoundTrip(t *testing.T) {
 	s, ctx := newStore(t), context.Background()
 	start := time.Date(2026, 11, 30, 8, 15, 0, 0, time.UTC)
-	r := Run{ID: "RUN-20261130-081500", ConfigPath: "C:/InvoiceDemo/invoice-config.xlsx", WorkFolder: "C:/InvoiceDemo",
-		RunFolder: "C:/InvoiceDemo/Runs/RUN-20261130-081500", StartedAt: start, Phase: "Reports", State: StateRunning,
-		Settings: map[string]string{"Work folder": "C:/InvoiceDemo"},
+	r := Run{ID: "RUN-20261130-081500", ConfigPath: "H:/Neelitech/Slim_RPA-invoice/tracto/demo/invoice-package/invoice-config.xlsx", WorkFolder: "H:/Neelitech/Slim_RPA-invoice/tracto/demo/invoice-package",
+		RunFolder: "H:/Neelitech/Slim_RPA-invoice/tracto/demo/invoice-package/Runs/RUN-20261130-081500", StartedAt: start, Phase: "Reports", State: StateRunning,
+		Settings: map[string]string{"Work folder": "H:/Neelitech/Slim_RPA-invoice/tracto/demo/invoice-package"},
 		Mapping:  []map[string]string{{"Company code": "1000", "Customer code": "C001"}}}
 	if err := s.CreateRun(ctx, r); err != nil {
 		t.Fatal(err)
@@ -34,7 +34,7 @@ func TestRunRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Phase != "Invoices" || got.CurrentBatchID != "b-1" || !got.DocsRetried || got.Settings["Work folder"] != "C:/InvoiceDemo" ||
+	if got.Phase != "Invoices" || got.CurrentBatchID != "b-1" || !got.DocsRetried || got.Settings["Work folder"] != "H:/Neelitech/Slim_RPA-invoice/tracto/demo/invoice-package" ||
 		got.Mapping[0]["Customer code"] != "C001" || got.Summary["listed"] != 9.0 || !got.FinishedAt.Equal(start.Add(time.Hour)) {
 		t.Fatalf("round trip: %+v", got)
 	}

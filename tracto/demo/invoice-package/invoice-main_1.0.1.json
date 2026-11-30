@@ -1,9 +1,9 @@
 {
   "id": "invoice-main",
   "name": "Invoice Main: Start An Invoice Run",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "params": {
-    "configPath": "C:/InvoiceDemo/invoice-config.xlsx",
+    "configPath": "H:/Neelitech/Slim_RPA-invoice/tracto/demo/invoice-package/invoice-config.xlsx",
     "resumeRunId": "",
     "serviceUrl": "http://localhost:5185"
   },
