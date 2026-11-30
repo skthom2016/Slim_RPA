@@ -1,0 +1,18 @@
+{
+  "id": "invoice-open-folder",
+  "name": "Invoice Open Folder",
+  "version": "1.0.0",
+  "params": {
+    "folder": "C:\\InvoiceDemo"
+  },
+  "segments": [
+    {
+      "name": "Open the packages folder",
+      "runtime": "desktop",
+      "steps": [
+        { "stepNumber": 1, "action": "app.launch", "description": "Open the folder in File Explorer; this job then ends and the window stays open",
+          "parameters": { "executable": "explorer.exe", "args": "${param.folder}", "timeoutMs": "10000" } }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "id": "invoice-mail-test",
+  "name": "Invoice Mail Test: Prove The Mail App",
+  "version": "1.0.0",
+  "params": {
+    "serviceUrl": "http://localhost:5185"
+  },
+  "segments": [
+    {
+      "name": "Send one test mail to the sending mailbox",
+      "runtime": "desktop",
+      "steps": [
+        { "stepNumber": 1, "action": "http.post", "description": "Send a test mail with a PDF through Microsoft Graph",
+          "parameters": {
+            "url": "${param.serviceUrl}/mail/test",
+            "body": "{\"to\":\"${env:GP103_MAIL_FROM}\",\"mail\":{\"tenantId\":\"${env:GP103_MS_TENANT_ID}\",\"clientId\":\"${env:GP103_MS_CLIENT_ID}\",\"clientSecret\":\"${env:GP103_MS_CLIENT_SECRET}\",\"from\":\"${env:GP103_MAIL_FROM}\"}}",
+            "contentType": "application/json",
+            "storeAs": "test" } }
+      ]
+    }
+  ]
+}
