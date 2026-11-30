@@ -9,14 +9,6 @@ import (
 
 // Phases not built yet. Each later story replaces its part of this file.
 
-func (e *Engine) reportsRequest(ctx context.Context, r *store.Run) (*sheets.ProcessRequest, error) {
-	return nil, nil
-}
-
-func (e *Engine) reportsFinish(ctx context.Context, r *store.Run, st sheets.BatchStatus) (string, error) {
-	return PhaseInvoices, nil
-}
-
 func (e *Engine) invoicesRequest(ctx context.Context, r *store.Run) (*sheets.ProcessRequest, error) {
 	return nil, nil
 }

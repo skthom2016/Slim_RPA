@@ -290,6 +290,7 @@ func newRig(t *testing.T) *rig {
 		Poll: 10 * time.Millisecond, RetryWait: time.Millisecond, Log: log.New(io.Discard, "", 0),
 		Now: func() time.Time { return time.Date(2026, 11, 30, 8, 15, 0, 0, time.Local) }}
 	rg.writeConfig(t, [][]string{{"1000", "", "", "", "Yes"}, {"2000", "", "", "", "Yes"}, {"3000", "", "", "", "No"}})
+	defaultChildren(rg)
 	return rg
 }
 
@@ -339,4 +340,9 @@ func contains(list []string, s string) bool {
 		}
 	}
 	return false
+}
+
+// defaultChildren plays the browser children as the billing portal's seed would have them behave.
+func defaultChildren(rg *rig) {
+	rg.sheets.children["invoice-report-child"] = reportChild(portalLists, "")
 }
