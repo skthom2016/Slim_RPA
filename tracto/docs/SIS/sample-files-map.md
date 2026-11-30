@@ -20,6 +20,7 @@ Flow numbers follow [README.md](README.md). Layouts of the advice documents and 
 | `SIS\` | The UiPath packages (`BankAvailCheck`, `EmailPADispatcher`, `India.Excel.Extraction`, `Payment.Advice.Extraction`), the five process documents, `ProcessOverview.md`, `ExtractionProcess.md`, and the web application `ca_with_pa` | All |
 | `SIS\collection_accounting (1).sql` | The database dump of the collection accounting service: 24 tables | Flow 5 and the hand-off |
 | `IndianBankCheck\`, `InternationalBankCheck\`, `International_Bot1_SXP.1.0.3\` | The Python collection accounting code with its test data, and the UiPath packages | Flows 1 and 5 |
+| `bank-oracle-fusion-sample\` | What the Oracle Fusion downloads give for one day (27 Nov 2026), for 15 Indian entities: the bank statement and its availability check, the outstanding invoices and the unapplied receipts, each as the raw `.xml` and as an `.xlsx`. See [section 3](#3-the-oracle-fusion-downloads-bank-oracle-fusion-sample) | Flows 1 and 5, and the hand-off |
 | `ca_international_SXP\`, `ca_international_SXP_1\` | The International collection accounting service with its bank statement and reconciliation sample files | Flow 5 |
 
 ## 2. Flow by flow
@@ -30,11 +31,11 @@ Flow numbers follow [README.md](README.md). Layouts of the advice documents and 
 |---|---|---|
 | Entity list and bank account names per entity | `BankMaster.xlsx` (India), `BankMasterInternational.xlsx` | Present |
 | Settings (receivers, roots) | `MasterConfig.xlsx`, `MasterConfig_International.xlsx` | Present |
-| Today's statement folder `...\BankStatements\<dd MMM yyyy>\<entity>\` | No dated statement folder | **Missing** |
-| `<entity>_check\bank_statements_check.xlsx` (columns include `BANK_ACCOUNT_NAME` and `AVAILABLE`) | Not found | **Missing** |
-| Raw MT940 statement files | None found. The only statement data is the loaded lines in section 3 | **Missing** |
+| Today's statement folder `...\BankStatements\<dd MMM yyyy>\<entity>\` | `bank-oracle-fusion-sample\Bank Statement\27 Nov 2026\<entity>\`: 15 entity folders (section 3) | Present |
+| `<entity>_check\bank_statements_check.xlsx` (columns `LEGAL_ENTITY`, `BANK_ACCOUNT_NAME`, `PERIOD_FROM_DATE`, `PERIOD_TO_DATE`, `AVAILABLE`) | `bank-oracle-fusion-sample\Bank Statement\27 Nov 2026\<entity>_check\`: 15 folders, each with the workbook and its raw `bankstatementcheck.xml` | Present |
+| Raw statement files | The downloads are Oracle Fusion report XML (`bankstatement.xml`), not MT940. No MT940 file is in the samples | Different format from the one assumed |
 
-The bank check can be built from the two `BankMaster` workbooks, but a test run needs a made-up dated folder and a check workbook.
+The bank check can be built from the two `BankMaster` workbooks and tested against the 27 Nov 2026 folder. The samples are the Indian entities only; there is no International dated folder.
 
 ### Flow 2: reading the entity mailboxes
 
@@ -87,17 +88,39 @@ This is where the bank statement lines, the advices and the open invoices meet. 
 
 The three-way match in the old report is: a statement deposit, a payment advice (matched through the UTR and amount) and the open invoices it pays. A test of the reconciliation can use the first three rows above as inputs and the reconciliation report and posting files as the expected result.
 
-For the Indian entities the same roles are filled only in part: the extracted advice workbooks (`IndianBankCheck\...\test_data\oct 11\`), `bank.xlsx`, `Unidentified.xlsx` and the posting CSVs exist, but there are no Indian bank statement lines and no Indian outstanding report.
+For the Indian entities the roles are filled in part: the extracted advice workbooks (`IndianBankCheck\...\test_data\oct 11\`), `bank.xlsx`, `Unidentified.xlsx` and the posting CSVs exist, and the Oracle Fusion downloads of 27 Nov 2026 give the Indian bank statement lines, outstanding invoices and unapplied receipts (section 3). There is no Indian advice workbook for the same day, so an Indian three-way match cannot be tested end to end.
 
-## 3. What is missing, in priority order
+## 3. The Oracle Fusion downloads (`bank-oracle-fusion-sample`)
 
-1. **Raw MT940 files.** Flow 1 checks for them and the collection accounting service loads them, but only the loaded lines (CSV and `.xlsx`, International entity) are in the samples. A real MT940 file is needed to confirm the folder layout and the file format.
-2. **A dated statement folder and `bank_statements_check.xlsx`**, for testing flow 1 end to end.
-3. **Indian bank statement lines and an Indian outstanding report**, for reconciling the Indian entities.
+`H:\Neelitech\Slim_RPA_RESOURCES\bank-oracle-fusion-sample\` was supplied by the UiPath colleague. It shows what the bank statement, outstanding invoice and unapplied receipt downloads from Oracle Fusion look like for one day, **27 Nov 2026**, for the Indian entities. 146 files: 88 `.xlsx` and 58 `.xml`. It holds customer names, bank accounts, invoice numbers and amounts, so it stays outside the repository.
+
+Every report comes twice: the raw `.xml` as Oracle Fusion returns it, and an `.xlsx` of the same rows. In every XML the root is `DATA_DS` and each row is a `G_1` element whose children are the columns.
+
+| Folder | One folder per | What is in it | Columns |
+|---|---|---|---|
+| `Bank Statement\27 Nov 2026\<entity>\` | Entity (15: AMRS, APS, DTSS, ONESIS, PFS, RHSPL, SIS, SISCASH, SISCOCASH, SLV, SMC, SSMS, TSIS, Terminix, USSP) | `bankstatement.xml` (the report as downloaded), `bank_statements_downloaded.xlsx` (the same rows; 218 for DTSS, equal to the XML), `bankstatement_unprocessed.xlsx` (92 rows for DTSS), `bank_statements.xlsx` (130 rows for DTSS, with extra columns) | 23 statement columns: `STATEMENT_NUMBER`, `LINE_NUMBER`, `TXN_DATE`, `VALUE_DATE`, `TRANSACTION_CODE_DESC`, `TRANSACTION_TYPE`, `ACCOUNT_SERVICER_REF`, `CUSTOMER_REFERENCE`, `CLEARING_SYSTEM_REF`, `STRUCTURED_PAYMENT_REFERENCE`, `ADDITIONAL_ENTRY_INFO`, `RECONCILIATION_REFERENCE`, `DEPOSIT`, `PAYMENT`, `LEGAL_ENTITY`, `BANK_ACCOUNT_NAME`, `BANK_ACCOUNT_NUM`, `PERIOD_START_DATE`, `PERIOD_TO_DATE`, `OPENING_BALANCE`, `CLOSING_BALANCE`, `IS_MATCHED`, `RECEIPT_CREATED`. The XML has the first 21. The workbooks add `entity_name` and `created_on`; `bank_statements.xlsx` also adds `UTR_NUMBER`, `CUSTOMER_NAME`, `CUSTOMER_ALIAS` and `CustomerAccountNumber` |
+| `Bank Statement\27 Nov 2026\<entity>_check\` | Entity (15) | `bankstatementcheck.xml` and `bank_statements_check.xlsx`: one row per bank account of the entity (16 for DTSS) saying whether its statement for the period has arrived. `AVAILABLE` is `Y` or `N` (54 Y and 277 N over the 15 entities). The XML also carries the parameters `P_LE_NAME`, `P_BANK_NAME`, `P_START_DATE` and `P_END_DATE`; in the 27 Nov folder the DTSS period is 26 Nov | `LEGAL_ENTITY`, `BANK_ACCOUNT_NAME`, `PERIOD_FROM_DATE`, `PERIOD_TO_DATE`, `AVAILABLE` |
+| `Outstating Statement\27 Nov 2026\<entity>\` (the folder name is spelt so) | Entity (14: all but ONESIS) | `outstanding_report.xml` (up to 17 MB) and `outstanding.xlsx`: the open invoices of the entity (4,682 rows for PFS). The XML carries the parameters `P_ORG_ID` and `P_AS_OF_DATE` | `ORGANIZATION_ID`, `PARTY_NAME`, `BAL_FUNC_AMT`, `INVOICE_NUMBER`, `DUE_DATE`, `INVOICE_AMOUNT`, `CUSTOMER_NUMBER`, `REC_ACCOUNT`, `CUSTOMER_TRX_ID`, `PAYMENT_SCHEDULE_ID`, `INVOICE_DATE`; the workbook adds `entity_name` |
+| `Unapplied statement\27 Nov 2026\<entity>\` | Entity (14: all but ONESIS) | `unapplied.xml` and `unapplied.xlsx`: receipts already in Oracle Fusion that are not yet applied to an invoice (789 rows for DTSS). The XML carries the parameter `P_LEGAL_ENTITY` | `RECEIPT_NUMBER`, `RECEIPT_DATE`, `CURRENCY_CODE`, `CASH_RECEIPT_ID`, `ENTERED_AMOUNT`, `UNAPPLIED_AMOUNT`, `LEGAL_ENTITY`, `BANK_NAME`, `BANK_ACCOUNT_NUM`, `INSTRUMENT_UTR_NUMBER`, `ACCOUNTING_DATE`, `CUSTOMER_NUMBER`, `CUSTOMER_NAME`, `TYPE`, `COA`; the workbook adds `entity_name` |
+
+What these settle and what they leave open:
+
+- **They are the real Oracle Fusion report layouts.** The statement, outstanding and unapplied columns can be coded against exactly.
+- **The check file is what flow 1 reads.** It has the columns the analysis expected, it shows the period asked for (the previous day), and a missing statement is a row with `AVAILABLE = N`, not a missing file.
+- **The statement is XML, not MT940.** The assumption that flow 1 and the loader read MT940 files should be checked against this.
+- **The four statement workbooks differ.** `bank_statements_downloaded.xlsx` equals the XML. `bankstatement_unprocessed.xlsx` and `bank_statements.xlsx` are smaller sets that carry the columns the Python service adds, which suggests they are the database tables after a run. That reading is not confirmed; ask the colleague which program writes each one.
+- **Some columns are not in the XML.** `IS_MATCHED`, `RECEIPT_CREATED`, `UTR_NUMBER`, `CUSTOMER_NAME`, `CUSTOMER_ALIAS` and `CustomerAccountNumber` come from the Python service.
+- **Indian entities and one day only.** There is no International entity (SXP, MSS) and no second day.
+
+## 4. What is missing, in priority order
+
+1. **The file format flow 1 and the loader read.** The Oracle Fusion samples (section 3) are XML reports, not MT940. Whether any MT940 file exists, and which file flow 1 checks for, is still to be confirmed.
+2. **The International downloads.** Section 3 has the Indian entities only. The same three reports and the check file for an International entity are needed for flows 1 and 5.
+3. **Days other than 27 Nov 2026.** One day cannot show an entity with no statement at all, or the retry that follows.
 4. **A real mailbox export**, or a longer run of `.eml` files with attachments, for flow 2. Today's 15 mail bodies are mostly delivery-failure notices.
 5. **An Indian spreadsheet advice** (`PA_<entity>...xlsx`) and `SampleExtract.xlsx`, for flow 3.
 
-## 4. Using the samples
+## 5. Using the samples
 
 - **Keep them outside the repository.** They contain customer names, bank accounts, invoice numbers and amounts. For a committed test fixture, make a reduced copy with the values replaced.
 - **Treat `PasswordsPDF.txt` as a secret.** In NeeliRPA the PDF passwords belong in the Orchestrator secrets, as variables of a group the extraction process may read.
