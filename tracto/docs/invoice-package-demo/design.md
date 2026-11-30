@@ -127,7 +127,7 @@ A small Go web application with server-rendered HTML pages. Elements have labels
 | Invoice report | Company code, Customer code, Billing from, Billing to fields; Run report button; result table; Export CSV link that downloads the list (`Invoice, Company code, Customer code, Client, Invoice date, Amount`). |
 | Invoice documents | Invoice number field, Open button. For a known invoice: a heading with the invoice number and four download links named Timesheet, Annexure, Draft Invoice, Final Invoice. For an unknown invoice: "Invoice X not found" and no heading. |
 
-The data is a fixed seed in code (no database): three companies, five clients and ten invoices, dated in the previous calendar month. The four PDFs are generated on download from the same invoice data, so figures agree across them: the timesheet (consultant, dates, hours), the annexure (line items), the draft invoice (with a DRAFT watermark) and the final invoice. Each PDF carries the invoice number (Subject) and the document name (Title) in its metadata.
+The data is a fixed seed in code (no database): three companies, six clients and ten invoices, dated in the previous calendar month. The four PDFs are generated on download from the same invoice data, so figures agree across them: the timesheet (consultant, dates, hours), the annexure (line items), the draft invoice (with a DRAFT watermark) and the final invoice. Each PDF carries the invoice number (Subject) and the document name (Title) in its metadata.
 
 Planted cases:
 

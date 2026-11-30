@@ -120,6 +120,7 @@ var customers = []Customer{
 	{"C003", "2000", "Cedar Health", "Healthcare City, Building 27, Dubai"},
 	{"C004", "2000", "Dunmore Energy", "Al Reem Island, Tower B, Abu Dhabi"},
 	{"C005", "3000", "Elmwood Foods", "Unit 4, Trafford Park, Manchester M17 1AB"},
+	{"C006", "2000", "Fairway Marine", "Port Rashid, Warehouse 9, Dubai"},
 }
 
 // invoice spec: number, company, customer, consultant, role, working days, hourly rate, extra lines, faults.
@@ -146,7 +147,7 @@ var specs = []spec{
 		empty: []string{"draft"}},
 	{number: "INV10007", company: "2000", customer: "C004", consultant: "Yusuf Ali", role: "Support Engineer", days: 12, rate: 240,
 		extras: []Line{{"On-call support", 4, "weekend", 600}}, duplicate: true},
-	{number: "INV10008", company: "2000", customer: "C003", consultant: "Leena Joseph", role: "QA Lead", days: 8, rate: 270},
+	{number: "INV10008", company: "2000", customer: "C006", consultant: "Leena Joseph", role: "QA Lead", days: 8, rate: 270},
 	{number: "INV10010", company: "3000", customer: "C005", consultant: "James Carter", role: "Consultant", days: 10, rate: 95},
 	{number: "INV10099", company: "1000", customer: "C001", consultant: "Unknown", role: "Consultant", days: 8, rate: 2000, ghost: true},
 }

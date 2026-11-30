@@ -104,7 +104,7 @@ V1 includes a test mail through Graph, so the app registration is proven before 
 |---|---|
 | Docx steps | 3 (report parameters), 16 (customer mapping), 20 (summary recipients) |
 | Depends on | none |
-| Builds | `tracto/demo/invoice-package/invoice-config.xlsx` (template), copied to `C:/InvoiceDemo/invoice-config.xlsx` for runs |
+| Builds | `tracto/demo/invoice-package/make-config.py`, which writes the template `invoice-config.xlsx` beside it (placeholder addresses) and, with `--out`, `--sender` and `--client`, the copy `C:/InvoiceDemo/invoice-config.xlsx` used for runs |
 
 **Story.** As a finance user, I want every input of a run in one workbook I can edit, so that I change companies, dates, clients or recipients without touching a script.
 
@@ -141,7 +141,7 @@ Every `Client email` is the personal Gmail address; the reviewer and internal te
 **Acceptance criteria.**
 1. `POST /batch` on the sheet service reads each of the three sheets with the headers above.
 2. The committed template has placeholder addresses only.
-3. The mapping covers every customer of the seed data (B2) except one, which is left out on purpose so that the "no mapping" exception (V8) shows.
+3. The mapping covers every customer of the seed data (B2) except C006, which is left out on purpose so that the "no mapping" exception (V8) shows for INV10008.
 
 **Tasks.**
 | ID | Task |
@@ -249,7 +249,7 @@ Every `Client email` is the personal Gmail address; the reviewer and internal te
 | Company | Customers |
 |---|---|
 | 1000 Neeli Services India | C001 Asteria Logistics, C002 Bluefin Retail |
-| 2000 Neeli Services UAE | C003 Cedar Health, C004 Dunmore Energy |
+| 2000 Neeli Services UAE | C003 Cedar Health, C004 Dunmore Energy, C006 Fairway Marine |
 | 3000 Neeli Services UK | C005 Elmwood Foods |
 
 | Invoice | Company | Customer | Case |
@@ -261,7 +261,7 @@ Every `Client email` is the personal Gmail address; the reviewer and internal te
 | INV10005 | 1000 | C002 | No Annexure: the documents page shows no Annexure link |
 | INV10006 | 2000 | C004 | Draft Invoice is a 0-byte file |
 | INV10007 | 2000 | C004 | Listed twice in company 2000's report |
-| INV10008 | 2000 | C003 | Customer has no mapping row in P2 (exception at mail time) |
+| INV10008 | 2000 | C006 | Customer has no mapping row in P2 (exception at mail time) |
 | INV10099 | 1000 | C001 | In the report, unknown to the documents page (invoice not found) |
 | INV10010 | 3000 | C005 | Normal; company 3000 is inactive in P2, so it is not reported |
 

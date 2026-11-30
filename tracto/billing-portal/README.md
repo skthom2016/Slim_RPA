@@ -31,7 +31,7 @@ Every page except sign-in needs a session; without one it redirects to `/login`.
 
 ## Data
 
-`internal/data` holds a fixed seed: three companies (1000 India, 2000 UAE, 3000 UK), five clients and ten invoices dated in the calendar month before the portal started. Planted faults for the demo's exception paths:
+`internal/data` holds a fixed seed: three companies (1000 India, 2000 UAE, 3000 UK), six clients and ten invoices dated in the calendar month before the portal started. Planted faults for the demo's exception paths:
 
 | Invoice | Fault |
 |---|---|
@@ -39,6 +39,6 @@ Every page except sign-in needs a session; without one it redirects to `/login`.
 | INV10005 | No Annexure |
 | INV10006 | Draft Invoice is a 0-byte file |
 | INV10007 | Written twice in the report export |
-| INV10008 | Customer C003 is left out of the demo's customer mapping |
+| INV10008 | Customer C006 is left out of the demo's customer mapping |
 
 To look at the documents of INV10001: `DOCS_SAMPLE_DIR=<folder> go test ./internal/docs -run TestWriteSamples`.

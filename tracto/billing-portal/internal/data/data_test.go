@@ -57,7 +57,7 @@ func TestPlantedCases(t *testing.T) {
 	if !by["INV10007"].DuplicateInReport {
 		t.Error("INV10007 should be duplicated")
 	}
-	if by["INV10008"].Customer.Code != "C003" || by["INV10010"].Company.Code != "3000" {
+	if by["INV10008"].Customer.Code != "C006" || by["INV10010"].Company.Code != "3000" {
 		t.Error("INV10008/INV10010 customer or company changed")
 	}
 }
