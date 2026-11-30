@@ -66,6 +66,7 @@ func New(cfg Config, store *data.Store) *Server {
 	s.mux.Handle("POST /report", s.signedIn(s.runReport))
 	s.mux.Handle("GET /report/export", s.signedIn(s.exportReport))
 	s.mux.Handle("GET /documents", s.signedIn(s.documentsPage))
+	s.mux.Handle("GET /documents/{invoice}/{doc}", s.signedIn(s.download))
 	return s
 }
 

@@ -1,3 +1,21 @@
 {{define "content"}}
 <h1>Invoice documents</h1>
+{{with .Data}}
+<form method="get" action="/documents" class="card narrow">
+  <label for="invoice">Invoice number</label>
+  <input id="invoice" name="invoice" type="text" value="{{.Query}}">
+  <button type="submit">Open</button>
+</form>
+{{if .Found}}
+<section class="card" style="margin-top:16px">
+  <h2>Invoice {{.Invoice.Number}}</h2>
+  <p class="info">{{.Invoice.Customer.Name}} ({{.Invoice.Customer.Code}}) &middot; {{.Invoice.Company.Name}} &middot; {{.Invoice.Period}}</p>
+  <div class="doclinks">
+  {{range .Links}}<a href="{{.URL}}">{{.Name}}</a>
+  {{end}}
+  </div>
+</section>
+{{end}}
+{{if .NotFound}}<p class="error" role="alert">Invoice {{.Query}} not found</p>{{end}}
+{{end}}
 {{end}}

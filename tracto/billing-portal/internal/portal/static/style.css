@@ -22,7 +22,8 @@ button:hover { background: #094a8c; }
 table { border-collapse: collapse; width: 100%; background: #fff; }
 th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid #e1e6ec; font-size: 14px; }
 th { background: #e9eef4; }
-td.num { text-align: right; }
+.num { text-align: right; }
+.card h2 { margin-top: 0; }
 .error { background: #fde8e8; border: 1px solid #f3b3b3; color: #8a1c1c; padding: 8px 12px; border-radius: 4px; }
 .info { color: #44515f; }
 .doclinks { display: flex; gap: 12px; margin-top: 12px; }

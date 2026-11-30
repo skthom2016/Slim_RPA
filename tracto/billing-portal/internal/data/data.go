@@ -182,7 +182,7 @@ func Seed(now time.Time) *Store {
 			MissingDocs: set(sp.missing), EmptyDocs: set(sp.empty),
 		}
 		inv.Lines = append([]Line{{
-			Description: fmt.Sprintf("Professional services - %s (%s), %s", sp.consultant, sp.role, inv.Period()),
+			Description: fmt.Sprintf("Professional services - %s (%s)", sp.consultant, sp.role),
 			Quantity:    inv.TotalHours(), Unit: "hour", Rate: sp.rate,
 		}}, sp.extras...)
 		st.Invoices = append(st.Invoices, inv)
