@@ -1,6 +1,7 @@
 # Runs one Tracto service inside a Windows Terminal tab. Started by start-demo.sh at the repository root:
 #   powershell -NoExit -File tracto\scripts\demo-tab.ps1 <name>
-# Names: database, orchestrator, sheet-service, orchestrator-ui, desktop-runtime, browser-runtime, designer
+# Names: database, orchestrator, sheet-service, billing-portal, invoice-service, orchestrator-ui,
+#        desktop-runtime, browser-runtime, designer
 #
 # -Fresh (database tab only): clear the demo data first, with demo-tools\clear-demo-database.ps1 at the
 # repository root. That tool is separate from the application.
@@ -129,6 +130,19 @@ switch ($Name) {
     }
     'sheet-service' {
         Initialize-Tab (Join-Path $tracto 'sheet-service') 'go run .'
+        if (-not (Wait-DatabaseOrStop)) { return }
+        Wait-Orchestrator
+        Show-Starting 'go run .'
+        go run .
+    }
+    'billing-portal' {
+        # The SAP stand-in of the invoice package demo; needs neither the database nor the orchestrator.
+        Initialize-Tab (Join-Path $tracto 'billing-portal') 'go run .'
+        Show-Starting 'go run .'
+        go run .
+    }
+    'invoice-service' {
+        Initialize-Tab (Join-Path $tracto 'invoice-service') 'go run .'
         if (-not (Wait-DatabaseOrStop)) { return }
         Wait-Orchestrator
         Show-Starting 'go run .'

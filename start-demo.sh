@@ -7,7 +7,9 @@
 #   ./start-demo.sh sheet-service        open only that service's tab, in your existing demo window
 #   ./start-demo.sh orchestrator-ui designer        several services, in the order given
 #
-# Services: database, orchestrator, sheet-service, orchestrator-ui, desktop-runtime, browser-runtime, designer.
+# Services: database, orchestrator, sheet-service, billing-portal, invoice-service, orchestrator-ui,
+# desktop-runtime, browser-runtime, designer.
+# The invoice package demo uses billing-portal and invoice-service (see tracto/docs/invoice-package-demo/).
 # Each tab also waits for what it depends on (the database, then the orchestrator) before it starts.
 #
 # To restart a service whose tab is still open, you do not need this script: stop it with Ctrl+C in its
@@ -16,8 +18,8 @@
 set -e
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-SERVICES=(database orchestrator sheet-service orchestrator-ui desktop-runtime browser-runtime designer)
-TITLES=("1 Database" "2 Orchestrator" "3 Sheet service" "4 Orchestrator UI" "5 Desktop runtime" "6 Browser runtime" "7 Designer")
+SERVICES=(database orchestrator sheet-service billing-portal invoice-service orchestrator-ui desktop-runtime browser-runtime designer)
+TITLES=("1 Database" "2 Orchestrator" "3 Sheet service" "4 Billing portal" "5 Invoice service" "6 Orchestrator UI" "7 Desktop runtime" "8 Browser runtime" "9 Designer")
 
 if [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
   # Print the comment block at the top of this file.
