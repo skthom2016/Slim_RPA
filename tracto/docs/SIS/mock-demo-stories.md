@@ -84,7 +84,7 @@ The scenario is one file. The PDFs, the Fusion XML files, the mail pack and the 
 |---|---|---|
 | MA1 | Code layout and settings | none |
 | MA2 | `start-demo.sh` starts the mock services | MA1 |
-| MA3 | Mail accounts for the two mailboxes | MA1 |
+| MA3 | Credentials in Orchestrator secrets and group variables | MA1 |
 | MA4 | Reset the demo | MA1 |
 | MB1 | Mock Fusion service and sign-in | MA1 |
 | MB2 | Upload page and API | MB1 |
@@ -184,30 +184,48 @@ Steps 2 and 3 can run in parallel with step 4. Each flow is shown in the Orchest
 | MA2.3 | Extraction service tab: path from a setting, health check on its `/healthz` |
 | MA2.4 | Update `DEMO.md` |
 
-### MA3. Mail accounts for the two mailboxes
+### MA3. Credentials in Orchestrator secrets and group variables
 
 | Field | Value |
 |---|---|
 | Depends on | MA1 |
 | Main backlog | A1, H3 |
 
-**User story.** As the operator, I want to enter the credentials of the Gmail and Outlook mailboxes once, so that the flows can read and send mail without a password in any script or file.
+**User story.** As the operator, I want the mailbox and mock Fusion credentials kept as Orchestrator secrets and group variables, so that I manage them in the Orchestrator UI and no password is in a script, a file or the services' settings.
+
+**Context.** The Orchestrator gives a group's variables only to the worker running a job whose script names them as `${env:GP<n>_NAME}`, and masks secret values in every log and output (`.claude/skills/tracto-desktop-rpa/references/credentials.md`). The flows' work runs in `sis-service`, which cannot ask the Orchestrator for a variable. Each main job therefore passes the values its flow needs in the body of its single `http.post` step, and `sis-service` holds them in memory for that run only.
 
 **Acceptance criteria.**
-1. A write-only admin endpoint creates or replaces a mail account row: name, mailbox address, kind (`imap` with host, port, user and app password; `graph-app` with tenant ID, client ID and client secret), and the secret.
-2. The secret is encrypted with `TRACTO_SECRET_KEY`, is never returned and never appears in a log line, a reply or a run output.
-3. A test endpoint connects with the account and reports `OK`, `AUTH_FAILED` or `MAIL_UNREACHABLE`, naming the account and never the secret.
-4. The Gmail account works with an app password over IMAP and SMTP. The Outlook account works through an Entra app registration with the application permissions `Mail.Read` and `Mail.Send` (client credentials, token cached until shortly before expiry), with no interactive sign-in.
-5. A script or document that contains a mailbox password is not part of the repository; the sample `.env` holds placeholders only.
-6. The setup note warns 30 days before the client secret expires, and states that the app registration is limited to the demo mailbox by an application access policy.
+1. One group (number assigned by the Orchestrator, here `GP<n>`) lists the demo's main jobs and holds:
+
+   | Variable | Value |
+   |---|---|
+   | `SIS_SERVICE_URL`, `MOCK_FUSION_URL` | Plain: the service addresses |
+   | `GMAIL_USER` | Plain: the Gmail address |
+   | `GMAIL_APP_PASSWORD` | Secret: the Gmail app password |
+   | `OUTLOOK_TENANT_ID`, `OUTLOOK_CLIENT_ID`, `OUTLOOK_MAILBOX` | Plain: the app registration and the mailbox address |
+   | `OUTLOOK_CLIENT_SECRET` | Secret: the app registration's client secret |
+   | `FUSION_USER` | Plain: the mock Fusion user |
+   | `FUSION_PASSWORD` | Secret: the mock Fusion password |
+   | `EXTRACTION_API_KEY` | Secret, if the extraction service needs one |
+
+2. Each main job names only the variables its flow uses: flow 2 the mailboxes, flow 4 the extraction key and the mailbox it reports from, flows 1 and 5 mock Fusion and the mailbox they report from.
+3. The `http.post` step keeps the reply with `storeAs`, so the batch id is a run output. `sis-service` never echoes a received value in its reply, so the step never fails with `CREDENTIAL_IN_OUTPUT`.
+4. `sis-service` keeps the values in memory for the batch they came with, uses them for that batch's retries, and drops them when the batch ends. It never writes them to its database, a file, a log line, a reply or a mail.
+5. A start call without a required value is refused with `CREDENTIAL_MISSING` naming the value, not the content.
+6. A test endpoint `POST /mail/test` takes the same values and reports `OK`, `AUTH_FAILED` or `MAIL_UNREACHABLE` per mailbox, naming the mailbox and never the secret.
+7. Gmail works with an app password over IMAP and SMTP. Outlook works through the Entra app registration with the application permissions `Mail.Read` and `Mail.Send` (client credentials, token cached for the batch until shortly before expiry), with no interactive sign-in.
+8. The calls between the worker and `sis-service`, and the worker's own calls to the Orchestrator, stay on the same machine (localhost). The Orchestrator gives a run's variables to any caller presenting that run's id and worker id, so the job port stays off untrusted networks, and running across machines needs HTTPS first.
+9. The desktop worker inserts a value into the body as plain text. A secret holding `"` or `\` would break the JSON body, so the setup note says to choose or regenerate secrets without them, and `sis-service` answers `INVALID_BODY` (never echoing the body) when the JSON does not parse.
 
 **Tasks.**
 | ID | Task |
 |---|---|
-| MA3.1 | `mail_accounts` table and encrypted secret column |
-| MA3.2 | Admin endpoint and test endpoint |
-| MA3.3 | Redaction check on logs and replies |
-| MA3.4 | Setup note: Gmail app password (2-step verification, IMAP turned on); Entra app registration (application permissions `Mail.Read` and `Mail.Send`, admin consent, client secret, application access policy limiting it to the demo mailbox) |
+| MA3.1 | Create the group, its variables and secrets in the Orchestrator UI; record the group number in `sis-mock/README.md` |
+| MA3.2 | Credential block in each start request of `sis-service`; in-memory holder per batch |
+| MA3.3 | `POST /mail/test` |
+| MA3.4 | Redaction test: no received value in logs, replies, mails, files or the database |
+| MA3.5 | Setup note: Gmail app password (2-step verification, IMAP turned on); Entra app registration (application permissions `Mail.Read` and `Mail.Send`, admin consent, client secret and its expiry date, application access policy limiting it to the demo mailbox) |
 
 ### MA4. Reset the demo
 
@@ -218,7 +236,7 @@ Steps 2 and 3 can run in parallel with step 4. Each flow is shown in the Orchest
 **User story.** As the operator, I want one command that returns the demo to its starting state, so that I can rehearse and present again.
 
 **Acceptance criteria.**
-1. `demo-tools/reset-sis-mock.ps1` asks for `YES`, then empties the run data folder, the mock Fusion uploads and receipts, the processed-message records and the work items of the demo, and leaves the mail accounts and the configuration workbooks.
+1. `demo-tools/reset-sis-mock.ps1` asks for `YES`, then empties the run data folder, the mock Fusion uploads and receipts, the processed-message records and the work items of the demo, and leaves the Orchestrator secrets and group variables and the configuration workbooks.
 2. Mails already in the mailboxes are not deleted. Because the processed-message record is cleared, they are read again on the next run.
 3. The script prints what it cleared, and does nothing when the answer is not `YES`.
 
@@ -245,7 +263,7 @@ The mock is a small Go service with a web page. It returns the same four reports
 **Acceptance criteria.**
 1. `go run .` in `sis-mock/mock-fusion` starts the service on its port; `GET /healthz` answers.
 2. Its state is in the schema `mockfusion` of the existing PostgreSQL database, created by a migration at start.
-3. Every report and upload call needs the demo user and password from the service's settings; a wrong or missing credential gives `401`. The page asks for the same sign-in.
+3. Every report and upload call needs the demo user and password; a wrong or missing credential gives `401`. The page asks for the same sign-in. The mock reads its own copy from its `.env` (it plays the role of the outside system); the flows get theirs from the group variables (MA3).
 4. A request is logged with the report, entity and result and never with the credential.
 
 **Tasks.**
@@ -416,7 +434,7 @@ The mock is a small Go service with a web page. It returns the same four reports
 
 **Acceptance criteria.**
 1. The generator writes, per mailbox, a folder with each mail's PDF and a list of its subject and body.
-2. An optional `send-demo-mails` command sends every mail of the scenario to the two mailboxes through SMTP or Graph with the PDF attached, using the stored mail accounts, and prints what it sent.
+2. An optional `send-demo-mails` command sends every mail of the scenario to the two mailboxes through SMTP or Graph with the PDF attached, with the credentials given to it the same way the main jobs give them (MA3), and prints what it sent.
 3. The sender sends only the mails named on the command line when given, so a few can be sent live during the demo.
 4. The mails are sent from an address that is not one of the two mailboxes' own, or from one of them to the other, as set in open point 2.
 
@@ -699,7 +717,7 @@ The mock is a small Go service with a web page. It returns the same four reports
 
 **Acceptance criteria.**
 1. The client downloads each report by entity and dates, using the address and sign-in from settings, and returns the XML.
-2. The sign-in password is read from the secret store, never from a script or a log.
+2. The user and password come from the group variables `FUSION_USER` and `FUSION_PASSWORD` through the main job (MA3), never from a script, a setting or a log.
 3. `401`, `404` and a timeout come back as distinct errors.
 4. The response XML is parsed into rows by header name; a missing expected column is an error naming it.
 
@@ -908,7 +926,7 @@ The reconciler in `sis-service` replaces the Python collection accounting run fo
 1. Four one-step scripts (`maildispatch-main`, `padvice-main`, `bankcheck-main`, `carun-main`; `excelextract-main` is not part of the demo) each make one `http.post` to the flow's start endpoint and end at once, using the address from a group variable.
 2. Each is published, tagged `latest`, and starts from **Run now** with the entity and date as parameters.
 3. A busy or invalid answer from the flow makes the run `FAILED` with the reason.
-4. No script contains a credential or an address that is not a variable.
+4. No script contains a credential or an address that is not a variable. Each names only the variables its flow needs (MA3).
 
 **Tasks.**
 | ID | Task |
@@ -1003,10 +1021,11 @@ The reconciler in `sis-service` replaces the Python collection accounting run fo
 
 | # | Point | Decision |
 |---|---|---|
-| 1 | How the Outlook mailbox signs in | Entra app registration: tenant ID, client ID and client secret, application permissions `Mail.Read` and `Mail.Send` with admin consent, limited to the demo mailbox by an application access policy. Kind `graph-app` |
-| 2 | How Gmail signs in | IMAP and SMTP with an app password; 2-step verification and IMAP turned on for the account. Kind `imap` |
-| 3 | What mock Fusion accepts and returns | XML, in the shape of the Oracle Fusion reports; the flows convert it to `.xlsx` |
-| 4 | Who reconciles | The demo reconciler in Go (epic MG); the Python collection accounting service is not run |
+| 1 | Where credentials are kept | Orchestrator secrets and group variables, passed by each main job to `sis-service` per run (MA3) |
+| 2 | How the Outlook mailbox signs in | Entra app registration: tenant ID, client ID and client secret, application permissions `Mail.Read` and `Mail.Send` with admin consent, limited to the demo mailbox by an application access policy. Kind `graph-app` |
+| 3 | How Gmail signs in | IMAP and SMTP with an app password; 2-step verification and IMAP turned on for the account. Kind `imap` |
+| 4 | What mock Fusion accepts and returns | XML, in the shape of the Oracle Fusion reports; the flows convert it to `.xlsx` |
+| 5 | Who reconciles | The demo reconciler in Go (epic MG); the Python collection accounting service is not run |
 
 ## Open points
 
