@@ -27,7 +27,9 @@ func (f *fakeOrch) QueueJob(_ context.Context, artifact, _ string, p map[string]
 	return "job-1", nil
 }
 
-func (f *fakeOrch) FailedStep(context.Context, string) (orch.Failure, error) { return orch.Failure{}, nil }
+func (f *fakeOrch) FailedStep(context.Context, string) (orch.Failure, error) {
+	return orch.Failure{}, nil
+}
 
 // approvalRig: a run awaiting approval with two packages and one exception.
 func approvalRig(t *testing.T) (*Server, *fakeOrch, string) {

@@ -16,6 +16,25 @@ import (
 func (s *Server) RegisterRuns() {
 	s.Handle("POST /runs", s.startRun)
 	s.Handle("GET /runs/{runId}", s.getRun)
+	s.Handle("POST /runs/{runId}/release", s.release)
+}
+
+// release starts mail, archive and summary for a decided run (called by invoice-release-main).
+//
+//	POST /runs/{runId}/release {"mail": {...}}
+func (s *Server) release(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Mail mail.Creds `json:"mail"`
+	}
+	if !DecodeJSON(w, r, &req) {
+		return
+	}
+	run, err := s.Engine.Release(r.Context(), r.PathValue("runId"), req.Mail)
+	if err != nil {
+		engineError(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusAccepted, map[string]string{"runId": run.ID, "state": run.State, "phase": run.Phase})
 }
 
 // engineError answers an engine refusal with its status and code, anything else with 500.
