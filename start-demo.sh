@@ -7,7 +7,11 @@
 #   ./start-demo.sh sheet-service        open only that service's tab, in your existing demo window
 #   ./start-demo.sh orchestrator-ui designer        several services, in the order given
 #
-# Services: database, orchestrator, sheet-service, orchestrator-ui, desktop-runtime, browser-runtime, designer.
+# Services: database, orchestrator, sheet-service, extraction-service, integration-service, mock-fusion,
+# sis-service, orchestrator-ui, desktop-runtime, browser-runtime, designer.
+# The SIS mock demo uses the last four SIS services: extraction-service (outside this repository; set
+# EXTRACTION_SERVICE_DIR and EXTRACTION_SERVICE_CMD, see tracto/sis-mock/README.md), integration-service,
+# mock-fusion and sis-service.
 # Each tab also waits for what it depends on (the database, then the orchestrator) before it starts.
 #
 # To restart a service whose tab is still open, you do not need this script: stop it with Ctrl+C in its
@@ -16,8 +20,8 @@
 set -e
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-SERVICES=(database orchestrator sheet-service orchestrator-ui desktop-runtime browser-runtime designer)
-TITLES=("1 Database" "2 Orchestrator" "3 Sheet service" "4 Orchestrator UI" "5 Desktop runtime" "6 Browser runtime" "7 Designer")
+SERVICES=(database orchestrator sheet-service extraction-service integration-service mock-fusion sis-service orchestrator-ui desktop-runtime browser-runtime designer)
+TITLES=("1 Database" "2 Orchestrator" "3 Sheet service" "4 Extraction service" "5 Integration service" "6 Mock Fusion" "7 SIS service" "8 Orchestrator UI" "9 Desktop runtime" "10 Browser runtime" "11 Designer")
 
 if [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
   # Print the comment block at the top of this file.

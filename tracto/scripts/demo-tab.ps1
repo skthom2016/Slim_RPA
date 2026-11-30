@@ -1,6 +1,7 @@
 # Runs one Tracto service inside a Windows Terminal tab. Started by start-demo.sh at the repository root:
 #   powershell -NoExit -File tracto\scripts\demo-tab.ps1 <name>
-# Names: database, orchestrator, sheet-service, orchestrator-ui, desktop-runtime, browser-runtime, designer
+# Names: database, orchestrator, sheet-service, extraction-service, integration-service, mock-fusion, sis-service,
+#        orchestrator-ui, desktop-runtime, browser-runtime, designer
 #
 # -Fresh (database tab only): clear the demo data first, with demo-tools\clear-demo-database.ps1 at the
 # repository root. That tool is separate from the application.
@@ -129,6 +130,39 @@ switch ($Name) {
     }
     'sheet-service' {
         Initialize-Tab (Join-Path $tracto 'sheet-service') 'go run .'
+        if (-not (Wait-DatabaseOrStop)) { return }
+        Wait-Orchestrator
+        Show-Starting 'go run .'
+        go run .
+    }
+    'extraction-service' {
+        # The extraction service lives outside this repository. EXTRACTION_SERVICE_DIR is its folder and
+        # EXTRACTION_SERVICE_CMD the command that starts it (for example: go run ./cmd/server).
+        $dir = $env:EXTRACTION_SERVICE_DIR
+        $cmd = $env:EXTRACTION_SERVICE_CMD
+        if (-not $dir -or -not $cmd -or -not (Test-Path $dir)) {
+            Write-Host 'Extraction service not started: set EXTRACTION_SERVICE_DIR and EXTRACTION_SERVICE_CMD (see tracto\sis-mock\README.md).' -ForegroundColor Yellow
+            Write-Host 'The demo still runs with EXTRACTION_MODE=stub in tracto\sis-service\.env.' -ForegroundColor Yellow
+            return
+        }
+        Initialize-Tab $dir $cmd
+        Show-Starting $cmd
+        Invoke-Expression $cmd
+    }
+    'integration-service' {
+        Initialize-Tab (Join-Path $tracto 'integration-service') 'go run .'
+        if (-not (Wait-DatabaseOrStop)) { return }
+        Show-Starting 'go run .'
+        go run .
+    }
+    'mock-fusion' {
+        Initialize-Tab (Join-Path $tracto 'sis-mock') 'go run ./mock-fusion'
+        if (-not (Wait-DatabaseOrStop)) { return }
+        Show-Starting 'go run ./mock-fusion'
+        go run ./mock-fusion
+    }
+    'sis-service' {
+        Initialize-Tab (Join-Path $tracto 'sis-service') 'go run .'
         if (-not (Wait-DatabaseOrStop)) { return }
         Wait-Orchestrator
         Show-Starting 'go run .'
