@@ -33,6 +33,11 @@ them and nothing for a script goes there.
   full name is `GP<group number>_<name>`: the variable `ERP_PASSWORD` in group 100 is read as
   `GP100_ERP_PASSWORD`. The group page shows the `GP100_` prefix in front of the name box. Two
   groups can never hold the same name. **Ask the user for the group number**; never guess it.
+- **A group can start empty.** Save a group with only a name to get its number; the scripts
+  allowed and the variables can be added later. Write the script with the number
+  (`${env:GP100_ERP_PASSWORD}`), add the variables and the script's id to the group, then publish.
+  The script box takes any id, so the script need not be published first. Until the script is
+  listed, a run that reads the variables is refused with the variable named.
 - `${env:GP100_NAME}` gives the variable's value. A variable that points at a `totp` secret gives
   the current 6-digit code.
 - **A name is written out, or built from job parameters after the prefix only:**

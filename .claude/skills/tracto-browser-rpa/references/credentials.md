@@ -44,6 +44,24 @@ People work on two pages of the Orchestrator UI:
 - **Always ask the user for the group number** (or read it off the group page). Never guess it.
   A script that moves to another group needs its names changed.
 
+### Order of creation: a group can start empty
+
+A group needs only a name. The scripts allowed and the variables are both optional when it is
+created, so there is no circle between the script and the group:
+
+1. Create the secrets that hold passwords and keys (Secrets page).
+2. Create the group with only a name and save it. Read its group number off the page.
+3. Write the script with that number in the names (`${env:GP100_ACME_USERNAME}`). The script id is
+   known before it is published.
+4. Add the variables to the group, and the script's id under **Scripts allowed to read the
+   variables**. The box takes any id, so the script need not be published yet; the check happens
+   when a run starts.
+5. Publish the script.
+
+Until the script is listed in the group, a run that reads its variables is refused with the
+variable named. A group with no variables refuses a name it does not hold. Neither damages
+anything; the run just does not start.
+
 A script names what it needs and never holds a value:
 
 ```json
