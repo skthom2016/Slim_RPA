@@ -611,3 +611,13 @@ tr.group-row:hover { background: #f9fafb; }
 .form-row .var-row input.var-name { width: 220px; flex: none; }
 .form-row .var-row .var-val { flex: 1; min-width: 0; }
 .form-row .var-row .var-val input, .form-row .var-row .var-val select { width: 100%; }
+.script-combo { position: relative; flex: 1; min-width: 0; }
+.script-combo input { width: 100%; }
+.script-menu { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 40; max-height: 300px; overflow-y: auto; background: #fff; border: 1px solid #d1d5db; border-radius: 8px; box-shadow: 0 8px 24px rgba(15, 23, 42, .15); }
+.script-item { padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #f1f5f9; }
+.script-item:last-child { border-bottom: 0; }
+.script-item:hover, .script-item.active { background: #eef2ff; }
+.script-item-name { font-weight: 600; color: #111827; overflow-wrap: anywhere; }
+.script-item-meta { margin-top: 2px; font-size: 12px; color: #6b7280; font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+.script-item-none { padding: 10px 12px; color: #6b7280; font-size: 13px; }
+.group-card { overflow: visible; }

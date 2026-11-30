@@ -450,19 +450,48 @@ function scriptLabel(c) {
 function scriptRow(selected) {
     const row = document.createElement('div');
     row.className = 'script-row';
-    row.innerHTML = '<input type="text" list="group-script-options" spellcheck="false" autocomplete="off" placeholder="Type to search, or pick a script">' +
+    row.innerHTML = '<div class="script-combo"><input type="text" spellcheck="false" autocomplete="off" placeholder="Type to search, or pick a script">' +
+        '<div class="script-menu" hidden></div></div>' +
         '<button type="button" class="btn btn-secondary btn-sm script-minus" title="Remove this script">−</button>' +
         '<button type="button" class="btn btn-secondary btn-sm script-plus" title="Add another script">+</button>';
-    row.querySelector('input').value = selected || '';
+    const input = row.querySelector('input');
+    const menu = row.querySelector('.script-menu');
+    input.value = selected || '';
+    let active = -1;
+    const items = () => [...menu.querySelectorAll('.script-item')];
+    const setActive = i => { items().forEach((el, n) => el.classList.toggle('active', n === i)); active = i; const el = items()[i]; if (el) el.scrollIntoView({ block: 'nearest' }); };
+    const choose = value => { input.value = value; menu.hidden = true; };
+    const render = () => {
+        const q = input.value.trim().toLowerCase();
+        const all = [{ id: '*', name: 'Every script', versions: [] }].concat(scriptChoices);
+        const hits = all.filter(c => !q || c.id.toLowerCase().includes(q) || c.name.toLowerCase().includes(q));
+        menu.innerHTML = hits.length ? hits.map(c =>
+            `<div class="script-item" data-id="${esc(c.id)}"><div class="script-item-name">${esc(c.name)}</div>` +
+            `<div class="script-item-meta">${c.id === '*' ? 'Allows every script' : esc(c.id) + ' · version ' + esc(c.versions.join(', '))}</div></div>`).join('')
+            : '<div class="script-item-none">No published script matches. The text you type is used as the script id.</div>';
+        menu.hidden = false; active = -1;
+    };
+    input.addEventListener('focus', render);
+    input.addEventListener('input', render);
+    input.addEventListener('blur', () => { setTimeout(() => { menu.hidden = true; }, 120); });
+    input.addEventListener('keydown', e => {
+        if (menu.hidden && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { render(); }
+        if (e.key === 'ArrowDown') { e.preventDefault(); setActive(Math.min(active + 1, items().length - 1)); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(Math.max(active - 1, 0)); }
+        else if (e.key === 'Enter' && active >= 0) { e.preventDefault(); choose(items()[active].dataset.id); }
+        else if (e.key === 'Escape') { menu.hidden = true; }
+    });
+    menu.addEventListener('mousedown', e => {
+        const el = e.target.closest('.script-item');
+        if (!el) return;
+        e.preventDefault();
+        choose(el.dataset.id);
+    });
     return row;
 }
 
-function fillScriptOptions() {
-    let dl = document.getElementById('group-script-options');
-    if (!dl) { dl = document.createElement('datalist'); dl.id = 'group-script-options'; document.body.appendChild(dl); }
-    dl.innerHTML = '<option value="*" label="Every script"></option>' +
-        scriptChoices.map(c => `<option value="${esc(c.id)}" label="${esc(scriptLabel(c))}"></option>`).join('');
-}
+// The picker builds its own list now; kept so the callers need no change.
+function fillScriptOptions() {}
 
 // Shows + only on the last row and − on every row when there is more than one.
 function refreshRowButtons(boxId, rowClass) {
