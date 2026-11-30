@@ -77,7 +77,7 @@ func TestDocumentsPhaseChecksRetriesAndFiles(t *testing.T) {
 	}
 	for _, n := range []string{"INV10001", "INV10002", "INV10003", "INV10004", "INV10007", "INV10008"} {
 		v := status[n]
-		if v.Status != StatusPackaged || v.Attempts != 1 {
+		if v.PackageFolder == "" || v.Status == StatusException || v.Attempts != 1 { // packaged (later phases move it on)
 			t.Errorf("%s: %s after %d attempt(s), %s", n, v.Status, v.Attempts, v.Error)
 			continue
 		}

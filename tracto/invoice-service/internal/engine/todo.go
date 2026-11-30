@@ -8,10 +8,6 @@ import (
 
 // Phases not built yet. Each later story replaces its part of this file.
 
-func (e *Engine) packaging(ctx context.Context, r *store.Run) (string, error) {
-	return PhaseReview, nil
-}
-
 func (e *Engine) review(ctx context.Context, r *store.Run) (string, error) {
 	return PhaseAwaitingApproval, nil
 }
