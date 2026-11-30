@@ -36,6 +36,16 @@
       <a href="#" class="nav-link" data-tab="logs">
         <span class="icon">📜</span> Logs
       </a>
+      <div class="nav-section">Secrets</div>
+      <a href="#" class="nav-link" data-tab="secrets" data-perm="credentials.view">
+        <span class="icon">🔑</span> Secrets
+      </a>
+      <a href="#" class="nav-link" data-tab="groups" data-perm="credentials.view">
+        <span class="icon">🧩</span> Groups
+      </a>
+      <a href="#" class="nav-link" data-tab="users" data-perm="users.manage">
+        <span class="icon">👥</span> Users
+      </a>
     </nav>
 
     <div class="sidebar-footer">
@@ -54,6 +64,9 @@
       <div class="topbar-right">
         <span class="refresh-hint">Auto-refresh every 5 s</span>
         <button class="btn btn-secondary" id="btn-refresh">↺ Refresh</button>
+        <span class="user-chip" id="user-chip"></span>
+        <button class="btn btn-secondary" id="btn-change-password">Change password</button>
+        <button class="btn btn-secondary" id="btn-signout">Sign out</button>
       </div>
     </header>
 
@@ -220,6 +233,129 @@
       <div id="logs-content"></div>
     </div>
 
+    <!-- Secrets ──────────────────────────────────────────────────────────── -->
+    <div class="tab-pane" id="tab-secrets">
+      <div class="notice notice-info" id="cred-locked" style="display:none">
+        The secret store is locked: set <code>CREDENTIAL_MASTER_KEY</code> for the orchestrator and restart it.
+      </div>
+      <div class="notice notice-info">
+        A secret is a sealed value (a password, an API key). It is shown again only with the eye icon.
+        Put it in a group as an environment variable, and a script reads it as <code>${env:NAME}</code>.
+      </div>
+      <div class="toolbar">
+        <input type="search" id="secret-search" placeholder="Search name or description…">
+        <button class="btn btn-secondary" id="btn-secret-refresh">↺ Refresh</button>
+        <span class="cred-summary" id="cred-summary"></span>
+        <span class="toolbar-spacer"></span>
+        <button class="btn btn-secondary" id="btn-secret-import" data-perm="credentials.edit">Import file</button>
+        <button class="btn btn-primary"   id="btn-secret-add"    data-perm="credentials.edit">+ Add secret</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Name</th><th>Kind</th><th>Value</th><th>Description</th><th>Expires</th><th>Used by</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="secret-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Groups ───────────────────────────────────────────────────────────── -->
+    <div class="tab-pane" id="tab-groups">
+      <div id="groups-list">
+        <div class="toolbar">
+          <button class="btn btn-secondary" id="btn-group-refresh">↺ Refresh</button>
+          <span class="toolbar-spacer"></span>
+          <button class="btn btn-primary" id="btn-group-add" data-perm="credentials.groups">+ New group</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Number</th><th>Group</th><th>Description</th><th>Variables</th><th>Scripts allowed to read it</th></tr>
+            </thead>
+            <tbody id="group-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="group-page" style="display:none">
+        <div class="toolbar">
+          <button class="btn btn-secondary" id="btn-group-back">← Groups</button>
+          <span class="group-page-title" id="group-page-title">Group</span>
+          <span class="toolbar-spacer"></span>
+          <button class="btn btn-outline-danger" id="btn-group-delete" data-perm="credentials.groups">Delete group</button>
+        </div>
+        <div class="group-card">
+          <div class="form-grid" style="grid-template-columns:1fr">
+            <div class="form-row">
+              <label for="group-name">Name</label>
+              <input type="text" id="group-name" spellcheck="false" autocomplete="off" placeholder="acme with login">
+            </div>
+            <div class="form-row">
+              <label for="group-desc">Description</label>
+              <input type="text" id="group-desc" autocomplete="off">
+            </div>
+            <div class="form-row">
+              <label>Scripts allowed to read the variables</label>
+              <div id="group-scripts-list" class="script-rows"></div>
+              <div class="form-hint">Type to search or pick a main or child script (name, id and versions are listed). Access covers every version of the script. Use + to add another and − to remove one. * means every script.</div>
+            </div>
+            <div class="form-row">
+              <label>Environment variables</label>
+              <div class="form-hint" id="group-number-note"></div>
+              <div id="group-vars-list" class="var-rows"></div>
+              <div class="form-hint">Each variable is a plain value or one of your secrets. A script reads it as <code>${env:NAME}</code>. Use + to add another and − to remove one.</div>
+            </div>
+          </div>
+          <div class="form-error" id="group-error" role="alert"></div>
+          <div class="form-ok" id="group-ok" role="status"></div>
+          <div class="modal-actions">
+            <button class="btn btn-secondary" id="group-dismiss">Cancel</button>
+            <button class="btn btn-primary"   id="group-save">Save</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Users ────────────────────────────────────────────────────────────── -->
+    <div class="tab-pane" id="tab-users">
+      <div class="toolbar">
+        <button class="btn btn-secondary" id="btn-user-refresh">↺ Refresh</button>
+        <span class="toolbar-spacer"></span>
+        <button class="btn btn-primary" id="btn-user-add">+ Add user</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Username</th><th>Role</th><th>Credential groups</th><th>Status</th><th>Last sign-in</th><th>Actions</th></tr></thead>
+          <tbody id="user-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Change password ──────────────────────────────────────────────────── -->
+    <div class="tab-pane" id="tab-password">
+      <form class="card-form" id="pw-form" autocomplete="off">
+        <div class="form-row">
+          <label for="pw-current">Current password</label>
+          <div class="pw-field"><input type="password" id="pw-current" autocomplete="current-password" required>
+            <button type="button" class="eye" data-eye="pw-current" title="Show what was typed" aria-label="Show what was typed">👁</button></div>
+        </div>
+        <div class="form-row">
+          <label for="pw-new">New password</label>
+          <div class="pw-field"><input type="password" id="pw-new" autocomplete="new-password" required>
+            <button type="button" class="eye" data-eye="pw-new" title="Show what was typed" aria-label="Show what was typed">👁</button></div>
+          <div class="form-hint">At least 8 characters with a capital letter, a small letter, a digit and a symbol.</div>
+        </div>
+        <div class="form-row">
+          <label for="pw-again">New password again</label>
+          <div class="pw-field"><input type="password" id="pw-again" autocomplete="new-password" required>
+            <button type="button" class="eye" data-eye="pw-again" title="Show what was typed" aria-label="Show what was typed">👁</button></div>
+        </div>
+        <div class="form-error" id="pw-error" role="alert"></div>
+        <div class="form-ok" id="pw-ok" role="status"></div>
+        <button class="btn btn-primary" id="pw-save" type="submit">Save</button>
+      </form>
+    </div>
   </main>
 </div>
 
@@ -339,9 +475,142 @@
   </div>
 </div>
 
+<!-- ── Secret modal (add and edit) ───────────────────────────────────────── -->
+<div class="modal-overlay" id="secret-overlay">
+  <div class="modal">
+    <div class="modal-title" id="secret-modal-title">Secret</div>
+    <div class="form-grid" style="grid-template-columns:1fr">
+      <div class="form-row">
+        <label for="secret-name">Name</label>
+        <input type="text" id="secret-name" spellcheck="false" autocomplete="off" placeholder="acme-password">
+        <div class="form-hint">Small letters, digits, <code>-</code> and <code>.</code>. A group variable points at the secret by this name.</div>
+      </div>
+      <div class="form-row">
+        <label for="secret-kind">Kind</label>
+        <select id="secret-kind">
+          <option value="text">Text (a password, an API key)</option>
+          <option value="totp">One-time-code key (an authenticator setup key)</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="secret-value">Value</label>
+        <div class="pw-field"><input type="password" id="secret-value" autocomplete="new-password">
+          <button type="button" class="eye" data-eye="secret-value" title="Show what was typed" aria-label="Show what was typed">👁</button></div>
+        <div class="form-hint" id="secret-value-hint"></div>
+      </div>
+      <div class="form-row">
+        <label for="secret-desc">Description</label>
+        <input type="text" id="secret-desc" autocomplete="off">
+      </div>
+      <div class="form-row">
+        <label>Expiry</label>
+        <div class="radio-row">
+          <label class="check"><input type="radio" name="secret-expiry" id="secret-expiry-none" value="none" checked> No expiry</label>
+          <label class="check"><input type="radio" name="secret-expiry" id="secret-expiry-date" value="date"> Expires on</label>
+          <input type="date" id="secret-expires">
+        </div>
+      </div>
+    </div>
+    <div class="form-error" id="secret-error" role="alert"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" id="secret-dismiss">Cancel</button>
+      <button class="btn btn-primary"   id="secret-save">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Import modal ──────────────────────────────────────────────────────── -->
+<div class="modal-overlay" id="import-overlay">
+  <div class="modal modal-wide">
+    <div class="modal-title">Import secrets</div>
+    <div class="modal-desc">
+      A CSV file with the columns <code>name,value,kind,description,expiresOn</code> (kind is <code>text</code> or <code>totp</code>, empty means text;
+      an empty <code>expiresOn</code> means no expiry). Nothing is saved unless every row is valid.
+    </div>
+    <input type="file" id="import-file" accept=".csv,text/csv">
+    <label class="check" style="margin-top:10px"><input type="checkbox" id="import-replace"> Replace existing secrets with the same name</label>
+    <div class="table-wrap import-preview" id="import-preview" style="display:none">
+      <table>
+        <thead><tr><th>#</th><th>Name</th><th>Kind</th><th>Value</th><th>Expires</th><th>Check</th></tr></thead>
+        <tbody id="import-body"></tbody>
+      </table>
+    </div>
+    <div class="form-error" id="import-error" role="alert"></div>
+    <div class="form-ok" id="import-ok" role="status"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" id="import-dismiss">Close</button>
+      <button class="btn btn-secondary" id="import-check" disabled>Check</button>
+      <button class="btn btn-primary"   id="import-run" disabled>Import</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── History modal ─────────────────────────────────────────────────────── -->
+<div class="modal-overlay" id="history-overlay">
+  <div class="modal modal-wide">
+    <div class="modal-title" id="history-title">History</div>
+    <div class="table-wrap history-list">
+      <table>
+        <thead><tr><th>When</th><th>What</th><th>Who</th><th>Detail</th></tr></thead>
+        <tbody id="history-body"></tbody>
+      </table>
+    </div>
+    <div class="modal-actions"><button class="btn btn-secondary" id="history-dismiss">Close</button></div>
+  </div>
+</div>
+
+<!-- ── User modal ────────────────────────────────────────────────────────── -->
+<div class="modal-overlay" id="user-overlay">
+  <div class="modal">
+    <div class="modal-title" id="user-modal-title">User</div>
+    <div class="form-grid" style="grid-template-columns:1fr">
+      <div class="form-row">
+        <label for="user-name">Username</label>
+        <input type="text" id="user-name" spellcheck="false" autocomplete="off">
+      </div>
+      <div class="form-row">
+        <label for="user-role">Role</label>
+        <select id="user-role"></select>
+        <div class="form-hint">Viewer sees secrets and groups; Operator can also reveal secrets; Credential admin can change them; Administrator can also manage users.</div>
+      </div>
+      <div class="form-row">
+        <label for="user-groups">Groups</label>
+        <input type="text" id="user-groups" spellcheck="false" autocomplete="off" placeholder="empty: every group">
+      </div>
+      <div class="form-row">
+        <label class="check" id="user-disabled-row"><input type="checkbox" id="user-disabled"> Disabled</label>
+      </div>
+      <div class="form-row">
+        <label for="user-password" id="user-password-label">Password</label>
+        <div class="pw-field"><input type="password" id="user-password" autocomplete="new-password">
+          <button type="button" class="eye" data-eye="user-password" title="Show what was typed" aria-label="Show what was typed">👁</button></div>
+        <div class="form-hint" id="user-password-hint"></div>
+      </div>
+    </div>
+    <div class="form-error" id="user-error" role="alert"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" id="user-dismiss">Cancel</button>
+      <button class="btn btn-primary"   id="user-save">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Confirm modal (deletes) ───────────────────────────────────────────── -->
+<div class="modal-overlay" id="confirm-overlay">
+  <div class="modal">
+    <div class="modal-title" id="confirm-title">Confirm</div>
+    <div class="modal-desc" id="confirm-desc"></div>
+    <div class="form-error" id="confirm-error" role="alert"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" id="confirm-dismiss">Cancel</button>
+      <button class="btn btn-danger"    id="confirm-go">Delete</button>
+    </div>
+  </div>
+</div>
 <!-- ── Toast area ─────────────────────────────────────────────────────────── -->
 <div class="toast-area" id="toast-area"></div>
 
 <script src="app.js"></script>
+<script src="secrets.js"></script>
 </body>
 </html>

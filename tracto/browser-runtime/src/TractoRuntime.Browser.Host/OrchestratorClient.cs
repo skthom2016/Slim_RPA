@@ -98,6 +98,37 @@ public sealed class OrchestratorClient(HttpClient http, ILogger<OrchestratorClie
         }
     }
 
+    /// <summary>
+    /// The variables a running job reads, in one call. The Orchestrator answers only for a run that
+    /// is running on this worker, for names its script uses, from groups the script may read;
+    /// otherwise the whole request is refused with a message that names the first variable at fault.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, EnvValue>> GetEnvAsync(
+        JobLease lease, string workerId, IReadOnlyCollection<string> names, CancellationToken ct)
+    {
+        using var resp = await http.PostAsJsonAsync($"jobs/{lease.RunId}/env", new { workerId, names }, Json, ct)
+            .ConfigureAwait(false);
+        if (!resp.IsSuccessStatusCode) throw await RefusalAsync(resp, "variables", ct).ConfigureAwait(false);
+
+        var dto = await resp.Content.ReadFromJsonAsync<EnvDto>(Json, ct).ConfigureAwait(false);
+        return (dto?.Values ?? []).ToDictionary(
+            kv => kv.Key, kv => new EnvValue(kv.Value.Value ?? "", kv.Value.Secret), StringComparer.Ordinal);
+    }
+
+    private static async Task<CredentialRefusedException> RefusalAsync(HttpResponseMessage resp, string what, CancellationToken ct)
+    {
+        string? message = null;
+        try
+        {
+            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
+            if (doc.RootElement.TryGetProperty("message", out var m)) message = m.GetString();
+            else if (doc.RootElement.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.Object &&
+                     e.TryGetProperty("message", out var em)) message = em.GetString();
+        }
+        catch (JsonException) { /* not JSON */ }
+        return new CredentialRefusedException(message ?? $"The Orchestrator refused the {what} ({(int)resp.StatusCode})");
+    }
+
     public async Task<byte[]> GetArtifactAsync(JobLease lease, CancellationToken ct)
     {
         using var resp = await http.GetAsync(
@@ -188,6 +219,17 @@ public sealed class OrchestratorClient(HttpClient http, ILogger<OrchestratorClie
         [JsonPropertyName("artifactVersion")] public string? ArtifactVersion { get; set; }
         [JsonPropertyName("artifactHash")]    public string? ArtifactHash    { get; set; }
         [JsonPropertyName("params")]          public Dictionary<string, string>? Params { get; set; }
+    }
+
+    private sealed class EnvDto
+    {
+        [JsonPropertyName("values")] public Dictionary<string, EnvItemDto>? Values { get; set; }
+    }
+
+    private sealed class EnvItemDto
+    {
+        [JsonPropertyName("value")]  public string? Value  { get; set; }
+        [JsonPropertyName("secret")] public bool    Secret { get; set; }
     }
 
     private sealed class ArtifactDto

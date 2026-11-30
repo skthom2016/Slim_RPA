@@ -17,11 +17,12 @@ namespace Tracto.Desktop.Host;
 /// Adapts IOrchestratorServer to the Orchestrator's HTTP API.
 /// Caches leaseId → {runId, attemptId} so subsequent calls can resolve the URL segment.
 /// </summary>
-internal sealed class HttpOrchestratorBridge : IOrchestratorServer
+internal sealed class HttpOrchestratorBridge : IOrchestratorServer, IRunSecretSource
 {
     private readonly HttpClient _http;
     private readonly string _runtimeType;
     private readonly string? _interactiveSessionId;
+    private readonly string? _workerId;
     private readonly ConcurrentDictionary<string, (string RunId, string AttemptId)> _leaseCache = new();
 
     // Params the Orchestrator queued the run with, and outputs the run produced, keyed by leaseId.
@@ -38,11 +39,46 @@ internal sealed class HttpOrchestratorBridge : IOrchestratorServer
 
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
-    public HttpOrchestratorBridge(HttpClient http, string runtimeType, string? interactiveSessionId)
+    public HttpOrchestratorBridge(HttpClient http, string runtimeType, string? interactiveSessionId, string? workerId = null)
     {
         _http = http;
         _runtimeType = runtimeType;
         _interactiveSessionId = interactiveSessionId;
+        _workerId = workerId;
+    }
+
+    // ── Environment variables for a run ────────────────────────────────────
+
+    public async Task<IReadOnlyDictionary<string, EnvValue>> GetEnvAsync(
+        string runId, IReadOnlyCollection<string> names, CancellationToken ct)
+    {
+        var resp = await _http.PostAsJsonAsync($"/jobs/{runId}/env", new { workerId = _workerId, names }, JsonOpts, ct);
+        if (!resp.IsSuccessStatusCode) throw await RefusalAsync(resp, "variables", ct);
+
+        using var doc = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        var result = new Dictionary<string, EnvValue>(StringComparer.Ordinal);
+        if (doc.RootElement.TryGetProperty("values", out var values))
+            foreach (var v in values.EnumerateObject())
+            {
+                var value = v.Value.TryGetProperty("value", out var x) && x.ValueKind == JsonValueKind.String ? x.GetString() : null;
+                var secret = v.Value.TryGetProperty("secret", out var sx) && sx.ValueKind == JsonValueKind.True;
+                result[v.Name] = new EnvValue(value ?? "", secret);
+            }
+        return result;
+    }
+
+    private static async Task<CredentialRefusedException> RefusalAsync(HttpResponseMessage resp, string what, CancellationToken ct)
+    {
+        string? message = null;
+        try
+        {
+            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
+            if (doc.RootElement.TryGetProperty("message", out var m)) message = m.GetString();
+            else if (doc.RootElement.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.Object &&
+                     e.TryGetProperty("message", out var em)) message = em.GetString();
+        }
+        catch (JsonException) { /* not JSON */ }
+        return new CredentialRefusedException(message ?? $"The Orchestrator refused the {what} ({(int)resp.StatusCode})");
     }
 
     // ── Worker registration ───────────────────────────────────────────────────

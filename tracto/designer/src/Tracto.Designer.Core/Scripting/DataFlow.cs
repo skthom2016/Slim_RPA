@@ -124,7 +124,9 @@ public static class DataFlow
 
         foreach (var name in ReferencesIn(step))
         {
-            if (name.StartsWith("secret:", StringComparison.Ordinal)) continue;
+            // Kept outside the script: a worker secret, or a variable from the Orchestrator.
+            if (name.StartsWith("secret:", StringComparison.Ordinal) ||
+                name.StartsWith("env:", StringComparison.Ordinal)) continue;
             if (Builtins.Contains(name, StringComparer.Ordinal)) continue;
             // An action outside the catalogue has outputs we cannot know, so a reference below
             // a name that is produced counts as resolved.
