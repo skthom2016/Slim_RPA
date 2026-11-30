@@ -143,7 +143,8 @@ Checklist:
 
 - Run the reset script (section 1) and restart the invoice service tab, then start from section 3.
 - Without a reset a second run also works: it gets a new run id and its own folders, and packages archived the same day go to `<date>_<runId>`.
-- Other cases worth a run: change the dates in `Report_Runs` to a month with no invoices (the run ends with no packages and says so in the summary); give C006 an address in `Customer_Mapping` (INV10008 is mailed too); reject every package (no client mail, all archived).
+- Other cases worth a run: give C006 an address in `Customer_Mapping` (INV10008 is mailed too); reject every package (no client mail, all archived).
+- Not handled yet: a run in which no invoice reaches a package (for example dates in `Report_Runs` with no invoices) stops at the approval page, which then has nothing to submit.
 
 ## 9. When something stops
 
