@@ -8,7 +8,7 @@ Looks up every invoice in an Excel file on the ACME site and writes the details 
 |---|---|
 | `acme-login-invoices.xlsx` | The invoice numbers (column `Id`). The bot fills `InvoiceItem`, `Total`, `Date`, `Status` and `Message`. |
 | `acme-login-main-start-batch_1.0.0.json` | The **main** job. One desktop step that asks sheet-service to start the batch, then ends. |
-| `acme-login-child-fetch-invoice_1.0.0.json` | The **child** job. Opens `https://acme-test.uipath.com/login` in an empty browser, signs in, then opens `https://acme-test.uipath.com/invoices/search`, searches one `invoiceId` and returns Item, Total and Date. |
+| `acme-login-child-fetch-invoice_1.0.1.json` | The **child** job. Opens `https://acme-test.uipath.com/login` in an empty browser, signs in, then opens `https://acme-test.uipath.com/invoices/search`, searches one `invoiceId` and returns Item, Total and Date. |
 
 ## The stored secret and variables
 

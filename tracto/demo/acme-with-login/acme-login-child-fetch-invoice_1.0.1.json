@@ -1,7 +1,7 @@
 {
   "id": "acme-login-child-fetch-invoice",
   "name": "ACME Child: Sign In And Fetch One Invoice",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "params": {
     "invoiceId": "349236"
   },
