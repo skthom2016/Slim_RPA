@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	"tracto/billing-portal/internal/envfile"
+	"tracto/billing-portal/internal/portal"
 )
 
 // loadEnv reads the .env file next to the executable, then the one in the working directory.
@@ -30,22 +31,16 @@ func loadEnv() {
 	}
 }
 
-func newMux() *http.ServeMux {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"status":"ok"}`))
-	})
-	return mux
-}
-
 func main() {
 	loadEnv()
+	cfg := portal.Config{Username: os.Getenv("BILLING_USERNAME"), Password: os.Getenv("BILLING_PASSWORD")}
+	if cfg.Username == "" || cfg.Password == "" {
+		log.Fatal("BILLING_USERNAME and BILLING_PASSWORD must be set (in .env or the environment)")
+	}
 	port := os.Getenv("BILLING_PORT")
 	if port == "" {
 		port = "5180"
 	}
-	addr := "127.0.0.1:" + port
 	log.Printf("Billing portal listening on http://localhost:%s", port)
-	log.Fatal(http.ListenAndServe(addr, newMux()))
+	log.Fatal(http.ListenAndServe("127.0.0.1:"+port, portal.New(cfg)))
 }
