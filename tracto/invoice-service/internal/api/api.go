@@ -14,13 +14,15 @@ import (
 
 	"github.com/go-pdf/fpdf"
 
+	"tracto/invoice-service/internal/engine"
 	"tracto/invoice-service/internal/mail"
 )
 
-// Server holds what the handlers use. Later stories add the run engine.
+// Server holds what the handlers use.
 type Server struct {
-	Mail mail.Sender
-	mux  *http.ServeMux
+	Mail   mail.Sender
+	Engine *engine.Engine // set to serve the run routes
+	mux    *http.ServeMux
 }
 
 func New(s *Server) *Server {
@@ -29,6 +31,9 @@ func New(s *Server) *Server {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	s.mux.HandleFunc("POST /mail/test", s.mailTest)
+	if s.Engine != nil {
+		s.RegisterRuns()
+	}
 	return s
 }
 

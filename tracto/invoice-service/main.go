@@ -13,9 +13,12 @@ import (
 
 	"tracto/invoice-service/internal/api"
 	"tracto/invoice-service/internal/config"
+	"tracto/invoice-service/internal/engine"
 	"tracto/invoice-service/internal/envfile"
 	"tracto/invoice-service/internal/mail"
+	"tracto/invoice-service/internal/orch"
 	"tracto/invoice-service/internal/pg"
+	"tracto/invoice-service/internal/sheets"
 	"tracto/invoice-service/internal/store"
 )
 
@@ -47,7 +50,15 @@ func main() {
 	st := store.New(db)
 	defer st.Close()
 
-	srv := api.New(&api.Server{Mail: mail.NewGraph()})
+	sender := mail.NewGraph()
+	eng := &engine.Engine{
+		Store: st, Sheets: sheets.New(cfg.SheetServiceURL), Orch: orch.New(cfg.OrchestratorURL),
+		Mail: sender, PublicURL: cfg.PublicURL,
+	}
+	if err := eng.ResumeAll(context.Background()); err != nil {
+		log.Fatalf("picking up running runs: %v", err)
+	}
+	srv := api.New(&api.Server{Mail: sender, Engine: eng})
 	log.Printf("Invoice service listening on http://localhost:%s (schema %s)", cfg.Port, cfg.Schema)
 	log.Fatal(http.ListenAndServe("127.0.0.1:"+cfg.Port, srv))
 }

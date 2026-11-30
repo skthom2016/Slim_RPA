@@ -33,6 +33,7 @@ Mail credentials are not settings of the service. `invoice-main` and `invoice-re
 | `mail` | Microsoft Graph sending (client credentials, `Mail.Send`), ported from the SIS integration service |
 | `pdf` | pdfcpu: check a PDF (pages, size, Subject, Title), merge, set properties |
 | `xlsx` | excelize: write and read workbooks |
+| `engine` | The run: start, resume, the phase loop over sheet-service batches and service phases |
 | `api` | HTTP routes; errors are `{"error":{"code","message"}}` |
 
 Tests: `go test ./...`. The `store` tests need PostgreSQL (`TEST_DATABASE_URL` or `DATABASE_URL`, from the environment or a `.env` up the folder tree) and run in throwaway schemas; without it they are skipped. Live checks start the service with `go run .`.
@@ -42,4 +43,10 @@ Tests: `go test ./...`. The `store` tests need PostgreSQL (`TEST_DATABASE_URL` o
 | Route | Does |
 |---|---|
 | `GET /health` | `{"status":"ok"}` |
+| `POST /runs` | Body `{"configPath", "resumeRunId", "mail": {...}}`. Without `resumeRunId` (or with an unresolved `${...}`), reads the configuration workbook, creates `<Work folder>/Runs/<runId>/` with `invoice-batch.xlsx`, and starts the run; `202 {"runId","state","phase","runFolder"}`. With `resumeRunId`, continues that run with the given mail credentials. Errors: `400 MAIL_SETTINGS_MISSING`, `400 CONFIG_INVALID`, `409 RUN_ACTIVE` (one run at a time), `404 RUN_NOT_FOUND`, `409 RUN_FINISHED`, `502 SHEET_SERVICE_UNREACHABLE`. |
+| `GET /runs/{runId}` | State, phase, message, counts and each invoice's status |
 | `POST /mail/test` | Body `{"mail":{tenantId, clientId, clientSecret, from}, "to": "..."}` (`to` defaults to `from`). Sends one mail with a small PDF attached through Graph, to prove the app registration. Errors: `400 MAIL_SETTINGS_MISSING`, `502 MAIL_AUTH_FAILED` (wrong tenant, client or secret, or no `Mail.Send` consent), `502 MAIL_SEND_FAILED`. |
+
+## The run
+
+Phases: `Reports` (batch of `invoice-report-child`), `Invoices` and `InvoicesRetry` (batches of `invoice-docs-child`), `Packaging`, `Review` (reviewer mail), `AwaitingApproval`, `Release` (client mails), `Archive`, `Summary` (summary mail), `Done`. A batch that ends `Interrupted`, `Stopped` or `Cancelled` is started again up to twice. On start the service picks up every running run; mail credentials are not stored, so a run whose next phase sends mail waits with the message "Mail credentials needed: run invoice-main with resumeRunId=<runId>".
