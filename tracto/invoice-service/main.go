@@ -5,12 +5,18 @@
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"os"
 	"path/filepath"
 
+	"tracto/invoice-service/internal/api"
+	"tracto/invoice-service/internal/config"
 	"tracto/invoice-service/internal/envfile"
+	"tracto/invoice-service/internal/mail"
+	"tracto/invoice-service/internal/pg"
+	"tracto/invoice-service/internal/store"
 )
 
 // loadEnv reads the .env file next to the executable, then the one in the working directory.
@@ -31,22 +37,17 @@ func loadEnv() {
 	}
 }
 
-func newMux() *http.ServeMux {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"status":"ok"}`))
-	})
-	return mux
-}
-
 func main() {
 	loadEnv()
-	port := os.Getenv("INVOICE_PORT")
-	if port == "" {
-		port = "5185"
+	cfg := config.FromEnv(os.Getenv)
+	db, err := pg.OpenInvoicing(context.Background(), cfg.DatabaseURL, cfg.Schema)
+	if err != nil {
+		log.Fatalf("opening the database: %v", err)
 	}
-	addr := "127.0.0.1:" + port
-	log.Printf("Invoice service listening on http://localhost:%s", port)
-	log.Fatal(http.ListenAndServe(addr, newMux()))
+	st := store.New(db)
+	defer st.Close()
+
+	srv := api.New(&api.Server{Mail: mail.NewGraph()})
+	log.Printf("Invoice service listening on http://localhost:%s (schema %s)", cfg.Port, cfg.Schema)
+	log.Fatal(http.ListenAndServe("127.0.0.1:"+cfg.Port, srv))
 }
