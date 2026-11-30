@@ -345,4 +345,5 @@ func contains(list []string, s string) bool {
 // defaultChildren plays the browser children as the billing portal's seed would have them behave.
 func defaultChildren(rg *rig) {
 	rg.sheets.children["invoice-report-child"] = reportChild(portalLists, "")
+	rg.sheets.children["invoice-docs-child"] = docsChild
 }

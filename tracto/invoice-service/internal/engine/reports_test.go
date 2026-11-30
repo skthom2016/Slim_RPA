@@ -76,7 +76,12 @@ func TestReportsPhaseListsInvoicesOnceWithExceptions(t *testing.T) {
 	if invs[8].Client != "Fairway Marine" || invs[8].CustomerCode != "C006" || invs[8].SheetRow != 10 {
 		t.Errorf("last invoice %+v", invs[8])
 	}
-	ex := exceptionTexts(t, rg, r.ID)
+	var ex []string
+	for _, x := range exceptionTexts(t, rg, r.ID) {
+		if strings.HasPrefix(x, ActValidateReport) {
+			ex = append(ex, x)
+		}
+	}
 	if len(ex) != 1 || !strings.Contains(ex[0], "Duplicate invoice INV10007 on line 5 of invoice-list-2000.csv (also on line 4") {
 		t.Errorf("exceptions %v", ex)
 	}

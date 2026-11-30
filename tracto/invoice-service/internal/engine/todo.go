@@ -3,29 +3,10 @@ package engine
 import (
 	"context"
 
-	"tracto/invoice-service/internal/sheets"
 	"tracto/invoice-service/internal/store"
 )
 
 // Phases not built yet. Each later story replaces its part of this file.
-
-func (e *Engine) invoicesRequest(ctx context.Context, r *store.Run) (*sheets.ProcessRequest, error) {
-	return nil, nil
-}
-
-func (e *Engine) invoicesFinish(ctx context.Context, r *store.Run, st sheets.BatchStatus) (string, error) {
-	return PhasePackaging, nil
-}
-
-func (e *Engine) invoicesSkip(ctx context.Context, r *store.Run) (string, error) {
-	return PhasePackaging, nil
-}
-
-func (e *Engine) retryPrepare(ctx context.Context, r *store.Run) error { return nil }
-
-func (e *Engine) retryFinish(ctx context.Context, r *store.Run, st sheets.BatchStatus) (string, error) {
-	return PhasePackaging, nil
-}
 
 func (e *Engine) packaging(ctx context.Context, r *store.Run) (string, error) {
 	return PhaseReview, nil
