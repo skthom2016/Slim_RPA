@@ -1,3 +1,33 @@
 {{define "content"}}
 <h1>Invoice report</h1>
+{{with .Data}}
+<form method="post" action="/report" class="card">
+  <div class="grid4">
+    <div><label for="company">Company code</label>
+      <input id="company" name="company" type="text" value="{{.Form.Company}}"></div>
+    <div><label for="customer">Customer code</label>
+      <input id="customer" name="customer" type="text" value="{{.Form.Customer}}" placeholder="All customers"></div>
+    <div><label for="from">Billing from</label>
+      <input id="from" name="from" type="text" value="{{.Form.From}}" placeholder="yyyy-mm-dd"></div>
+    <div><label for="to">Billing to</label>
+      <input id="to" name="to" type="text" value="{{.Form.To}}" placeholder="yyyy-mm-dd"></div>
+  </div>
+  <button type="submit">Run report</button>
+</form>
+{{if .Searched}}
+<h2>Report results</h2>
+{{if .Rows}}
+<table>
+  <thead><tr><th>Invoice</th><th>Customer</th><th>Client</th><th>Invoice date</th><th class="num">Amount</th></tr></thead>
+  <tbody>
+  {{range .Rows}}<tr><td>{{.Number}}</td><td>{{.CustomerCode}}</td><td>{{.Client}}</td><td>{{.Date}}</td><td class="num">{{.Amount}}</td></tr>
+  {{end}}
+  </tbody>
+</table>
+<a class="export" href="{{.ExportURL}}">Export CSV</a>
+{{else}}
+<p class="info">No invoices found</p>
+{{end}}
+{{end}}
+{{end}}
 {{end}}

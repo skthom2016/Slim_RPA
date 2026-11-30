@@ -9,11 +9,19 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
+
+	"tracto/billing-portal/internal/data"
 )
 
 const testUser, testPass = "robot", "S3cret-Pass!"
 
-func newTest() *Server { return New(Config{Username: testUser, Password: testPass}) }
+// The seed is built for 30 November 2026, so the invoices are dated October 2026.
+var seedTime = time.Date(2026, 11, 30, 10, 0, 0, 0, time.Local)
+
+func newTest() *Server {
+	return New(Config{Username: testUser, Password: testPass}, data.Seed(seedTime))
+}
 
 func do(s http.Handler, method, path string, form url.Values, cookies ...*http.Cookie) *httptest.ResponseRecorder {
 	var body *strings.Reader

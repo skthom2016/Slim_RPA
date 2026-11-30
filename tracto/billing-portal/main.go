@@ -8,7 +8,9 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"time"
 
+	"tracto/billing-portal/internal/data"
 	"tracto/billing-portal/internal/envfile"
 	"tracto/billing-portal/internal/portal"
 )
@@ -42,5 +44,5 @@ func main() {
 		port = "5180"
 	}
 	log.Printf("Billing portal listening on http://localhost:%s", port)
-	log.Fatal(http.ListenAndServe("127.0.0.1:"+port, portal.New(cfg)))
+	log.Fatal(http.ListenAndServe("127.0.0.1:"+port, portal.New(cfg, data.Seed(time.Now()))))
 }

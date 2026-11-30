@@ -13,6 +13,8 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	"tracto/billing-portal/internal/data"
 )
 
 //go:embed templates/*.html static/*
@@ -32,6 +34,7 @@ type Config struct {
 // Server serves the portal.
 type Server struct {
 	cfg   Config
+	store *data.Store
 	pages map[string]*template.Template
 	mux   *http.ServeMux
 	now   func() time.Time
@@ -40,9 +43,9 @@ type Server struct {
 	sessions map[string]time.Time // session id -> expiry
 }
 
-// New builds the portal. It panics if a template does not parse, which is a build error.
-func New(cfg Config) *Server {
-	s := &Server{cfg: cfg, now: time.Now, sessions: map[string]time.Time{}, pages: map[string]*template.Template{}}
+// New builds the portal over the given invoices. It panics if a template does not parse, which is a build error.
+func New(cfg Config, store *data.Store) *Server {
+	s := &Server{cfg: cfg, store: store, now: time.Now, sessions: map[string]time.Time{}, pages: map[string]*template.Template{}}
 	for _, name := range []string{"login", "report", "documents"} {
 		s.pages[name] = template.Must(template.ParseFS(assets, "templates/layout.html", "templates/"+name+".html"))
 	}
@@ -60,6 +63,8 @@ func New(cfg Config) *Server {
 	s.mux.HandleFunc("POST /login", s.login)
 	s.mux.HandleFunc("POST /logout", s.logout)
 	s.mux.Handle("GET /report", s.signedIn(s.reportPage))
+	s.mux.Handle("POST /report", s.signedIn(s.runReport))
+	s.mux.Handle("GET /report/export", s.signedIn(s.exportReport))
 	s.mux.Handle("GET /documents", s.signedIn(s.documentsPage))
 	return s
 }
