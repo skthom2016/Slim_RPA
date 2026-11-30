@@ -13,8 +13,9 @@ The work to build the invoice package demo, story by story. The process is in `E
 | Invoice service | `http://localhost:5185`, Go, `tracto/invoice-service`, PostgreSQL schema `invoicing` |
 | Sheet service | `http://localhost:5090` (exists) |
 | Orchestrator | `http://localhost:5080` (exists) |
-| Group variables | `GP<n>_BILLING_USERNAME`, `GP<n>_BILLING_PASSWORD`. `<n>` is the group number shown on the Orchestrator Groups page; it is read from there when the scripts are written, never guessed. |
-| Outlook profile | Browser profile `default`, signed in to Outlook on the web (as used by `demo/batchemail/email-child-send-one`) |
+| Group variables | Group `inovice-package` (GP103): `GP103_BILLING_USERNAME`, `GP103_BILLING_PASSWORD` (portal sign-in); `GP103_MS_TENANT_ID`, `GP103_MS_CLIENT_ID`, `GP103_MS_CLIENT_SECRET`, `GP103_MAIL_FROM` (mail) |
+| Mail | Every mail is sent from the Outlook mailbox `GP103_MAIL_FROM` by the invoice service through Microsoft Graph (`POST /users/{mailbox}/sendMail`, application permission `Mail.Send`). Reviewer and summary mails go to the same Outlook mailbox; client mails go to the personal Gmail address. |
+| Mail credentials | Only scripts can read group variables. `invoice-main` and `invoice-release-main` read the four mail variables and pass them in their `http.post` body; the invoice service keeps them in memory for the run and never writes them to the database, a file or a log. |
 | Run id | `RUN-yyyyMMdd-HHmmss`, made by the invoice service |
 | Script files | `tracto/demo/invoice-package/<id>_<version>.json`, validated with the skill validators, published and tagged `latest` |
 | Paths inside JSON | Forward slashes (`C:/InvoiceDemo/...`), which Windows accepts and JSON needs no escaping for |
@@ -25,39 +26,37 @@ The work to build the invoice package demo, story by story. The process is in `E
 |---|---|---|---|
 | P1 | Project skeleton and start-up | — | none |
 | P2 | Configuration workbook | 3, 16, 20 | none |
-| P3 | Credentials, profile and file roots | 2 | P1 |
-| S0 | Spike: attaching a file in Outlook on the web | 17 | P3 |
+| P3 | Credentials, app registration and file roots | 2, 15, 17, 20 | P1 |
 | B1 | Billing portal: server, sign-in and session | 2 | P1 |
 | B2 | Billing portal: seed data and planted cases | 3, 7, 13 | B1 |
 | B3 | Billing portal: invoice report and CSV export | 3, 4 | B2 |
 | B4 | Billing portal: invoice documents and PDF generation | 7 | B2 |
 | S1 | Script `invoice-report-child` | 2, 3, 4 | B3, P3 |
 | S2 | Script `invoice-docs-child` | 7 | B4, P3 |
-| V1 | Invoice service: skeleton, database and clients | — | P1 |
+| V1 | Invoice service: skeleton, database, clients and Graph mail | 15, 17, 20 (mail sending) | P1 |
 | V2 | Invoice service: run start and phase engine | 1 | V1, P2 |
 | V3 | Invoice service: report batch and list validation | 2–5 | V2, S1 |
 | V4 | Invoice service: document batch, checks, retry and folders | 6–9, 13 | V3, S2 |
 | V5 | Invoice service: merge and merged-file checks | 10, 11 | V4 |
 | V6 | Invoice service: reconciliation, exception report, open folder | 12, 13, 14 | V5, S4 |
 | V7 | Invoice service: approval page and reviewer mail | 15 | V6 |
-| S3 | Script `invoice-mail-child` | 17 | S0 |
 | S4 | Scripts `invoice-main`, `invoice-release-main`, `invoice-open-folder` | 1, 15 | V1 |
-| V8 | Invoice service: release, client mail and delivery status | 16, 17, 18 | V7, S3 |
+| V8 | Invoice service: release, client mail and delivery status | 16, 17, 18 | V7 |
 | V9 | Invoice service: archive and execution summary | 19, 20 | V8 |
 | D1 | Schedule, rehearsal and demo runbook | 1–20 | all |
 
 ## Order of work
 
 ```
-1  Ground         P1 skeleton, P2 configuration workbook, P3 credentials, S0 Outlook attach spike
+1  Ground         P1 skeleton, P2 configuration workbook, P3 credentials and app registration
 2  Billing portal B1 sign-in, B2 seed data, B3 report, B4 documents
 3  Portal scripts S1 report child, S2 documents child   (each run by hand through the sheet service)
-4  Service core   V1 skeleton, S4 main jobs, V2 phase engine, V3 reports, V4 documents, V5 merge, V6 reconciliation
-5  Approval/mail  V7 approval, S3 mail child, V8 release
+4  Service core   V1 skeleton and Graph mail, S4 main jobs, V2 phase engine, V3 reports, V4 documents, V5 merge, V6 reconciliation
+5  Approval/mail  V7 approval, V8 release
 6  Close          V9 archive and summary, D1 rehearsal
 ```
 
-S0 comes first among the scripts because the mail step depends on the Outlook attach control working with `upload`; if it does not, the mail design changes before any service code relies on it.
+V1 includes a test mail through Graph, so the app registration is proven before any phase relies on it.
 
 ---
 
@@ -125,19 +124,19 @@ S0 comes first among the scripts because the mail step depends on the Outlook at
 `Customer_Mapping`:
 | Company code | Customer code | Client name | Client email |
 |---|---|---|---|
-| 1000 | C001 | Asteria Logistics | (test mailbox 1) |
+| 1000 | C001 | Asteria Logistics | (personal Gmail address) |
 | ... | ... | ... | ... |
 
 `Settings` (column `Name`, column `Value`):
 | Name | Value |
 |---|---|
-| Reviewer email | (reviewer test mailbox) |
-| Internal team email | (team test mailbox) |
+| Reviewer email | (the Outlook address) |
+| Internal team email | (the Outlook address) |
 | Work folder | `C:/InvoiceDemo` |
 | Mail subject template | `Invoice {invoice} - {client} - {period}` |
 | Mail body template | `Dear {client},` ... `Please find attached the invoice package for invoice {invoice} for {period}.` ... |
 
-The mail addresses are the two real test mailboxes; they are entered in the copy under `C:/InvoiceDemo`, not in the committed template.
+Every `Client email` is the personal Gmail address; the reviewer and internal team are the Outlook address, which is also the sender. The real addresses are entered in the copy under `C:/InvoiceDemo`, not in the committed template.
 
 **Acceptance criteria.**
 1. `POST /batch` on the sheet service reads each of the three sheets with the headers above.
@@ -153,64 +152,46 @@ The mail addresses are the two real test mailboxes; they are entered in the copy
 
 ---
 
-## P3 — Credentials, profile and file roots
+## P3 — Credentials, app registration and file roots
 
 | Field | Value |
 |---|---|
-| Docx steps | 2 (log in with configured credentials) |
+| Docx steps | 2 (log in with configured credentials), 15, 17, 20 (mail) |
 | Depends on | P1 |
-| Builds | Orchestrator secret and group, browser worker settings |
+| Builds | Entra app registration, Orchestrator secrets and group variables, browser worker settings |
 
-**Story.** As the demo operator, I want the portal password in the Orchestrator secret store and Outlook signed in once, so that no script holds a credential and the mail step needs no sign-in.
+**Story.** As the demo operator, I want the portal password and the mail app's secret in the Orchestrator secret store, so that no script, service setting or document holds a credential.
 
 **What is set up.**
-- Secrets page: `billing-password` holding the portal password (the same value as `BILLING_PASSWORD` in the portal's `.env`).
-- Groups page: a group `invoice-demo` listing the scripts `invoice-report-child` and `invoice-docs-child`, with variables `BILLING_USERNAME` (plain value) and `BILLING_PASSWORD` (pointer to `billing-password`). Its number `<n>` is read from the page and used in S1 and S2.
+- Entra app registration in the Outlook mailbox's tenant: application permission Microsoft Graph `Mail.Send`, admin consent granted, one client secret. Optionally an application access policy that limits the app to the sending mailbox.
+- Secrets page: `billing-password` (the portal password, the same value as `BILLING_PASSWORD` in the portal's `.env`) and `ms-client-secret` (the app's client secret).
+- Group `inovice-package` (GP103):
+
+| Variable | Kind | Read by |
+|---|---|---|
+| `BILLING_USERNAME` | Plain | `invoice-report-child`, `invoice-docs-child` |
+| `BILLING_PASSWORD` | Pointer to `billing-password` | `invoice-report-child`, `invoice-docs-child` |
+| `MS_TENANT_ID` | Plain | `invoice-main`, `invoice-release-main` |
+| `MS_CLIENT_ID` | Plain | `invoice-main`, `invoice-release-main` |
+| `MS_CLIENT_SECRET` | Pointer to `ms-client-secret` | `invoice-main`, `invoice-release-main` |
+| `MAIL_FROM` | Plain: the Outlook address | `invoice-main`, `invoice-release-main` |
+
+  The group lists the four scripts.
 - Browser worker: `BROWSER_FILE_ROOTS` includes `C:\InvoiceDemo` (and keeps Downloads).
-- Browser profile `default` signed in to Outlook on the web with the sending account (`dotnet run -- --login default` in the browser host folder), if not already.
 
 **Acceptance criteria.**
-1. A test script reading `${env:GP<n>_BILLING_USERNAME}` runs; a script not listed in the group is refused naming the variable.
-2. The password value never appears in a run log.
+1. A test script reading `${env:GP103_BILLING_USERNAME}` runs; a script not listed in the group is refused naming the variable.
+2. No secret value appears in a run log.
 3. A `download` into `C:/InvoiceDemo/test` succeeds; into `C:/Elsewhere` fails with `POLICY_DENIED`.
-4. A browser run with profile `default` opens Outlook already signed in.
+4. A client-credentials token request for the app succeeds (checked in V1.6 with the test mail).
 
 **Tasks.**
 | ID | Task |
 |---|---|
-| P3.1 | Create the secret and the group with both variables; note the group number |
-| P3.2 | Set `BROWSER_FILE_ROOTS` for the browser worker (its `.env` or the tab command) |
-| P3.3 | Sign in the `default` profile to Outlook if needed |
-| P3.4 | Check the four criteria with throwaway scripts |
-
----
-
-## S0 — Spike: attaching a file in Outlook on the web
-
-| Field | Value |
-|---|---|
-| Docx steps | 17 (attach the consolidated PDF) |
-| Depends on | P3 |
-| Builds | Throwaway script; the result goes into S3 |
-
-**Story.** As the builder, I want to know how the browser `upload` action attaches a file in Outlook on the web, so that the client mail step is built on something proven.
-
-**What is tried, in order.**
-1. After the compose form is open: `upload` with `css: "input[type='file'] >> nth=0"` and `path` of a PDF in `C:/InvoiceDemo`. Playwright can fill a hidden file input without opening the picker.
-2. If 1 fails: `click` role `button` name `Attach file`, then `upload` naming the `Browse this computer` menu item (upload accepts the button that opens the file picker).
-3. Confirm the attachment: `wait` with `text` equal to the file name.
-
-**Acceptance criteria.**
-1. A mail with a PDF attachment arrives in a test mailbox, sent by a script with no coordinates.
-2. The working step sequence, with the delays needed, is written into S3.
-3. If neither way works, the result and the error are recorded and S3 is re-planned before V8 starts.
-
-**Tasks.**
-| ID | Task |
-|---|---|
-| S0.1 | Copy `email-child-send-one_1.0.1.json` to a spike script, add way 1 before Send, run it |
-| S0.2 | If needed, way 2 |
-| S0.3 | Record the working steps and timings in S3 |
+| P3.1 | App registration with `Mail.Send` (application) and admin consent; client secret |
+| P3.2 | Secrets and group variables as above |
+| P3.3 | Set `BROWSER_FILE_ROOTS` for the browser worker (its `.env` or the tab command) |
+| P3.4 | Check criteria 1 to 3 with throwaway scripts |
 
 ---
 
@@ -387,7 +368,7 @@ Each invoice holds: number, company, customer, client name, invoice date, period
 
 **Story.** As the invoice service, I want a browser child that runs one report and saves the list, so that each company's invoices are retrieved on screen.
 
-**Script.** `<n>` is replaced by the group number from P3 when the file is written.
+**Script.**
 
 ```json
 {
@@ -411,9 +392,9 @@ Each invoice holds: number, company, customer, client name, invoice date, period
         { "stepNumber": 1, "action": "navigate", "description": "Open the billing portal",
           "parameters": { "url": "${param.portalUrl}/login" } },
         { "stepNumber": 2, "action": "fill", "description": "User name",
-          "parameters": { "label": "User name", "value": "${env:GP<n>_BILLING_USERNAME}" } },
+          "parameters": { "label": "User name", "value": "${env:GP103_BILLING_USERNAME}" } },
         { "stepNumber": 3, "action": "fill", "description": "Password",
-          "parameters": { "label": "Password", "value": "${env:GP<n>_BILLING_PASSWORD}" } },
+          "parameters": { "label": "Password", "value": "${env:GP103_BILLING_PASSWORD}" } },
         { "stepNumber": 4, "action": "click", "description": "Sign in",
           "parameters": { "role": "button", "name": "Sign in" } },
         { "stepNumber": 5, "action": "wait", "description": "The report page is open",
@@ -502,9 +483,9 @@ POST http://localhost:5090/process/start
         { "stepNumber": 1, "action": "navigate", "description": "Open the billing portal",
           "parameters": { "url": "${param.portalUrl}/login" } },
         { "stepNumber": 2, "action": "fill", "description": "User name",
-          "parameters": { "label": "User name", "value": "${env:GP<n>_BILLING_USERNAME}" } },
+          "parameters": { "label": "User name", "value": "${env:GP103_BILLING_USERNAME}" } },
         { "stepNumber": 3, "action": "fill", "description": "Password",
-          "parameters": { "label": "Password", "value": "${env:GP<n>_BILLING_PASSWORD}" } },
+          "parameters": { "label": "Password", "value": "${env:GP103_BILLING_PASSWORD}" } },
         { "stepNumber": 4, "action": "click", "description": "Sign in",
           "parameters": { "role": "button", "name": "Sign in" } },
         { "stepNumber": 5, "action": "navigate", "description": "Open the documents screen",
@@ -572,83 +553,6 @@ POST http://localhost:5090/process/start
 
 ---
 
-## S3 — Script `invoice-mail-child`
-
-| Field | Value |
-|---|---|
-| Docx steps | 17 (email per invoice with the PDF attached) |
-| Depends on | S0 |
-| Builds | `demo/invoice-package/invoice-mail-child_1.0.0.json` |
-| Called by | The sheet service, once per row of `Mail_Clients` (V8) |
-
-**Story.** As the invoice service, I want a browser child that sends one Outlook mail with one attachment, so that each client receives its package on screen.
-
-**Script.** Steps 1 to 16 are `email-child-send-one_1.0.1.json` unchanged (open Outlook, New, To, Tab handling, Subject, body). The attach steps from S0 go before Send. The version below uses way 1 of S0; S0's result replaces steps 17 to 19 if another way was needed.
-
-```json
-{
-  "id": "invoice-mail-child",
-  "name": "Invoice Mail Child: Send One Package",
-  "version": "1.0.0",
-  "params": {
-    "to": "",
-    "subject": "",
-    "message": "",
-    "attachment": "C:/InvoiceDemo/test/INV10001.pdf",
-    "attachmentName": "INV10001.pdf"
-  },
-  "segments": [
-    {
-      "name": "Send one invoice package in Outlook",
-      "runtime": "browser",
-      "mode": "headed",
-      "profile": "default",
-      "steps": [
-        "... steps 1 to 16 copied from email-child-send-one_1.0.1.json ...",
-        { "stepNumber": 17, "action": "upload", "description": "Attach the invoice package",
-          "parameters": { "css": "input[type='file'] >> nth=0", "path": "${param.attachment}" } },
-        { "stepNumber": 18, "action": "wait", "description": "The attachment is shown",
-          "parameters": { "text": "${param.attachmentName}", "timeoutMs": "30000" } },
-        { "stepNumber": 19, "action": "delay", "description": "Let the upload finish",
-          "parameters": { "ms": "3000" } },
-        { "stepNumber": 20, "action": "click", "description": "Click Send",
-          "parameters": { "role": "button", "name": "Send" } },
-        { "stepNumber": 21, "action": "delay", "description": "Let the mail leave",
-          "parameters": { "ms": "3000" } }
-      ]
-    }
-  ]
-}
-```
-
-The `"... steps 1 to 16 ..."` line stands for the copied steps; the file holds them in full.
-
-**How it is called** (by V8):
-```json
-POST http://localhost:5090/process/start
-{
-  "source": { "path": "C:/InvoiceDemo/Runs/RUN-20261130-081500/invoice-batch.xlsx", "sheet": "Mail_Clients" },
-  "child": { "artifactId": "invoice-mail-child", "version": "latest" },
-  "params": { "to": "To", "subject": "Subject", "message": "Body", "attachment": "Attachment", "attachmentName": "Attachment name" },
-  "statusColumn": "Status", "messageColumn": "Result", "successMessage": "Mail sent",
-  "timeoutSeconds": 180
-}
-```
-
-**Acceptance criteria.**
-1. Validator clean.
-2. Run now with a test PDF: the mail arrives with the PDF attached, the subject and body as given.
-3. A missing attachment path fails at step 17, before anything is sent.
-
-**Tasks.**
-| ID | Task |
-|---|---|
-| S3.1 | Build the file from `email-child-send-one_1.0.1.json` plus the S0 steps |
-| S3.2 | Validate, publish, tag `latest` |
-| S3.3 | Run now against a test mailbox; check criterion 3 |
-
----
-
 ## S4 — Scripts `invoice-main`, `invoice-release-main`, `invoice-open-folder`
 
 | Field | Value |
@@ -659,19 +563,21 @@ POST http://localhost:5090/process/start
 
 **Story.** As the operator, I want short desktop jobs that start the run, start the release and open the packages folder, so that the Orchestrator shows each start and none of them holds a worker.
 
-**`invoice-main_1.0.0.json`** (started by a schedule or Run now):
+The two main jobs read the mail credentials from group `inovice-package` (GP103) and pass them in the body. The worker masks the secret in every log; the invoice service keeps the values in memory only.
+
+**`invoice-main_1.0.0.json`** (started by a schedule or Run now). With `resumeRunId` set, it continues that run instead of starting a new one (V2).
 ```json
 {
   "id": "invoice-main",
   "name": "Invoice Main: Start An Invoice Run",
   "version": "1.0.0",
-  "params": { "configPath": "C:/InvoiceDemo/invoice-config.xlsx", "serviceUrl": "http://localhost:5185" },
+  "params": { "configPath": "C:/InvoiceDemo/invoice-config.xlsx", "resumeRunId": "", "serviceUrl": "http://localhost:5185" },
   "segments": [
     { "name": "Start the run", "runtime": "desktop",
       "steps": [
         { "stepNumber": 1, "action": "http.post", "description": "Start the invoice run; this job then ends",
           "parameters": { "url": "${param.serviceUrl}/runs",
-                          "body": "{\"configPath\":\"${param.configPath}\"}",
+                          "body": "{\"configPath\":\"${param.configPath}\",\"resumeRunId\":\"${param.resumeRunId}\",\"mail\":{\"tenantId\":\"${env:GP103_MS_TENANT_ID}\",\"clientId\":\"${env:GP103_MS_CLIENT_ID}\",\"clientSecret\":\"${env:GP103_MS_CLIENT_SECRET}\",\"from\":\"${env:GP103_MAIL_FROM}\"}}",
                           "contentType": "application/json", "storeAs": "run" } } ] }
   ]
 }
@@ -688,11 +594,14 @@ POST http://localhost:5090/process/start
     { "name": "Start the release", "runtime": "desktop",
       "steps": [
         { "stepNumber": 1, "action": "http.post", "description": "Start mail, archive and summary; this job then ends",
-          "parameters": { "url": "${param.serviceUrl}/runs/${param.runId}/release", "body": "{}",
+          "parameters": { "url": "${param.serviceUrl}/runs/${param.runId}/release",
+                          "body": "{\"mail\":{\"tenantId\":\"${env:GP103_MS_TENANT_ID}\",\"clientId\":\"${env:GP103_MS_CLIENT_ID}\",\"clientSecret\":\"${env:GP103_MS_CLIENT_SECRET}\",\"from\":\"${env:GP103_MAIL_FROM}\"}}",
                           "contentType": "application/json", "storeAs": "release" } } ] }
   ]
 }
 ```
+
+**`invoice-mail-test_1.0.0.json`** (used once in V1.6 to prove the app registration; same body shape, posted to `${param.serviceUrl}/mail/test` with `"to": "${env:GP103_MAIL_FROM}"`). It is listed in the group while it is used.
 
 **`invoice-open-folder_1.0.0.json`** (queued by the invoice service after merging):
 ```json
@@ -719,29 +628,30 @@ POST http://localhost:5080/jobs
 ```
 
 **Acceptance criteria.**
-1. All three validate and are published with `latest`.
+1. All scripts validate and are published with `latest`.
 2. Each run ends in seconds, `SUCCEEDED`.
 3. `invoice-open-folder` opens an Explorer window on the folder and the job ends while the window stays open.
+4. The client secret does not appear in the run's step log or outputs.
 
 **Tasks.**
 | ID | Task |
 |---|---|
-| S4.1 | Write and validate the three files (`node .claude/skills/tracto-desktop-rpa/scripts/validate.js`) |
+| S4.1 | Write and validate the files (`node .claude/skills/tracto-desktop-rpa/scripts/validate.js`) |
 | S4.2 | Publish, tag `latest` |
 | S4.3 | Run `invoice-open-folder` by hand; switch to the `cmd.exe` form if needed |
 | S4.4 | Check which `triggerType` values `POST /jobs` accepts and use the right one in the service |
 
 ---
 
-## V1 — Invoice service: skeleton, database and clients
+## V1 — Invoice service: skeleton, database, clients and Graph mail
 
 | Field | Value |
 |---|---|
-| Docx steps | — |
-| Depends on | P1 |
-| Builds | `invoice-service/internal/{config,db,store,sheets,orch,api}` |
+| Docx steps | 15, 17, 20 (the mail sending they share) |
+| Depends on | P1, P3 (for the live mail test) |
+| Builds | `invoice-service/internal/{config,db,store,sheets,orch,mail,xlsx,pdf,api}` |
 
-**Story.** As the builder, I want the service's base (settings, tables, clients for the sheet service and the Orchestrator), so that every later story adds only its own logic.
+**Story.** As the builder, I want the service's base (settings, tables, clients for the sheet service, the Orchestrator and Microsoft Graph), so that every later story adds only its own logic.
 
 **What is built.**
 
@@ -753,6 +663,7 @@ Packages:
 | `store` | Reads and writes of the tables below |
 | `sheets` | Client for the sheet service: `Batch(source)` → rows, `Update(source, rows)`, `StartProcess(req)` → batchId, `Process(batchId)` → state and items |
 | `orch` | Client for the Orchestrator: `QueueJob(artifact, params, businessJobId)` → runId, `FailedStep(runId)` → step number and error |
+| `mail` | Microsoft Graph sending, ported from the SIS integration service (`git show 3a465b1:tracto/integration-service/internal/mail/graph.go`): client-credentials token from `https://login.microsoftonline.com/{tenantId}/oauth2/v2.0/token` with scope `https://graph.microsoft.com/.default`, cached per tenant and client until two minutes before expiry, a `401` clears it and retries once. `Send(creds, Message{To, Subject, HTMLBody, Attachments []{Name, Path}})` posts `POST https://graph.microsoft.com/v1.0/users/{from}/sendMail` with `saveToSentItems: true` and each attachment as a `#microsoft.graph.fileAttachment` with base64 `contentBytes` (Graph's limit for this form is 3 MB per message; an invoice package is far below it, and a larger message is refused with `MAIL_TOO_LARGE`). Graph answers `202`. Errors: `MAIL_AUTH_FAILED` (token refused, or `403` meaning `Mail.Send` consent is missing), `MAIL_SEND_FAILED` (other). The client secret and token never appear in an error or a log line. |
 | `xlsx` | Workbook creation with `github.com/xuri/excelize/v2` |
 | `pdf` | Wrappers over `github.com/pdfcpu/pdfcpu`: validate, page count, metadata, merge |
 | `api` | Router (`net/http`), JSON errors `{ "error": { "code", "message" } }` |
@@ -771,6 +682,8 @@ Invoice `status` values: `Listed`, `Downloaded`, `Checked`, `Packaged`, `Merged`
 1. On start the schema and tables are created; a second start changes nothing.
 2. `sheets` and `orch` clients are tested against `httptest` servers that reply like the real ones (reply shapes copied from `sheet-service/internal/process` and the Orchestrator).
 3. `pdf` wrapper tests pass on a generated sample PDF.
+4. `mail` is tested against an `httptest` Graph: token caching, the `401` retry, the attachment encoding, the `403` message, and that no error text holds the secret.
+5. `POST /mail/test` (body: `mail` credentials as in S4, `to`) sends a mail with a small PDF attached; run through `invoice-mail-test`, it arrives in the Outlook mailbox.
 
 **Tasks.**
 | ID | Task |
@@ -780,6 +693,7 @@ Invoice `status` values: `Listed`, `Downloaded`, `Checked`, `Packaged`, `Merged`
 | V1.3 | `orch` client with tests (including the failing-step lookup found in S2.3) |
 | V1.4 | `xlsx` and `pdf` helpers with tests |
 | V1.5 | `api` router, error format, `GET /health` |
+| V1.6 | `mail` package ported from the integration service, with tests; `POST /mail/test`; live test through `invoice-mail-test` |
 
 ---
 
@@ -796,59 +710,61 @@ Invoice `status` values: `Listed`, `Downloaded`, `Checked`, `Packaged`, `Merged`
 **API.**
 ```
 POST /runs
-{ "configPath": "C:/InvoiceDemo/invoice-config.xlsx" }
+{ "configPath": "C:/InvoiceDemo/invoice-config.xlsx", "resumeRunId": "",
+  "mail": { "tenantId": "...", "clientId": "...", "clientSecret": "...", "from": "..." } }
 → 202 { "runId": "RUN-20261130-081500", "state": "Running", "phase": "Reports", "runFolder": "C:/InvoiceDemo/Runs/RUN-20261130-081500" }
 → 400 { "error": { "code": "CONFIG_INVALID", "message": "Settings: Work folder is empty" } }
+→ 400 { "error": { "code": "MAIL_SETTINGS_MISSING", "message": "mail.clientSecret is empty" } }
 → 409 { "error": { "code": "RUN_ACTIVE", "message": "RUN-... is still running" } }
+
+With "resumeRunId": "RUN-..." → 202 { "runId", "phase" }: the run continues from its phase with these mail credentials.
 
 GET /runs/{runId}
 → 200 { "runId", "state", "phase", "startedAt", "finishedAt", "message",
         "counts": { "listed", "downloaded", "merged", "exceptions", "approved", "rejected", "mailed" },
         "invoices": [ { "invoice", "client", "status", "failedActivity", "error" } ] }
-
-POST /runs/{runId}/resume  → 202 { "runId", "phase" }
 ```
 
 **What it does on `POST /runs`.**
-1. Reads `Settings`, `Report_Runs` and `Customer_Mapping` through the sheet service `/batch`; rejects a missing sheet, missing header or empty `Work folder`.
-2. Makes the run id and folders: `<Work folder>/Runs/<runId>/{reports,downloads}`.
-3. Creates `invoice-batch.xlsx` with the sheets `Reports`, `Invoices`, `Mail_Review`, `Mail_Clients`, `Mail_Summary` and their headers (design, "Batch workbook").
-4. Saves the run (`phase` `Reports`) and the settings; replies `202`; starts the engine for the run.
+1. Checks the four `mail` fields are present (their values are never echoed).
+2. Reads `Settings`, `Report_Runs` and `Customer_Mapping` through the sheet service `/batch`; rejects a missing sheet, missing header or empty `Work folder`.
+3. Makes the run id and folders: `<Work folder>/Runs/<runId>/{reports,downloads}`.
+4. Creates `invoice-batch.xlsx` with the sheets `Reports` and `Invoices` and their headers (design, "Batch workbook").
+5. Saves the run (`phase` `Reports`) and the settings; keeps the mail credentials in memory against the run id; replies `202`; starts the engine for the run.
 
-**The engine.** One goroutine per active run. Each phase has a `start` function (writes rows, starts a batch, records `current_batch_id`) and a `finish` function (reads the batch result and decides the next phase). The engine polls `GET /process/{batchId}` every 3 seconds.
+**The engine.** One goroutine per active run. A batch phase has a `start` function (writes rows, starts a batch, records `current_batch_id`) and a `finish` function (reads the batch result and decides the next phase); the engine polls `GET /process/{batchId}` every 3 seconds. The other phases run in the service and go straight on.
 
-| Phase | Next |
-|---|---|
-| `Reports` | `Invoices` |
-| `Invoices` | `InvoicesRetry` if retryable rows, else `Packaging` |
-| `InvoicesRetry` | `Packaging` |
-| `Packaging` (merge, reconcile, report, open folder) | `Review` |
-| `Review` (reviewer mail batch) | `AwaitingApproval` (no polling; waits for the approval) |
-| `Release` (client mail batch) | `MailRetry` if failed rows, else `Archive` |
-| `MailRetry` | `Archive` |
-| `Archive` | `Summary` |
-| `Summary` (summary mail batch) | `Done` |
+| Phase | Kind | Next |
+|---|---|---|
+| `Reports` | Batch (S1) | `Invoices` |
+| `Invoices` | Batch (S2) | `InvoicesRetry` if retryable rows, else `Packaging` |
+| `InvoicesRetry` | Batch (S2) | `Packaging` |
+| `Packaging` (merge, reconcile, report, open folder) | Service | `Review` |
+| `Review` (reviewer mail) | Service, mail | `AwaitingApproval` (waits for the approval) |
+| `Release` (client mails, one retry) | Service, mail | `Archive` |
+| `Archive` | Service | `Summary` |
+| `Summary` (summary mail) | Service, mail | `Done` |
 
 - Batch state `Interrupted` or `Stopped`: the engine starts the same batch again, up to two times; then the run is `Failed` with the batch message.
-- On service start, every run in a running phase is picked up again (the sheet service skips rows already done).
-- One run at a time: `POST /runs` is refused while another run is `Running` (the browser worker and Outlook profile serve one child at a time).
+- On service start, every run in a running phase is picked up again (the sheet service skips rows already done). Mail credentials are not stored, so a run whose next phase sends mail waits with the message "Mail credentials needed: run invoice-main with resumeRunId=<runId>"; the release after approval brings its own.
+- One run at a time: `POST /runs` is refused while another run is `Running` (the browser worker serves one child at a time).
 
 **Acceptance criteria.**
 1. `POST /runs` replies within a second with the run id; the run folder and workbook exist.
 2. A bad config path or a missing sheet gives `400` naming it, and no run is saved.
-3. Killing and restarting the service mid-phase continues the run.
+3. Killing and restarting the service mid-phase continues the run; a run that needs mail waits with the message above and continues after `invoice-main` with `resumeRunId`.
 4. `GET /runs/{id}` shows phase and counts while it runs.
-5. Engine tests with fake `sheets` and `orch` clients walk every phase transition.
+5. Engine tests with fake `sheets`, `orch` and `mail` clients walk every phase transition.
+6. No mail credential value appears in the database, a file or a log line.
 
 **Tasks.**
 | ID | Task |
 |---|---|
 | V2.1 | Config reading and validation |
 | V2.2 | Run id, folders, batch workbook creation |
-| V2.3 | `POST /runs`, `GET /runs/{id}` |
-| V2.4 | Engine: phase table, polling, restart of interrupted batches, resume on start |
-| V2.5 | `POST /runs/{id}/resume` |
-| V2.6 | Engine tests with fakes |
+| V2.3 | `POST /runs` (new and resume), `GET /runs/{id}` |
+| V2.4 | Engine: phase table, polling, restart of interrupted batches, resume on start, in-memory credentials |
+| V2.5 | Engine tests with fakes |
 
 ---
 
@@ -1025,7 +941,7 @@ Merging and checking take milliseconds per invoice and run inside the service; n
 
 **Story.** As the reviewer, I want a page listing the run's packages with their summary, where I approve or reject each, so that only approved packages are sent to clients.
 
-**Reviewer mail.** One row in `Mail_Review`: `To` = Reviewer email, `Subject` = `Invoice packages awaiting review - <runId>`, `Body` = counts from the summary and the link `<INVOICE_PUBLIC_URL>/runs/<runId>/approval`. Batch of `email-child-send-one` (version `latest`), params `{ "to": "To", "subject": "Subject", "message": "Body" }`. Merged invoices are set to `AwaitingReview`; the run's state becomes `AwaitingApproval`.
+**Reviewer mail.** Sent by the service through `mail.Send` (V1) from the Outlook mailbox: `To` = Reviewer email, `Subject` = `Invoice packages awaiting review - <runId>`, HTML body with the counts from the summary and the link `<INVOICE_PUBLIC_URL>/runs/<runId>/approval`, `Exception_Report.xlsx` attached. A send failure is retried once after 30 seconds; if it fails again the run stays in `Review` with the error as its message, and `invoice-main` with `resumeRunId` sends it again. Merged invoices are set to `AwaitingReview`; the run's state becomes `AwaitingApproval`.
 
 **Approval page.** `GET /runs/{runId}/approval`, server-rendered with `html/template`, same look as the portal.
 ```
@@ -1051,7 +967,7 @@ Exceptions (not for review): INV10005 Annexure not available, ...
 → saves `decision`, `decided_at`, statuses `Approved`/`Rejected`; queues `invoice-release-main` with `{ "runId": "<runId>" }` (request in S4); redirects to the page (form) or `202` (JSON).
 
 **Acceptance criteria.**
-1. The reviewer mailbox receives the mail with a working link.
+1. The Outlook mailbox receives the reviewer mail with a working link and the exception report attached.
 2. The page lists the six merged packages; each PDF opens.
 3. Submit with a missing decision is refused; a full submit queues `invoice-release-main`, visible in the Orchestrator.
 4. A second submit gives `409`.
@@ -1059,7 +975,7 @@ Exceptions (not for review): INV10005 Annexure not available, ...
 **Tasks.**
 | ID | Task |
 |---|---|
-| V7.1 | `Mail_Review` row and batch |
+| V7.1 | Reviewer mail through `mail.Send`, with its retry |
 | V7.2 | Approval page template and handler |
 | V7.3 | PDF and report download handlers |
 | V7.4 | Submit handler, validation, release job queueing |
@@ -1072,33 +988,34 @@ Exceptions (not for review): INV10005 Annexure not available, ...
 | Field | Value |
 |---|---|
 | Docx steps | 16 (recipient from the mapping), 17 (one mail per invoice, PDF attached), 18 (delivery status, retry) |
-| Depends on | V7, S3 |
-| Builds | `POST /runs/{runId}/release`, phases `Release`, `MailRetry` |
+| Depends on | V7 |
+| Builds | `POST /runs/{runId}/release`, phase `Release` |
 
 **Story.** As the client, I want to receive my invoice package by mail, with the invoice number in the subject, and the team wants a record of every mail sent.
 
-**`POST /runs/{runId}/release`** (called by `invoice-release-main`): `202 { "runId", "phase": "Release" }`; `409` unless the run is `AwaitingApproval` with decisions submitted.
+**`POST /runs/{runId}/release`** (called by `invoice-release-main`, body `{ "mail": { ... } }` as in S4): `202 { "runId", "phase": "Release" }`; `409` unless the run is `AwaitingApproval` with decisions submitted; `400 MAIL_SETTINGS_MISSING` without the mail credentials.
 
-**Start.** For each `Approved` invoice:
+**What it does**, for each `Approved` invoice, one at a time:
 1. Look up `Customer_Mapping` by company code and customer code. No row: `Exception`, activity `Find recipient`, "No client email for <company>/<customer>".
-2. Write a `Mail_Clients` row: `Invoice`, `To` = client email, `Subject` and `Body` from the `Settings` templates with `{invoice}`, `{client}`, `{period}` replaced, `Attachment` = `merged_path`, `Attachment name` = `<invoice>.pdf`.
-3. Start the S3 batch (request in S3).
+2. Build the mail: `To` = client email (the personal Gmail address), `Subject` and body from the `Settings` templates with `{invoice}`, `{client}`, `{period}` replaced, attachment `<invoice>.pdf` from `merged_path`.
+3. Send through `mail.Send` from the Outlook mailbox. Graph `202` → `Mailed`, `mail_to`, `mail_sent_at` (the time Graph accepted it). Error → `MailFailed` with the error.
+4. After all invoices, every `MailFailed` invoice is sent once more after 30 seconds; still failing → exception `Send mail`.
 
-**Finish.** Per row: `Done` → `Mailed`, `mail_to`, `mail_sent_at` (the time the batch item finished); `Failed` → `MailFailed` with `Result`. Failed rows are retried once (`MailRetry`, the same batch request); still failing → exception `Send mail`.
+Graph's `202` means the message was accepted for delivery; a later bounce arrives in the Outlook mailbox and is not read by the service.
 
 **Acceptance criteria.**
-1. Each approved, mapped invoice arrives in its client's test mailbox with its PDF; the subject holds the invoice number.
+1. Each approved, mapped invoice arrives in the Gmail inbox from the Outlook address with its PDF; the subject holds the invoice number.
 2. INV10008 (no mapping): exception `Find recipient`, no mail.
 3. Rejected invoices get no mail.
 4. `invoices` holds recipient, sent time and status for each.
+5. A test with a fake Graph that fails once then succeeds gives `Mailed` after the retry.
 
 **Tasks.**
 | ID | Task |
 |---|---|
-| V8.1 | Release endpoint and state checks |
+| V8.1 | Release endpoint, state and credential checks |
 | V8.2 | Mapping lookup and template filling, with tests |
-| V8.3 | `Mail_Clients` rows and batch |
-| V8.4 | Result reading and the retry |
+| V8.3 | Sending loop, status recording and the retry, with fake-Graph tests |
 
 ---
 
@@ -1118,7 +1035,7 @@ Exceptions (not for review): INV10005 Annexure not available, ...
 - The `Exceptions/<runId>/` folder stays in place and is listed in the summary.
 - The run folder stays as the run's audit log; the Orchestrator keeps the run and step logs.
 
-**Summary.** One `Mail_Summary` row to the Internal team email:
+**Summary.** One mail through `mail.Send` from the Outlook mailbox to the Internal team email (the same Outlook mailbox), with the archived `Exception_Report.xlsx` attached:
 ```
 Subject: Invoice run RUN-20261130-081500 completed
 Invoices identified: 9
@@ -1130,7 +1047,7 @@ Total processing time: 14 min 32 s
 Archive: C:\InvoiceDemo\Archive
 Exception report: C:\InvoiceDemo\Archive\_reports\2026-11-30\RUN-20261130-081500\Exception_Report.xlsx
 ```
-Batch of `email-child-send-one`. When it ends: run `Completed`, `finished_at` and the summary saved.
+A send failure is retried once after 30 seconds; if it fails again the run ends `Completed` with the message "Summary mail not sent: <error>". Then `finished_at` and the summary are saved.
 
 **Acceptance criteria.**
 1. The archive tree matches the layout above; nothing is left in `Invoice_Packages/<runId>/`.
@@ -1142,7 +1059,7 @@ Batch of `email-child-send-one`. When it ends: run `Completed`, `finished_at` an
 |---|---|
 | V9.1 | Archive moves and copies, with tests on a temp folder |
 | V9.2 | Final exception report with mail results |
-| V9.3 | Summary text, `Mail_Summary` row and batch |
+| V9.3 | Summary text and mail through `mail.Send` |
 | V9.4 | Run completion |
 
 ---
@@ -1165,7 +1082,7 @@ Batch of `email-child-send-one`. When it ends: run `Completed`, `finished_at` an
 ```
   Disabled by default; the demo uses Run now, and the schedule is shown as the monthly trigger.
 - `demo/invoice-package/reset-demo.ps1`: empties `C:\InvoiceDemo\Runs`, `Invoice_Packages`, `Exceptions`, `Archive` (after showing what it removes), leaves `invoice-config.xlsx`.
-- `runbook.md`: before the demo (services, Outlook profile signed in, test mailboxes open, reset), the run with what to point out at each phase, the approval, and what to show at the end.
+- `runbook.md`: before the demo (services, the Outlook and Gmail inboxes open, reset), the run with what to point out at each phase, the approval, and what to show at the end.
 
 **Acceptance criteria.**
 1. Two full runs in a row from a reset give the same counts as V6 and V9.
