@@ -226,12 +226,7 @@ func (e *Engine) writeExceptionReport(ctx context.Context, r *store.Run) error {
 	for _, l := range rec.Lines {
 		reconRows = append(reconRows, []string{l.Invoice, l.Result, l.Reason})
 	}
-	withExceptions := map[string]bool{}
-	for _, x := range exc {
-		if x.Invoice != "" {
-			withExceptions[x.Invoice] = true
-		}
-	}
+	withExceptions := invoicesWithExceptions(exc)
 	end := r.FinishedAt
 	if end.IsZero() {
 		end = e.Now()
@@ -274,4 +269,16 @@ func duration(d time.Duration) string {
 		return fmt.Sprintf("%d min %d s", m, s)
 	}
 	return fmt.Sprintf("%d s", s)
+}
+
+// invoicesWithExceptions is the set of invoices that had a problem of their own. A duplicate
+// line in a report is not one: the invoice itself was kept and processed.
+func invoicesWithExceptions(exc []store.Exception) map[string]bool {
+	out := map[string]bool{}
+	for _, x := range exc {
+		if x.Invoice != "" && x.Activity != ActValidateReport {
+			out[x.Invoice] = true
+		}
+	}
+	return out
 }

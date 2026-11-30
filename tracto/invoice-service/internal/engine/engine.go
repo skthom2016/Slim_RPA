@@ -374,7 +374,10 @@ func (e *Engine) batchStep(ctx context.Context, r *store.Run, ph phase) (next st
 
 func (e *Engine) advance(ctx context.Context, r *store.Run, next string) {
 	e.Log.Printf("%s: %s -> %s", r.ID, r.Phase, next)
-	r.Phase, r.Message = next, ""
+	r.Phase = next
+	if next != PhaseDone { // a message left by the last phase (a summary mail not sent) stays on the finished run
+		r.Message = ""
+	}
 	switch next {
 	case PhaseAwaitingApproval:
 		r.State = store.StateAwaitingApproval

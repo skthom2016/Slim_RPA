@@ -45,6 +45,11 @@ Tests: `go test ./...`. The `store` tests need PostgreSQL (`TEST_DATABASE_URL` o
 | `GET /health` | `{"status":"ok"}` |
 | `POST /runs` | Body `{"configPath", "resumeRunId", "mail": {...}}`. Without `resumeRunId` (or with an unresolved `${...}`), reads the configuration workbook, creates `<Work folder>/Runs/<runId>/` with `invoice-batch.xlsx`, and starts the run; `202 {"runId","state","phase","runFolder"}`. With `resumeRunId`, continues that run with the given mail credentials. Errors: `400 MAIL_SETTINGS_MISSING`, `400 CONFIG_INVALID`, `409 RUN_ACTIVE` (one run at a time), `404 RUN_NOT_FOUND`, `409 RUN_FINISHED`, `502 SHEET_SERVICE_UNREACHABLE`. |
 | `GET /runs/{runId}` | State, phase, message, counts and each invoice's status |
+| `GET /runs/{runId}/approval` | The approval page: counts, the packages (each with a View PDF link), Approve or Reject per package, the exceptions |
+| `POST /runs/{runId}/approval` | The page's form (`<invoice>=Approved\|Rejected`) or JSON `{"decisions":{...}}`. Every package needs a decision (`400 DECISION_MISSING`); a second submit is `409 ALREADY_DECIDED`. Queues `invoice-release-main`. |
+| `GET /runs/{runId}/packages/{invoice}.pdf` | The merged PDF (from the archive once archived) |
+| `GET /runs/{runId}/exception-report` | `Exception_Report.xlsx` |
+| `POST /runs/{runId}/release` | Body `{"mail": {...}}`, from `invoice-release-main`. Mails each approved package to its client, archives, mails the summary. `409 NOT_DECIDED` before the decisions. |
 | `POST /mail/test` | Body `{"mail":{tenantId, clientId, clientSecret, from}, "to": "..."}` (`to` defaults to `from`). Sends one mail with a small PDF attached through Graph, to prove the app registration. Errors: `400 MAIL_SETTINGS_MISSING`, `502 MAIL_AUTH_FAILED` (wrong tenant, client or secret, or no `Mail.Send` consent), `502 MAIL_SEND_FAILED`. |
 
 ## The run

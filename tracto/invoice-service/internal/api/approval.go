@@ -120,7 +120,7 @@ func (s *Server) approvalView(r *http.Request, runID string) (approvalView, erro
 	v.Matched, v.Missing, v.Unmatched = num("matched"), num("missingPackage"), num("unmatched")
 	seen := map[string]bool{}
 	for _, x := range exc {
-		if x.Invoice != "" {
+		if x.Invoice != "" && x.Activity != engine.ActValidateReport { // a duplicate report line is not the invoice's problem
 			seen[x.Invoice] = true
 		}
 	}
