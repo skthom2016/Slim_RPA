@@ -1,0 +1,49 @@
+{
+  "id": "invoice-report-child",
+  "name": "Invoice Report Child: Run One Report",
+  "version": "1.0.0",
+  "params": {
+    "portalUrl": "http://localhost:5180",
+    "companyCode": "1000",
+    "customerCode": "*",
+    "billingFrom": "2026-10-01",
+    "billingTo": "2026-10-31",
+    "runFolder": "C:/InvoiceDemo/Runs/test"
+  },
+  "segments": [
+    {
+      "name": "Run the invoice report and export the list",
+      "runtime": "browser",
+      "mode": "headed",
+      "steps": [
+        { "stepNumber": 1, "action": "navigate", "description": "Open the billing portal",
+          "parameters": { "url": "${param.portalUrl}/login" } },
+        { "stepNumber": 2, "action": "fill", "description": "User name",
+          "parameters": { "label": "User name", "value": "${env:GP103_BILLING_USERNAME}" } },
+        { "stepNumber": 3, "action": "fill", "description": "Password",
+          "parameters": { "label": "Password", "value": "${env:GP103_BILLING_PASSWORD}" } },
+        { "stepNumber": 4, "action": "click", "description": "Sign in",
+          "parameters": { "role": "button", "name": "Sign in" } },
+        { "stepNumber": 5, "action": "wait", "description": "The report page is open",
+          "parameters": { "role": "heading", "name": "Invoice report" } },
+        { "stepNumber": 6, "action": "fill", "description": "Company code",
+          "parameters": { "label": "Company code", "value": "${param.companyCode}" } },
+        { "stepNumber": 7, "action": "fill", "description": "Customer code (* for all customers)",
+          "parameters": { "label": "Customer code", "value": "${param.customerCode}" } },
+        { "stepNumber": 8, "action": "fill", "description": "Billing from",
+          "parameters": { "label": "Billing from", "value": "${param.billingFrom}" } },
+        { "stepNumber": 9, "action": "fill", "description": "Billing to",
+          "parameters": { "label": "Billing to", "value": "${param.billingTo}" } },
+        { "stepNumber": 10, "action": "click", "description": "Run the report",
+          "parameters": { "role": "button", "name": "Run report" } },
+        { "stepNumber": 11, "action": "wait", "description": "The results are shown",
+          "parameters": { "role": "heading", "name": "Report results" } },
+        { "stepNumber": 12, "action": "delay", "description": "Let the audience see the results",
+          "parameters": { "ms": "1500" } },
+        { "stepNumber": 13, "action": "download", "description": "Export the invoice list",
+          "parameters": { "role": "link", "name": "Export CSV", "folder": "${param.runFolder}/reports",
+                          "contentType": "text/csv", "storeAs": "list" } }
+      ]
+    }
+  ]
+}

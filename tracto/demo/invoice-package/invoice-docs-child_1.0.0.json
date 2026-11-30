@@ -1,0 +1,47 @@
+{
+  "id": "invoice-docs-child",
+  "name": "Invoice Documents Child: Download Four Documents",
+  "version": "1.0.0",
+  "params": {
+    "portalUrl": "http://localhost:5180",
+    "invoice": "INV10001",
+    "runFolder": "C:/InvoiceDemo/Runs/test"
+  },
+  "segments": [
+    {
+      "name": "Download the documents of one invoice",
+      "runtime": "browser",
+      "mode": "headed",
+      "steps": [
+        { "stepNumber": 1, "action": "navigate", "description": "Open the billing portal",
+          "parameters": { "url": "${param.portalUrl}/login" } },
+        { "stepNumber": 2, "action": "fill", "description": "User name",
+          "parameters": { "label": "User name", "value": "${env:GP103_BILLING_USERNAME}" } },
+        { "stepNumber": 3, "action": "fill", "description": "Password",
+          "parameters": { "label": "Password", "value": "${env:GP103_BILLING_PASSWORD}" } },
+        { "stepNumber": 4, "action": "click", "description": "Sign in",
+          "parameters": { "role": "button", "name": "Sign in" } },
+        { "stepNumber": 5, "action": "navigate", "description": "Open the documents screen",
+          "parameters": { "url": "${param.portalUrl}/documents" } },
+        { "stepNumber": 6, "action": "fill", "description": "Invoice number",
+          "parameters": { "label": "Invoice number", "value": "${param.invoice}" } },
+        { "stepNumber": 7, "action": "click", "description": "Open the invoice",
+          "parameters": { "role": "button", "name": "Open" } },
+        { "stepNumber": 8, "action": "wait", "description": "The invoice exists (fails here when it is not found)",
+          "parameters": { "role": "heading", "name": "Invoice ${param.invoice}", "timeoutMs": "8000" } },
+        { "stepNumber": 9, "action": "download", "description": "Timesheet",
+          "parameters": { "role": "link", "name": "Timesheet", "folder": "${param.runFolder}/downloads/${param.invoice}",
+                          "contentType": "application/pdf", "timeoutMs": "10000", "storeAs": "timesheet" } },
+        { "stepNumber": 10, "action": "download", "description": "Annexure",
+          "parameters": { "role": "link", "name": "Annexure", "folder": "${param.runFolder}/downloads/${param.invoice}",
+                          "contentType": "application/pdf", "timeoutMs": "10000", "storeAs": "annexure" } },
+        { "stepNumber": 11, "action": "download", "description": "Draft Invoice",
+          "parameters": { "role": "link", "name": "Draft Invoice", "folder": "${param.runFolder}/downloads/${param.invoice}",
+                          "contentType": "application/pdf", "timeoutMs": "10000", "storeAs": "draft" } },
+        { "stepNumber": 12, "action": "download", "description": "Final Invoice",
+          "parameters": { "role": "link", "name": "Final Invoice", "folder": "${param.runFolder}/downloads/${param.invoice}",
+                          "contentType": "application/pdf", "timeoutMs": "10000", "storeAs": "final" } }
+      ]
+    }
+  ]
+}

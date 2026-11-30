@@ -378,7 +378,7 @@ Each invoice holds: number, company, customer, client name, invoice date, period
   "params": {
     "portalUrl": "http://localhost:5180",
     "companyCode": "1000",
-    "customerCode": "",
+    "customerCode": "*",
     "billingFrom": "2026-10-01",
     "billingTo": "2026-10-31",
     "runFolder": "C:/InvoiceDemo/Runs/test"
@@ -440,7 +440,7 @@ POST http://localhost:5090/process/start
 1. The validator reports no `ERROR`.
 2. Run by hand (Run now with params): the CSV lands in `<runFolder>/reports` and `list.path` is in the run outputs.
 3. Run through `/process/start` on a hand-made `Reports` sheet with two rows: both rows `Done`, `List path` filled.
-4. An empty `customerCode` fills an empty field. If the runtime refuses an empty value, the service sends `*` instead (B3 treats `*` as all) and this story records it.
+4. A blank customer code is sent as `*` (B3 treats `*` as all customers): the runtime treats an empty `value` as missing and refuses the step.
 
 **Tasks.**
 | ID | Task |
