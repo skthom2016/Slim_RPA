@@ -1,5 +1,7 @@
 # SIS on Tracto
 
+Created: 2026-11-13 | Last updated: 2026-11-30
+
 Analysis of the SIS payment-advice automation and how each part of it is rebuilt on Tracto. One document per flow: what the process does today, what shape it takes in Tracto, what has to be built, and what still has to be answered before it can be.
 
 No code here. Each document ends with an **Open questions** section — those are the points where building would mean guessing.
@@ -7,6 +9,7 @@ No code here. Each document ends with an **Open questions** section — those ar
 | Document | The flow | Shape in Tracto |
 |---|---|---|
 | [stories/](stories/README.md) | **Stories and tasks** — 43 stories with acceptance criteria and tasks for building the flows on Tracto, the order of work and the open gaps | The backlog |
+| [mock-demo-stories.md](mock-demo-stories.md) | **Mock demo** — stories and tasks for a client showcase of the flows with real mailboxes, the real extraction service and a mock Oracle Fusion | The demo backlog (`sis-mock` branch) |
 | [diagrams/](diagrams/README.md) | **Flow diagrams** — the draw.io file with the overview, the components and calls, how a flow runs and one page per flow, with a guide per page explaining every box | To read with the diagram |
 | [open-questions.md](open-questions.md) | **Open questions** — every question still open, written so each can be answered on its own, grouped by process and by who answers | To send for answers |
 | [build-defaults.md](build-defaults.md) | **Working defaults** — the default the code follows for each open question until it is answered | For the build |
