@@ -299,10 +299,10 @@ func (rg *rig) writeConfig(t *testing.T, reportRuns [][]string) {
 	err := xlsx.Write(rg.config, []xlsx.Sheet{
 		{Name: "Report_Runs", Header: []string{"Company code", "Customer code", "Billing from", "Billing to", "Active"}, Rows: reportRuns},
 		{Name: "Customer_Mapping", Header: []string{"Company code", "Customer code", "Client name", "Client email"}, Rows: [][]string{
-			{"1000", "C001", "Asteria Logistics", "client@example.com"},
-			{"1000", "C002", "Bluefin Retail", "client@example.com"},
-			{"2000", "C003", "Cedar Health", "client@example.com"},
-			{"2000", "C004", "Dunmore Energy", "client@example.com"},
+			{"1000", "C001", "Astqeria Logixtics", "client@example.com"},
+			{"1000", "C002", "Blueqfin Retzail", "client@example.com"},
+			{"2000", "C003", "Cedqar Healxth", "client@example.com"},
+			{"2000", "C004", "Dunqmore Enerxgy", "client@example.com"},
 		}},
 		{Name: "Settings", Header: []string{"Name", "Value"}, Rows: [][]string{
 			{"Reviewer email", "reviewer@contoso.test"},

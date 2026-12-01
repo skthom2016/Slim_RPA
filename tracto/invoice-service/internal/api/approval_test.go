@@ -47,7 +47,7 @@ func approvalRig(t *testing.T) (*Server, *fakeOrch, string) {
 		pdfPath := filepath.Join(dir, n+".pdf")
 		_ = os.WriteFile(pdfPath, []byte("%PDF-1.4 "+n), 0o644)
 		if err := st.SaveInvoice(ctx, store.Invoice{RunID: "RUN-1", Invoice: n, CompanyCode: "1000", CustomerCode: "C001",
-			Client: "Asteria Logistics", SheetRow: i + 2, Status: engine.StatusAwaitingReview, MergedPath: pdfPath,
+			Client: "Astqeria Logixtics", SheetRow: i + 2, Status: engine.StatusAwaitingReview, MergedPath: pdfPath,
 			PageCount: 6, SizeBytes: 48000}); err != nil {
 			t.Fatal(err)
 		}

@@ -26,6 +26,12 @@ func TestReportFormHasLabelledFields(t *testing.T) {
 	if strings.Contains(body, "Report results") {
 		t.Error("results shown before a search")
 	}
+	// The billing period is filled in with the month the invoices are in, as date fields.
+	for _, want := range []string{`id="from" name="from" type="date" value="2026-10-01"`, `id="to" name="to" type="date" value="2026-10-31"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("report form lacks %s", want)
+		}
+	}
 }
 
 func TestRunReportCompany1000AllCustomers(t *testing.T) {

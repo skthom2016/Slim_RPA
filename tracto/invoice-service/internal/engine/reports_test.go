@@ -13,10 +13,10 @@ import (
 
 // portalLists are the CSV exports of the billing portal's seed for each company.
 var portalLists = map[string][]string{
-	"1000": {"INV10001,1000,C001,Asteria Logistics", "INV10002,1000,C001,Asteria Logistics", "INV10003,1000,C002,Bluefin Retail",
-		"INV10005,1000,C002,Bluefin Retail", "INV10099,1000,C001,Asteria Logistics"},
-	"2000": {"INV10004,2000,C003,Cedar Health", "INV10006,2000,C004,Dunmore Energy", "INV10007,2000,C004,Dunmore Energy",
-		"INV10007,2000,C004,Dunmore Energy", "INV10008,2000,C006,Fairway Marine"},
+	"1000": {"INV10001,1000,C001,Astqeria Logixtics", "INV10002,1000,C001,Astqeria Logixtics", "INV10003,1000,C002,Blueqfin Retzail",
+		"INV10005,1000,C002,Blueqfin Retzail", "INV10099,1000,C001,Astqeria Logixtics"},
+	"2000": {"INV10004,2000,C003,Cedqar Healxth", "INV10006,2000,C004,Dunqmore Enerxgy", "INV10007,2000,C004,Dunqmore Enerxgy",
+		"INV10007,2000,C004,Dunqmore Enerxgy", "INV10008,2000,C006,Fairqway Marixne"},
 }
 
 // reportChild plays invoice-report-child: it writes the company's list into <runFolder>/reports.
@@ -73,7 +73,7 @@ func TestReportsPhaseListsInvoicesOnceWithExceptions(t *testing.T) {
 	if strings.Join(got, ",") != want {
 		t.Fatalf("invoices %v", got)
 	}
-	if invs[8].Client != "Fairway Marine" || invs[8].CustomerCode != "C006" || invs[8].SheetRow != 10 {
+	if invs[8].Client != "Fairqway Marixne" || invs[8].CustomerCode != "C006" || invs[8].SheetRow != 10 {
 		t.Errorf("last invoice %+v", invs[8])
 	}
 	var ex []string

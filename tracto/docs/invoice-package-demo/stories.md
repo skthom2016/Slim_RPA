@@ -124,7 +124,7 @@ V1 includes a test mail through Graph, so the app registration is proven before 
 `Customer_Mapping`:
 | Company code | Customer code | Client name | Client email |
 |---|---|---|---|
-| 1000 | C001 | Asteria Logistics | (personal Gmail address) |
+| 1000 | C001 | Astqeria Logixtics | (personal Gmail address) |
 | ... | ... | ... | ... |
 
 `Settings` (column `Name`, column `Value`):
@@ -248,9 +248,9 @@ Every `Client email` is the personal Gmail address; the reviewer and internal te
 
 | Company | Customers |
 |---|---|
-| 1000 Neeli Services India | C001 Asteria Logistics, C002 Bluefin Retail |
-| 2000 Neeli Services UAE | C003 Cedar Health, C004 Dunmore Energy, C006 Fairway Marine |
-| 3000 Neeli Services UK | C005 Elmwood Foods |
+| 1000 Neeli Services India | C001 Astqeria Logixtics, C002 Blueqfin Retzail |
+| 2000 Neeli Services UAE | C003 Cedqar Healxth, C004 Dunqmore Enerxgy, C006 Fairqway Marixne |
+| 3000 Neeli Services UK | C005 Elmqwood Foxods |
 
 | Invoice | Company | Customer | Case |
 |---|---|---|---|
@@ -949,7 +949,7 @@ Invoice packages for review                      RUN-20261130-081500
 Listed 9   Merged 6   Exceptions 3   [Exception report]
 
 | Invoice  | Client            | Pages | Size   | Package   | Decision            |
-| INV10001 | Asteria Logistics | 5     | 48 KB  | [View PDF]| (o) Approve ( ) Reject |
+| INV10001 | Astqeria Logixtics | 5     | 48 KB  | [View PDF]| (o) Approve ( ) Reject |
 | ...                                                                        |
 
 Exceptions (not for review): INV10005 Annexure not available, ...

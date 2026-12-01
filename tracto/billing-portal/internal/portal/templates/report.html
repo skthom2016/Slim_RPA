@@ -8,9 +8,9 @@
     <div><label for="customer">Customer code</label>
       <input id="customer" name="customer" type="text" value="{{.Form.Customer}}" placeholder="All customers"></div>
     <div><label for="from">Billing from</label>
-      <input id="from" name="from" type="text" value="{{.Form.From}}" placeholder="yyyy-mm-dd"></div>
+      <input id="from" name="from" type="date" value="{{.Form.From}}"></div>
     <div><label for="to">Billing to</label>
-      <input id="to" name="to" type="text" value="{{.Form.To}}" placeholder="yyyy-mm-dd"></div>
+      <input id="to" name="to" type="date" value="{{.Form.To}}"></div>
   </div>
   <button type="submit">Run report</button>
 </form>

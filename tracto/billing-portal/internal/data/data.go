@@ -115,12 +115,12 @@ var companies = []Company{
 }
 
 var customers = []Customer{
-	{"C001", "1000", "Asteria Logistics", "Plot 12, Logistics Park, Chennai 600058"},
-	{"C002", "1000", "Bluefin Retail", "88 MG Road, Bengaluru 560001"},
-	{"C003", "2000", "Cedar Health", "Healthcare City, Building 27, Dubai"},
-	{"C004", "2000", "Dunmore Energy", "Al Reem Island, Tower B, Abu Dhabi"},
-	{"C005", "3000", "Elmwood Foods", "Unit 4, Trafford Park, Manchester M17 1AB"},
-	{"C006", "2000", "Fairway Marine", "Port Rashid, Warehouse 9, Dubai"},
+	{"C001", "1000", "Astqeria Logixtics", "Plot 12, Logistics Park, Chennai 600058"},
+	{"C002", "1000", "Blueqfin Retzail", "88 MG Road, Bengaluru 560001"},
+	{"C003", "2000", "Cedqar Healxth", "Healthcare City, Building 27, Dubai"},
+	{"C004", "2000", "Dunqmore Enerxgy", "Al Reem Island, Tower B, Abu Dhabi"},
+	{"C005", "3000", "Elmqwood Foxods", "Unit 4, Trafford Park, Manchester M17 1AB"},
+	{"C006", "2000", "Fairqway Marixne", "Port Rashid, Warehouse 9, Dubai"},
 }
 
 // invoice spec: number, company, customer, consultant, role, working days, hourly rate, extra lines, faults.
@@ -208,6 +208,14 @@ func (st *Store) Customer(code string) (Customer, bool) {
 		}
 	}
 	return Customer{}, false
+}
+
+// Period is the billing period the invoices are in (the calendar month before the seed time).
+func (st *Store) Period() (from, to time.Time) {
+	if len(st.Invoices) == 0 {
+		return time.Time{}, time.Time{}
+	}
+	return st.Invoices[0].PeriodFrom, st.Invoices[0].PeriodTo
 }
 
 // Invoice finds an invoice the documents page knows; ghosts are not found.

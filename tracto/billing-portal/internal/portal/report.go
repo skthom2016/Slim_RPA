@@ -63,8 +63,12 @@ func (s *Server) parse(f reportForm) (from, to time.Time, msg string) {
 	return from, to, ""
 }
 
+// reportPage shows the form with the billing period filled in: the month the portal's invoices
+// are dated in. Both dates can be changed.
 func (s *Server) reportPage(w http.ResponseWriter, r *http.Request) {
-	s.render(w, "report", http.StatusOK, pageData{Title: "Invoice report", SignedIn: true, Data: reportView{}})
+	from, to := s.store.Period()
+	view := reportView{Form: reportForm{From: from.Format(dateLayout), To: to.Format(dateLayout)}}
+	s.render(w, "report", http.StatusOK, pageData{Title: "Invoice report", SignedIn: true, Data: view})
 }
 
 func (s *Server) runReport(w http.ResponseWriter, r *http.Request) {

@@ -67,8 +67,8 @@ func TestReleaseMailsApprovedPackages(t *testing.T) {
 		}
 	}
 	m := byInv["INV10001"]
-	if m.Subject != "Invoice INV10001 - Asteria Logistics - October 2026" || m.To[0] != "client@example.com" ||
-		m.Attachments[0].Name != "INV10001.pdf" || !strings.Contains(m.HTMLBody, "Dear Asteria Logistics,<br><br>Invoice INV10001 for October 2026.") {
+	if m.Subject != "Invoice INV10001 - Astqeria Logixtics - October 2026" || m.To[0] != "client@example.com" ||
+		m.Attachments[0].Name != "INV10001.pdf" || !strings.Contains(m.HTMLBody, "Dear Astqeria Logixtics,<br><br>Invoice INV10001 for October 2026.") {
 		t.Errorf("client mail %+v", m)
 	}
 	if len(byInv) != 3 {
@@ -98,7 +98,7 @@ func TestReleaseMailsApprovedPackages(t *testing.T) {
 	if !contains(ex, "Find recipient: INV10008 No client email for 2000/C006") || !contains(ex, "Send mail: INV10004 MAIL_SEND_FAILED") {
 		t.Errorf("exceptions %v", ex)
 	}
-	if rg.mail.tries["Invoice INV10003 - Bluefin Retail - October 2026"] != 2 {
+	if rg.mail.tries["Invoice INV10003 - Blueqfin Retzail - October 2026"] != 2 {
 		t.Errorf("INV10003 tries %v", rg.mail.tries)
 	}
 }

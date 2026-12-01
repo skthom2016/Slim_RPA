@@ -49,6 +49,7 @@ invoice-config.xlsx ──> invoice-main ──> invoice service ──> sheet s
 | Step | How | Check |
 |---|---|---|
 | Start every service | `./start-demo.sh` at the repository root | Tabs: database, orchestrator, sheet service, billing portal, invoice service, Orchestrator UI, desktop runtime, browser runtime |
+| Billing portal started today | Restart the Billing portal tab (Ctrl+C, Up arrow, Enter) on the day of the test | Its invoices are dated in the month before the day it started; the robot asks for the month before the day the run starts (section 3) |
 | Services answer | Open `http://localhost:5080/health`, `http://localhost:5090/health`, `http://localhost:5180/health`, `http://localhost:5185/health` | Each answers `ok` / `Healthy` |
 | One browser worker only | Only this worktree's browser runtime may run. A browser runtime started from another worktree (for example `Slim_RPA-finance`) takes invoice jobs too and fails them with `POLICY_DENIED`, because `tracto\demo\invoice-package` is not in its file roots. | Close any other browser-runtime tab |
 | Workbooks closed | Close `tracto\demo\invoice-package\invoice-config.xlsx` and every workbook under `tracto\demo\invoice-package\Runs` in Excel | The sheet service cannot write to an open workbook |
@@ -67,7 +68,51 @@ The script files are in `tracto/demo/invoice-package/` (`<id>_<version>.json`). 
 | `invoice-open-folder` | Desktop | The invoice service, after merging | folder | Opens `Invoice_Packages\<runId>` in File Explorer |
 | `invoice-release-main` | Desktop | The invoice service, when the reviewer submits | `runId` | Starts the client mails, the archive and the summary |
 
-## 3. Run the test
+## 3. Check the billing portal by hand (optional)
+
+Before the robot runs, the billing portal can be explored in a normal browser to see what the robot will do.
+
+### Sign-in
+
+There is one portal user. It is not tied to a company: once signed in, any company's report can be run. The robot's two browser scripts (`invoice-report-child` and `invoice-docs-child`) each sign in with this same user.
+
+| Item | Value |
+|---|---|
+| Address | `http://localhost:5180` |
+| User name | `robot@example.com` |
+| Password | The value of `BILLING_PASSWORD` in `tracto/billing-portal/.env`, which is also the Orchestrator secret `billing-password` (GP103 `BILLING_PASSWORD`) |
+
+### Which month the invoices are in
+
+The portal dates its invented invoices in the calendar month before the day the portal was **started**; the robot asks for the month before the day the run starts. Both must be the same month.
+
+- Restart the Billing portal tab (Ctrl+C, Up arrow, Enter) on the day of the test or demo, before checking by hand and before `invoice-main`.
+- A portal started on 2026-12-01 has its invoices in November 2026: Billing from `2026-11-01`, Billing to `2026-11-30`.
+- A portal left running from an earlier month answers "No invoices found" for the robot's month, and the run fails at the export step.
+
+### Company 1000, step by step
+
+1. Open `http://localhost:5180` and sign in. The page **Invoice report** opens.
+2. Fill in Company code `1000`; leave Customer code blank (all customers) or type `C001` / `C002`. Billing from and Billing to are already filled in with the month the portal's invoices are in; change them by typing or with the calendar button if needed.
+3. Press **Run report**. Under **Report results**: INV10001, INV10002, INV10003, INV10005 and INV10099, with client, invoice date and amount.
+4. **Export CSV** downloads the invoice list (`invoice-list-1000.csv`), the same file the robot downloads.
+5. Open **Invoice documents** (top bar), type `INV10001`, press **Open**. The heading **Invoice INV10001** appears with four links: **Timesheet**, **Annexure**, **Draft Invoice**, **Final Invoice**. Each downloads a PDF (`INV10001_Timesheet.pdf` and so on) into the browser's Downloads folder.
+6. Open the PDFs: the timesheet (days and hours), the annexure (line items), the draft invoice (DRAFT watermark) and the final invoice. The hours, amounts and totals agree across the four.
+
+The same works for company 2000 (INV10004, INV10006, INV10007, INV10008); company 3000 (INV10010) exists in the portal but is inactive in `Report_Runs`.
+
+### The planted faults, seen by hand
+
+| Type on Invoice documents | What the portal shows | What the robot does with it |
+|---|---|---|
+| `INV10005` | Three links; no **Annexure** | Retries once, then exception `Download Annexure` |
+| `INV10006` | Four links; **Draft Invoice** downloads a 0-byte file | Retries once, then exception "Draft Invoice is empty" |
+| `INV10099` | "Invoice INV10099 not found" (it is in company 1000's report all the same) | Exception `Find invoice`, no retry |
+| Company `2000` report, Export CSV | INV10007 appears twice in the CSV | Kept once; the extra line is recorded under `Validate report` |
+
+Files downloaded by hand go to the browser's own Downloads folder and are not used by the robot; the robot downloads its own copies into `tracto\demo\invoice-package\Runs\<runId>\`.
+
+## 4. Run the test
 
 1. **Prove the mail.** Run now `invoice-mail-test`. Expected: run `SUCCEEDED`, output `test.sent = true`, and the mail "Invoice service test mail" with `mail-test.pdf` in the Outlook inbox.
 2. **Start the run.** Run now `invoice-main` with the default parameters. Expected: the job `SUCCEEDED` in seconds; its outputs show `run.runId` (for example `RUN-20261130-193312`) and `run.runFolder`.
@@ -84,7 +129,7 @@ The script files are in `tracto/demo/invoice-package/` (`<id>_<version>.json`). 
 4. **Approve.** Open the link in the reviewer mail, or `http://localhost:5185/runs/<runId>/approval`. Open a PDF with View PDF. Choose Approve or Reject for every package (every one needs a choice) and press Submit decisions. The page then shows the decisions and "Submitted at".
 5. **Release.** `invoice-release-main` runs by itself. Within seconds the client mails arrive in the Gmail inbox and the summary mail in the Outlook inbox. The run is `Completed`, phase `Done`.
 
-## 4. Inputs
+## 5. Inputs
 
 | Input | Where | What it holds |
 |---|---|---|
@@ -103,7 +148,7 @@ Planted faults and what the run does with them:
 | INV10007 | Listed twice in company 2000's report | Kept once; the extra line is recorded under `Validate report` |
 | INV10008 | Customer C006 has no client email | Packaged and approved, but not mailed: exception `Find recipient` |
 
-## 5. Outputs
+## 6. Outputs
 
 Everything is in the project folder `tracto\demo\invoice-package`, which is the demo's work folder; the run folders are git-ignored. Names from the example run:
 
@@ -124,8 +169,8 @@ tracto\demo\invoice-package\
   Exceptions\RUN-20261130-193312\INV10005\              what arrived (the Timesheet) and error.txt
   Exceptions\RUN-20261130-193312\INV10006\              the four files (Draft 0 bytes) and error.txt
   Exceptions\RUN-20261130-193312\INV10099\              error.txt only
-  Archive\Asteria Logistics\INV10001\2026-11-30\        after the release: the four documents and the merged PDF,
-  Archive\Bluefin Retail\INV10003\2026-11-30\           by client, invoice and date (mailed and rejected alike)
+  Archive\Astqeria Logixtics\INV10001\2026-11-30\        after the release: the four documents and the merged PDF,
+  Archive\Blueqfin Retzail\INV10003\2026-11-30\           by client, invoice and date (mailed and rejected alike)
   Archive\_reports\2026-11-30\RUN-20261130-193312\      invoice-batch.xlsx, Exception_Report.xlsx, reports\*.csv
 ```
 
@@ -140,7 +185,7 @@ Error: Annexure not available
 Time: 2026-11-30 19:36:10
 ```
 
-## 6. Mails
+## 7. Mails
 
 All mails are sent through Microsoft Graph from the Outlook mailbox in `MAIL_FROM` (GP103), and appear in its Sent Items.
 
@@ -148,10 +193,10 @@ All mails are sent through Microsoft Graph from the Outlook mailbox in `MAIL_FRO
 |---|---|---|---|---|
 | Test mail | The Outlook mailbox | Invoice service test mail | `mail-test.pdf` | `invoice-mail-test` |
 | Reviewer mail | `Reviewer email` in Settings (the Outlook mailbox) | Invoice packages awaiting review - `<runId>` | `Exception_Report.xlsx` | After packaging; holds the approval link |
-| Client mail, one per approved invoice | `Client email` in Customer_Mapping for the invoice's company and customer (the Gmail address) | `Invoice <invoice> - <client> - <period>`, for example "Invoice INV10001 - Asteria Logistics - October 2026" | `<invoice>.pdf` (the merged package) | After the reviewer submits |
+| Client mail, one per approved invoice | `Client email` in Customer_Mapping for the invoice's company and customer (the Gmail address) | `Invoice <invoice> - <client> - <period>`, for example "Invoice INV10001 - Astqeria Logixtics - October 2026" | `<invoice>.pdf` (the merged package) | After the reviewer submits |
 | Summary mail | `Internal team email` in Settings (the Outlook mailbox) | Invoice run `<runId>` completed | `Exception_Report.xlsx` from the archive | At the end |
 
-## 7. Expected result
+## 8. Expected result
 
 With the seed data and INV10002 rejected (the example run):
 
@@ -179,14 +224,14 @@ Checklist:
 - [ ] `Archive\<client>\<invoice>\<date>` for all six packages; `Archive\_reports\<date>\<runId>`; `Invoice_Packages\<runId>` gone
 - [ ] `Exception_Report.xlsx` in the archive shows the decisions, mailed-to addresses and sent times
 
-## 8. Testing again
+## 9. Testing again
 
-- Run the reset script (section 1) and restart the invoice service tab, then start from section 3.
+- Run the reset script (section 1) and restart the invoice service tab, then start from section 4.
 - Without a reset a second run also works: it gets a new run id and its own folders, and packages archived the same day go to `<date>_<runId>`.
 - Other cases worth a run: give C006 an address in `Customer_Mapping` (INV10008 is mailed too); reject every package (no client mail, all archived).
 - Not handled yet: a run in which no invoice reaches a package (for example dates in `Report_Runs` with no invoices) stops at the approval page, which then has nothing to submit.
 
-## 9. When something stops
+## 10. When something stops
 
 | Sign | Cause and fix |
 |---|---|
@@ -197,4 +242,5 @@ Checklist:
 | Run message "Reviewer mail not sent" or "Mail credentials needed" | Fix the mail app or secret, then Run now `invoice-main` with `resumeRunId` = the run id |
 | `invoice-mail-test` reply `MAIL_AUTH_FAILED` with an AADSTS code | Tenant ID, client ID or client secret is wrong or expired |
 | `MAIL_AUTH_FAILED` naming Mail.Send | The app lacks the `Mail.Send` application permission or admin consent |
+| A report child fails at the export step; the portal shows "No invoices found" | The billing portal was started in an earlier month: restart it (section 3, "Which month the invoices are in") |
 | The invoice service was restarted mid-run | It picks the run up; a mail phase waits for `invoice-main` with `resumeRunId` |

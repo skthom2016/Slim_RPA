@@ -113,7 +113,7 @@ func TestSummaryMailFailureStillEndsTheRun(t *testing.T) {
 }
 
 func TestSafeName(t *testing.T) {
-	for in, want := range map[string]string{"Asteria Logistics": "Asteria Logistics", `A/B: "C"?`: "A_B_ _C__", " . ": "Unknown client"} {
+	for in, want := range map[string]string{"Astqeria Logixtics": "Astqeria Logixtics", `A/B: "C"?`: "A_B_ _C__", " . ": "Unknown client"} {
 		if got := safeName(in); got != want {
 			t.Errorf("safeName(%q) = %q", in, got)
 		}
