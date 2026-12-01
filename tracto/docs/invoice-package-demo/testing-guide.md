@@ -1,8 +1,48 @@
 # Invoice package demo: testing guide
 
-Created: 2026-11-30 | Last updated: 2026-11-30
+Created: 2026-11-30 | Last updated: 2026-12-01
 
 How to test the whole flow by hand: what to start, which script to run, where every input comes from, where every output lands and where each mail goes. The worked example is run `RUN-20261130-193312`, a complete test run (3 min 23 s from start to summary, one package rejected). The demo presentation steps are in `runbook.md`.
+
+## 0. The project at a glance
+
+### How the data flows
+
+```
+invoice-config.xlsx ──> invoice-main ──> invoice service ──> sheet service ──> browser children ──> billing portal
+ (what to run, who        (Run now or       (decides every      (runs one child     (sign in, report,     (SAP stand-in:
+  gets mail)               schedule)         step)               per row)            download PDFs)        lists and PDFs)
+                                                  │
+                                                  ├──> Runs\<runId>\           lists, downloaded PDFs, batch workbook, exception report
+                                                  ├──> Invoice_Packages\       four documents + merged PDF per invoice
+                                                  ├──> Exceptions\             failed invoices with error.txt
+                                                  ├──> approval page ──> reviewer decides ──> invoice-release-main
+                                                  ├──> Microsoft Graph ──> reviewer, client and summary mails
+                                                  └──> Archive\                packages and reports by client, invoice and date
+```
+
+### Folders and why each exists
+
+| Folder | What is in it | Why |
+|---|---|---|
+| `tracto/demo/invoice-package/` | The project folder: the scripts (`*.json`), the configuration workbook, `make-config.py`, `reset-demo.ps1` | Everything the demo uses and shows is in one place |
+| `tracto/demo/invoice-package/` (also the work folder) | `Runs\`, `Invoice_Packages\`, `Exceptions\`, `Archive\` created by each run | The work folder is the project folder itself (the `Work folder` setting), so every output appears next to the scripts; these folders are git-ignored |
+| `tracto/docs/invoice-package-demo/` | The docx, `README.md`, `design.md`, `stories.md`, `runbook.md`, this guide | Documents are kept apart from code and data |
+| `tracto/billing-portal/` | The billing portal (Go, port 5180) and its invented invoice data | Stands in for SAP so the demo needs no client system |
+| `tracto/invoice-service/` | The invoice service (Go, port 5185): checks, merge, reconciliation, approval page, mail, archive | A Tracto script runs in a straight line, so every loop and decision lives in a service |
+| `tracto/sheet-service/` (existing) | Runs a child script per row of the batch workbook | The Tracto pattern for "do this for each row" |
+| `tracto/orchestrator-go/`, `tracto/orchestrator-ui/` (existing) | Queue, runs and logs, secrets, group variables; the web UI | Starts the scripts and keeps the credentials |
+| `tracto/browser-runtime/`, `tracto/desktop-runtime/` (existing) | The workers that run browser and desktop scripts | Do the on-screen work |
+
+### Files that hold local settings (not in git)
+
+| File | Holds |
+|---|---|
+| `tracto/demo/invoice-package/invoice-config.xlsx` | The real mail addresses (the committed `invoice-config.example.xlsx` has placeholders) |
+| `tracto/billing-portal/.env` | The portal's user name and password (the same as GP103) |
+| `tracto/invoice-service/.env` | The database connection and the service addresses |
+| `tracto/browser-runtime/src/TractoRuntime.Browser.Host/.env` | `BROWSER_FILE_ROOTS`: the project folder, so downloads may be saved there |
+| Orchestrator, group `inovice-package` (GP103) | Portal sign-in and the mail app's tenant, client, secret and sender; the scripts read these, never a file |
 
 ## 1. Start and check
 
@@ -16,7 +56,7 @@ How to test the whole flow by hand: what to start, which script to run, where ev
 
 ## 2. The scripts
 
-All are on the Orchestrator UI's Artifacts tab (`http://localhost:4000`), tagged `latest`. A person runs only the first two; the rest are started by the invoice service or the sheet service.
+The script files are in `tracto/demo/invoice-package/` (`<id>_<version>.json`). Published, they are on the Orchestrator UI's Artifacts tab (`http://localhost:4000`), the newest version of each tagged `latest`. A person runs only the first two; the rest are started by the invoice service or the sheet service.
 
 | Script | Runtime | Started by | Parameters | Does |
 |---|---|---|---|---|
