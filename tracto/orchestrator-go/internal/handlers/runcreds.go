@@ -134,14 +134,31 @@ func (h *RunCredentialHandler) warn(runID, workerID, msg string) {
 		uuid.NewString(), runID, workerID, msg, now)
 }
 
-// POST /jobs/{runId}/env   {"workerId":"...","names":["A","B"]}
+// POST /jobs/{runId}/env   {"workerId":"...","names":["A","B"],"publicKey":"<base64 DER>"}
+//
+// The reply is always sealed for the job: publicKey is the RSA public key (3072 bits or more) the
+// worker made for this job, and the answer is {"encrypted": {alg, key, nonce, data}}, which opens
+// to {"values": {...}} with the run id as additional data. A request without a key is refused, so
+// no value ever leaves in plain text.
 func (h *RunCredentialHandler) Env(w http.ResponseWriter, r *http.Request) {
 	runID := chi.URLParam(r, "runId")
 	var req struct {
-		WorkerID string   `json:"workerId"`
-		Names    []string `json:"names"`
+		WorkerID  string   `json:"workerId"`
+		Names     []string `json:"names"`
+		PublicKey string   `json:"publicKey"`
 	}
 	if !decodeJSON(w, r, &req) {
+		return
+	}
+	jobKey, err := vault.ParseWorkerKey(req.PublicKey)
+	if err != nil {
+		code := "PUBLIC_KEY_INVALID"
+		msg := "Variables are sent only in encrypted form: " + err.Error()
+		if err == vault.ErrNoWorkerKey {
+			code = "PUBLIC_KEY_REQUIRED"
+			msg = "Variables are sent only in encrypted form, and the request has no public key: update the worker to a version that sends one"
+		}
+		errResp(w, http.StatusBadRequest, code, msg)
 		return
 	}
 	run, ok := h.load(w, runID, req.WorkerID, req.Names, "env")
@@ -245,7 +262,18 @@ func (h *RunCredentialHandler) Env(w http.ResponseWriter, r *http.Request) {
 		out[name] = res
 		secretReads = append(secretReads, f.sec.String)
 	}
-	// Everything checked: record the reads and the warnings, then answer.
+	// Everything checked: seal the answer for this job, record the reads and the warnings, then answer.
+	plainReply, err := json.Marshal(map[string]any{"values": out})
+	if err != nil {
+		errResp(w, http.StatusInternalServerError, "SEAL_ERROR", "Could not prepare the reply")
+		return
+	}
+	sealed, err := vault.SealReply(jobKey, plainReply, runID)
+	clear(plainReply)
+	if err != nil {
+		errResp(w, http.StatusInternalServerError, "SEAL_ERROR", "Could not encrypt the reply")
+		return
+	}
 	for _, s := range secretReads {
 		h.event("READ_BY_RUN", s, runID, req.WorkerID, map[string]any{"reason": "run"})
 	}
@@ -253,5 +281,5 @@ func (h *RunCredentialHandler) Env(w http.ResponseWriter, r *http.Request) {
 		h.warn(runID, req.WorkerID, m)
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	respond(w, http.StatusOK, map[string]any{"values": out})
+	respond(w, http.StatusOK, map[string]any{"encrypted": sealed})
 }

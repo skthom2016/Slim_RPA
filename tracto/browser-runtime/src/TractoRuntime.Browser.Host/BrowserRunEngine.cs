@@ -48,6 +48,10 @@ public sealed partial class BrowserRunEngine(
         var steps = new List<StepOutcome>();
         var outputs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
+        // A new key pair for this job only: the Orchestrator seals the variables for it. It is
+        // dropped when the job ends, so the next job (a child job too) makes its own.
+        using var jobKey = JobKey.Create();
+
         // ── 1. Artifact ──────────────────────────────────────────────────────
         byte[] raw;
         try
@@ -118,7 +122,7 @@ public sealed partial class BrowserRunEngine(
             {
                 _log.LogInformation("Run {RunId}: reading {Count} variable(s) [{Names}] from the Orchestrator.",
                     lease.RunId, envNames.Count, string.Join(", ", envNames));
-                secrets.Load(await orchestrator.GetEnvAsync(lease, options.WorkerId, envNames, ct).ConfigureAwait(false));
+                secrets.Load(await orchestrator.GetEnvAsync(lease, options.WorkerId, envNames, jobKey, ct).ConfigureAwait(false));
                 SecretMask.Set(secrets.MaskValues());
             }
         }
@@ -131,6 +135,11 @@ public sealed partial class BrowserRunEngine(
         {
             _log.LogError("Run {RunId}: {Message}", lease.RunId, ex.Message);
             return new RunOutcome("Failed", "POLICY_DENIED", ex.Message, steps, outputs);
+        }
+        catch (SealedReplyException ex)
+        {
+            _log.LogError("Run {RunId}: variables refused: {Message}", lease.RunId, ex.Message);
+            return new RunOutcome("Failed", "ENVIRONMENT", "Variables refused: " + ex.Message, steps, outputs);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

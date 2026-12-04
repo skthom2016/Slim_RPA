@@ -1,6 +1,6 @@
 # Signing in, without putting a password in the script
 
-Created: 2026-11-06 | Last updated: 2026-11-27
+Created: 2026-11-06 | Last updated: 2026-12-04
 
 **A password never belongs in a script.** A script is published to the Orchestrator, stored as
 an artifact, and read by anyone who can see the job. Treat it as public.
@@ -85,6 +85,10 @@ A script names what it needs and never holds a value:
   refused or unknown name fails the run at once and names the variable. The Orchestrator
   refuses when the script is not allowed to read the variable's group, when the name does not
   appear in the script, or when no variable has that name.
+- The values travel encrypted: the worker makes a new RSA 3072-bit key pair for every job (a
+  child job too) and the Orchestrator seals its answer for that key. Nothing in the script changes
+  for this. A worker or Orchestrator too old for it fails the run before the browser opens with
+  `PUBLIC_KEY_REQUIRED` or "sent the variables without encryption": update both.
 - Values that come from a secret live in the worker's memory for that run. Every log line, error
   message, output and result has them replaced by `●●●●`. Plain values are not masked.
 - **A secret cannot become an output.** A step with `storeAs` that would keep one (for example

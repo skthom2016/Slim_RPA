@@ -1,6 +1,6 @@
 # Secrets and variables in a desktop script
 
-Created: 2026-11-27 | Last updated: 2026-11-27
+Created: 2026-11-27 | Last updated: 2026-12-04
 
 **A password never belongs in a script.** A script is published to the Orchestrator and read by
 anyone who can see the job. When a step has to type or send a password, it names an environment
@@ -48,6 +48,10 @@ them and nothing for a script goes there.
   unknown name fails the run at once; the run's first step result is `credentials`, with the
   variable named. The Orchestrator refuses when the script is not allowed to read the group, when
   the name does not appear in the script, or when no variable has that name.
+- The values travel encrypted: the worker makes a new RSA 3072-bit key pair for every job (a
+  child job too) and the Orchestrator seals its answer for that key. Nothing in the script changes
+  for this. A worker or Orchestrator too old for it fails the run before its first step with
+  `PUBLIC_KEY_REQUIRED` or "sent the variables without encryption": update both.
 - Values from a secret are held in memory for the run. Every log line, step error and output has
   them replaced by `●●●●`. Plain values are not masked.
 - **A secret cannot be stored as an output.** A step with `storeAs` whose output would hold one
