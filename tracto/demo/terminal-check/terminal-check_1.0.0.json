@@ -1,0 +1,26 @@
+{
+  "id": "terminal-check",
+  "name": "Terminal Check",
+  "version": "1.0.0",
+  "params": { "label": "nightly" },
+  "segments": [
+    {
+      "name": "Machine checks",
+      "runtime": "terminal",
+      "steps": [
+        { "stepNumber": 1, "action": "shell.run", "description": "PowerShell version and machine name",
+          "parameters": { "command": "\"$($PSVersionTable.PSVersion) on $env:COMPUTERNAME\"", "storeAs": "ps" } },
+        { "stepNumber": 2, "action": "shell.run", "description": "cmd echo with a job parameter",
+          "parameters": { "shell": "cmd", "command": "echo run ${param.label} on %COMPUTERNAME%", "storeAs": "cmdEcho" } },
+        { "stepNumber": 3, "action": "shell.run", "description": "List running Docker containers",
+          "parameters": { "command": "docker ps --format '{{.Names}} ({{.Image}})'", "timeoutMs": "60000", "storeAs": "containers" } },
+        { "stepNumber": 4, "action": "shell.run", "description": "Use the password without printing it",
+          "parameters": { "command": "if (${env:GP100_TERM_PASSWORD}.Length -ge 8) { 'password received, length ' + ${env:GP100_TERM_PASSWORD}.Length } else { throw 'password missing' }", "storeAs": "pw" } },
+        { "stepNumber": 5, "action": "shell.run", "description": "Print the password: the log masks it",
+          "parameters": { "shell": "cmd", "command": "echo the password is ${env:GP100_TERM_PASSWORD}" } },
+        { "stepNumber": 6, "action": "shell.run", "description": "A plain variable as text",
+          "parameters": { "command": "\"user is ${env:GP100_TERM_USER}\"", "storeAs": "user" } }
+      ]
+    }
+  ]
+}
