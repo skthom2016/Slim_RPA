@@ -1,6 +1,8 @@
 # Scheduled runs
 
-The Orchestrator starts a published script on a cron schedule. A loop inside the Orchestrator (`internal/scheduler`) looks every 15 seconds for enabled schedules whose `nextRunAt` has passed and queues the script through the same code `POST /jobs` uses. The run is tagged `triggerType: Schedule`.
+Created: 2026-11-13 | Last updated: 2026-12-07
+
+The Orchestrator starts a published script on a cron schedule, or once at a set date and time. A loop inside the Orchestrator (`internal/scheduler`) looks every 15 seconds for enabled schedules whose `nextRunAt` has passed and queues the script through the same code `POST /jobs` uses. The run is tagged `triggerType: Schedule`.
 
 A queued run still needs a worker of the script's runtime to be running, and a desktop worker needs an unlocked, logged-in session. The scheduler only queues.
 
@@ -30,7 +32,8 @@ Create:
 
 | Field | Meaning |
 |---|---|
-| `cronExpression` | Five fields (minute hour day-of-month month day-of-week) or a descriptor such as `@hourly`. Read as wall-clock time in `timeZone`. |
+| `cronExpression` | Five fields (minute hour day-of-month month day-of-week) or a descriptor such as `@hourly`. Read as wall-clock time in `timeZone`. There is no year field: `20 12 7 12 *` runs every 7 December. |
+| `runOnceAt` | Instead of `cronExpression`, for a schedule that runs once: a date and time such as `2026-12-07T12:20`, read in `timeZone` (a space for the `T`, and `:00` seconds, are accepted). A time that has passed is refused. Give one of the two, not both. |
 | `timeZone` | Required. An IANA name such as `Asia/Kolkata` or `UTC`. `Local` is refused, and so is a `CRON_TZ=` prefix inside the expression. |
 | `artifactId`, `version` | The published script to run. Refused with `422` if it is not published. |
 | `params` | Overrides for the script's params, as a run of `POST /jobs` takes them. |
@@ -38,9 +41,15 @@ Create:
 | `graceSeconds` | How late a fire may still run (default 900, between 60 and 86400). See "After downtime". |
 | `enabled` | Default true. |
 
-The reply, and each item of `GET`, also carries `nextRunAt` (UTC), `nextRunLocal` (in the schedule's zone), `lastFireAt`, `lastRunId`, `lastStatus` (`Queued`, `Skipped`, `Failed` or `Disabled`) and `lastError`.
+The reply, and each item of `GET`, also carries `runOnceAt` (null for a repeating schedule; `cronExpression` is then empty for a run-once one), `nextRunAt` (UTC), `nextRunLocal` (in the schedule's zone), `lastFireAt`, `lastRunId`, `lastStatus` (`Queued`, `Skipped`, `Failed` or `Disabled`) and `lastError`.
 
-`PATCH` takes any of the fields above except `artifactId`. Enabling a schedule, or changing its expression or time zone, works out the next fire from now, so a schedule that was off owes nothing for the time it was off.
+`PATCH` takes any of the fields above except `artifactId`. Enabling a schedule, or changing its expression, run-once time or time zone, works out the next fire from now, so a schedule that was off owes nothing for the time it was off. Sending `cronExpression` turns a run-once schedule into a repeating one, and sending `runOnceAt` does the reverse.
+
+Run once:
+
+```json
+{ "runOnceAt": "2026-12-07T12:20", "timeZone": "Asia/Kolkata", "artifactId": "email-batch-send", "version": "1.0.1" }
+```
 
 ## Rules
 
@@ -48,6 +57,7 @@ The reply, and each item of `GET`, also carries `nextRunAt` (UTC), `nextRunLocal
 - **Schedules due together run oldest first.**
 - **A script that cannot be queued** (its version was deleted) is recorded in `lastStatus` and `lastError`, and the schedule moves on to its next fire.
 - **A schedule that can never fire** (a stored expression or zone that does not parse) is disabled with the reason in `lastError`.
+- **A run-once schedule switches itself off** when its time comes, whether the run was queued, skipped (too late, or the previous run still active) or failed to queue; `lastStatus` says which. To run it again, edit it with a new date and time and switch it on; switching it on with the old time is refused because that time has passed.
 
 ## After downtime
 
@@ -59,7 +69,7 @@ Queued runs are taken by workers oldest first. Runs for different runtimes (desk
 
 ## Daylight saving
 
-A cron time is wall-clock time in the schedule's zone.
+A cron time, and a run-once time, is wall-clock time in the schedule's zone.
 
 - A time that does not exist (clocks go forward over it) fires once, moved later by the length of the gap: `30 2 * * *` in `America/New_York` fires at 03:30 on the day clocks go forward.
 - A time that happens twice (clocks go back over it) fires once, the first time.
@@ -75,7 +85,9 @@ Windows has no time zone database of its own; the binary embeds one (`time/tzdat
 
 The console has a **Schedules** page. A drop-down chooses what it lists:
 
-- **Upcoming**: every schedule, the one that fires soonest first and the latest at the bottom; a schedule that is switched off has no next fire and comes last. A badge shows QUEUED or RUNNING while the schedule's last run has not finished. Each row has Edit and Delete, and **New schedule** opens the same form.
+- **Upcoming**: every schedule, with its cron expression or "Once" and its date and time, the one that fires soonest first and the latest at the bottom; a schedule that is switched off has no next fire and comes last. A badge shows QUEUED or RUNNING while the schedule's last run has not finished. Each row has Edit and Delete, and **New schedule** opens the same form. The form's **Runs** choice is either repeatedly (a cron expression) or once (a date and time).
 - **Completed**: the runs a schedule started that have finished (succeeded, failed, cancelled, timed out), most recently finished first, with a limit field. A run whose schedule was deleted is still listed. A fire that was skipped is not a run; it shows as the schedule's last status in Upcoming.
 
 API behind it: `GET /admin/schedules?view=upcoming`, `GET /admin/schedules/completed?limit=&offset=&scheduleId=`, and the existing `POST`, `PATCH` and `DELETE` on `/admin/schedules`.
+
+On the **Artifacts** page, the **Run** dialog of a script with the trigger type **Scheduled** starts nothing: it opens New schedule with that script and version chosen.

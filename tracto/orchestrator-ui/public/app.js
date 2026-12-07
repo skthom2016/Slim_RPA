@@ -448,8 +448,17 @@ function promptRun(artifactId, version) {
     _runVersion    = version;
     document.getElementById('run-artifact-label').textContent =
         `Artifact: ${artifactId}  ·  Version: ${version}`;
+    document.getElementById('run-trigger-type').value = 'Manual';
+    updateRunButton();
     document.getElementById('run-overlay').classList.add('visible');
 }
+
+// "Scheduled" does not start a job: it opens the New Schedule form for this script and version.
+function updateRunButton() {
+    const scheduled = document.getElementById('run-trigger-type').value === 'Scheduled';
+    document.getElementById('run-confirm').textContent = scheduled ? 'Set schedule…' : '▶ Submit Job';
+}
+document.getElementById('run-trigger-type').addEventListener('change', updateRunButton);
 
 document.getElementById('run-dismiss').addEventListener('click', () => {
     document.getElementById('run-overlay').classList.remove('visible');
@@ -463,6 +472,11 @@ document.getElementById('run-overlay').addEventListener('click', e => {
 document.getElementById('run-confirm').addEventListener('click', async () => {
     const triggerType = document.getElementById('run-trigger-type').value;
     document.getElementById('run-overlay').classList.remove('visible');
+    if (triggerType === 'Scheduled') {
+        switchTab('schedules');
+        openScheduleModal(null, { artifactId: _runArtifactId, version: _runVersion });
+        return;
+    }
     try {
         const result = await api('/jobs', {
             method: 'POST',
@@ -500,6 +514,11 @@ function relTime(iso) {
     const hrs = Math.floor(mins / 60), rest = mins % 60;
     if (hrs < 48)   return 'in ' + hrs + ' h' + (rest ? ' ' + rest + ' min' : '');
     return 'in ' + Math.round(hrs / 24) + ' days';
+}
+
+// What a schedule's timetable looks like in a list: its cron expression, or "Once" and the time.
+function scheduleWhen(s) {
+    return s.runOnceAt ? 'Once, ' + s.runOnceAt.replace('T', ' ') : s.cronExpression;
 }
 
 async function loadSchedules() {
@@ -541,7 +560,7 @@ async function loadSchedules() {
             <td>${next}</td>
             <td>${esc(s.artifactId)}</td>
             <td><code>${esc(s.version)}</code></td>
-            <td class="sched-cron">${esc(s.cronExpression)}</td>
+            <td class="sched-cron">${esc(scheduleWhen(s))}</td>
             <td>${esc(s.timeZone)}</td>
             <td style="white-space:nowrap">${status}</td>
             <td>${last}</td>
@@ -569,7 +588,7 @@ async function loadCompletedSchedules() {
     }
     tbody.innerHTML = data.items.map(r => {
         const sched = r.scheduleExists
-            ? `<span class="sched-cron">${esc(r.cronExpression)}</span> <span class="sched-sub">${esc(r.timeZone)}</span>`
+            ? `<span class="sched-cron">${esc(scheduleWhen(r))}</span> <span class="sched-sub">${esc(r.timeZone)}</span>`
             : `<span class="sched-sub">schedule deleted</span>`;
         return `
         <tr>
@@ -608,7 +627,9 @@ function fillVersionOptions(artifactId, selected) {
     sel.value = selected || versions[0] || '';
 }
 
-async function openScheduleModal(scheduleId) {
+// preset ({artifactId, version}) chooses the script and version of a new schedule, when the form
+// is opened from a script's Run button with the trigger type Scheduled.
+async function openScheduleModal(scheduleId, preset) {
     try { await ensureArtifacts(); }
     catch (e) { toast('Failed to load scripts: ' + e.message, true); return; }
     fillZones();
@@ -624,6 +645,8 @@ async function openScheduleModal(scheduleId) {
         artSel.innerHTML = `<option value="${esc(s.artifactId)}">${esc(label)}</option>`;
         artSel.disabled  = true;               // a schedule's script cannot be changed, only its version
         fillVersionOptions(s.artifactId, s.version);
+        document.getElementById('sched-kind').value    = s.runOnceAt ? 'once' : 'repeat';
+        document.getElementById('sched-once').value    = s.runOnceAt || '';
         document.getElementById('sched-cron').value    = s.cronExpression;
         document.getElementById('sched-zone').value    = s.timeZone;
         document.getElementById('sched-overlap').value = s.overlapPolicy;
@@ -640,7 +663,10 @@ async function openScheduleModal(scheduleId) {
             return `<option value="${esc(id)}">${esc(a.name || id)}</option>`;
         }).join('');
         artSel.disabled = false;
-        fillVersionOptions(artSel.value, null);
+        if (preset && ids.includes(preset.artifactId)) artSel.value = preset.artifactId;
+        fillVersionOptions(artSel.value, preset && artSel.value === preset.artifactId ? preset.version : null);
+        document.getElementById('sched-kind').value    = 'repeat';
+        document.getElementById('sched-once').value    = '';
         document.getElementById('sched-cron').value    = '';
         document.getElementById('sched-zone').value    = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
         document.getElementById('sched-overlap').value = 'skip';
@@ -649,8 +675,15 @@ async function openScheduleModal(scheduleId) {
         document.getElementById('sched-params').value  = '';
     }
     document.getElementById('sched-error').textContent = '';
+    showScheduleKind();
     document.getElementById('sched-overlay').classList.add('visible');
-    document.getElementById('sched-cron').focus();
+    document.getElementById(document.getElementById('sched-kind').value === 'once' ? 'sched-once' : 'sched-cron').focus();
+}
+
+function showScheduleKind() {
+    const once = document.getElementById('sched-kind').value === 'once';
+    document.getElementById('sched-once-row').style.display = once ? '' : 'none';
+    document.getElementById('sched-cron-row').style.display = once ? 'none' : '';
 }
 
 function closeScheduleModal() {
@@ -679,8 +712,10 @@ async function saveSchedule() {
         }
     }
 
+    const once = document.getElementById('sched-kind').value === 'once';
     const form = {
-        cronExpression: document.getElementById('sched-cron').value.trim(),
+        cronExpression: once ? '' : document.getElementById('sched-cron').value.trim(),
+        runOnceAt:      once ? document.getElementById('sched-once').value.slice(0, 16) : '',
         timeZone:       document.getElementById('sched-zone').value.trim(),
         version:        document.getElementById('sched-version').value,
         overlapPolicy:  document.getElementById('sched-overlap').value,
@@ -688,7 +723,8 @@ async function saveSchedule() {
         enabled:        document.getElementById('sched-enabled').checked,
         params,
     };
-    if (!form.cronExpression) { err.textContent = 'Enter a cron expression.'; return; }
+    if (!once && !form.cronExpression) { err.textContent = 'Enter a cron expression.'; return; }
+    if (once && !form.runOnceAt)       { err.textContent = 'Choose the date and time to run.'; return; }
     if (!form.timeZone)       { err.textContent = 'Enter a time zone, for example Asia/Kolkata.'; return; }
     if (Number.isNaN(form.graceSeconds)) { err.textContent = 'Grace must be a number of seconds.'; return; }
 
@@ -697,7 +733,11 @@ async function saveSchedule() {
             // Send only what changed: changing the expression or the time zone restarts the next
             // run from now, which editing a parameter should not do.
             const cur = _schedEditing, patch = {};
-            if (form.cronExpression !== cur.cronExpression) patch.cronExpression = form.cronExpression;
+            if (once) {
+                if (form.runOnceAt !== (cur.runOnceAt || '')) patch.runOnceAt = form.runOnceAt;
+            } else if (form.cronExpression !== cur.cronExpression) {
+                patch.cronExpression = form.cronExpression;
+            }
             if (form.timeZone       !== cur.timeZone)       patch.timeZone       = form.timeZone;
             if (form.version        !== cur.version)        patch.version        = form.version;
             if (form.overlapPolicy  !== cur.overlapPolicy)  patch.overlapPolicy  = form.overlapPolicy;
@@ -708,9 +748,11 @@ async function saveSchedule() {
             await api('/admin/schedules/' + encodeURIComponent(cur.scheduleId),
                       { method: 'PATCH', body: JSON.stringify(patch) });
         } else {
+            const body = { ...form, artifactId: document.getElementById('sched-artifact').value };
+            if (once) delete body.cronExpression; else delete body.runOnceAt;
             await api('/admin/schedules', {
                 method: 'POST',
-                body: JSON.stringify({ ...form, artifactId: document.getElementById('sched-artifact').value }),
+                body: JSON.stringify(body),
             });
         }
     } catch (e) {
@@ -729,7 +771,7 @@ function promptDeleteSchedule(scheduleId) {
     const s = _schedules.find(x => x.scheduleId === scheduleId);
     _delScheduleId = scheduleId;
     document.getElementById('sched-delete-label').textContent = s
-        ? `${s.artifactId} ${s.version}, ${s.cronExpression} (${s.timeZone})`
+        ? `${s.artifactId} ${s.version}, ${scheduleWhen(s)} (${s.timeZone})`
         : scheduleId;
     document.getElementById('sched-delete-overlay').classList.add('visible');
 }
@@ -824,6 +866,7 @@ document.getElementById('sched-limit').addEventListener('change', loadSchedules)
 document.getElementById('btn-sched-refresh').addEventListener('click', loadSchedules);
 document.getElementById('btn-sched-new').addEventListener('click', () => openScheduleModal(null));
 document.getElementById('sched-save').addEventListener('click', saveSchedule);
+document.getElementById('sched-kind').addEventListener('change', showScheduleKind);
 document.getElementById('sched-dismiss').addEventListener('click', closeScheduleModal);
 document.getElementById('sched-overlay').addEventListener('click', e => {
     if (e.target === document.getElementById('sched-overlay')) closeScheduleModal();
