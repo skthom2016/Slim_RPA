@@ -20,21 +20,24 @@ func NewScheduleHandler(db *sql.DB) *ScheduleHandler { return &ScheduleHandler{d
 
 // scheduleView is a schedule as the API returns it.
 type scheduleView struct {
-	ScheduleId     string            `json:"scheduleId"`
-	CronExpression string            `json:"cronExpression"`
-	TimeZone       string            `json:"timeZone"`
-	ArtifactId     string            `json:"artifactId"`
-	Version        string            `json:"version"`
-	Params         map[string]string `json:"params"`
-	Enabled        bool              `json:"enabled"`
-	OverlapPolicy  string            `json:"overlapPolicy"`
-	GraceSeconds   int               `json:"graceSeconds"`
-	NextRunAt      *string           `json:"nextRunAt"`
-	NextRunLocal   *string           `json:"nextRunLocal"`
-	LastFireAt     *string           `json:"lastFireAt"`
-	LastRunId      *string           `json:"lastRunId"`
-	LastStatus     *string           `json:"lastStatus"`
-	LastError      *string           `json:"lastError"`
+	ScheduleId     string `json:"scheduleId"`
+	CronExpression string `json:"cronExpression"`
+	// RunOnceAt is the wall-clock date and time ("2026-12-07T12:20") of a schedule that runs
+	// once, read in TimeZone; null for a repeating schedule, whose cronExpression is set instead.
+	RunOnceAt     *string           `json:"runOnceAt"`
+	TimeZone      string            `json:"timeZone"`
+	ArtifactId    string            `json:"artifactId"`
+	Version       string            `json:"version"`
+	Params        map[string]string `json:"params"`
+	Enabled       bool              `json:"enabled"`
+	OverlapPolicy string            `json:"overlapPolicy"`
+	GraceSeconds  int               `json:"graceSeconds"`
+	NextRunAt     *string           `json:"nextRunAt"`
+	NextRunLocal  *string           `json:"nextRunLocal"`
+	LastFireAt    *string           `json:"lastFireAt"`
+	LastRunId     *string           `json:"lastRunId"`
+	LastStatus    *string           `json:"lastStatus"`
+	LastError     *string           `json:"lastError"`
 	// ActiveRunState is the state of the schedule's last run while that run has not finished
 	// (QUEUED or RUNNING), and null otherwise.
 	ActiveRunState *string `json:"activeRunState"`
@@ -43,7 +46,7 @@ type scheduleView struct {
 
 const scheduleColumns = `ScheduleId,CronExpression,COALESCE(TimeZone,'UTC'),ArtifactId,Version,
 	COALESCE(ParamsJson,'{}'),Enabled,COALESCE(OverlapPolicy,'skip'),COALESCE(GraceSeconds,900),
-	NextRunAt,LastFireAt,LastRunId,LastStatus,LastError,CreatedAt`
+	NextRunAt,LastFireAt,LastRunId,LastStatus,LastError,CreatedAt,RunOnceAt`
 
 type rowScanner interface{ Scan(dest ...any) error }
 
@@ -51,10 +54,10 @@ func scanSchedule(r rowScanner) (scheduleView, error) {
 	var v scheduleView
 	var paramsJSON string
 	var enabled bool
-	var next, lastFire, lastRun, lastStatus, lastErr sql.NullString
+	var next, lastFire, lastRun, lastStatus, lastErr, once sql.NullString
 	if err := r.Scan(&v.ScheduleId, &v.CronExpression, &v.TimeZone, &v.ArtifactId, &v.Version,
 		&paramsJSON, &enabled, &v.OverlapPolicy, &v.GraceSeconds,
-		&next, &lastFire, &lastRun, &lastStatus, &lastErr, &v.CreatedAt); err != nil {
+		&next, &lastFire, &lastRun, &lastStatus, &lastErr, &v.CreatedAt, &once); err != nil {
 		return v, err
 	}
 	v.Enabled = enabled
@@ -69,6 +72,9 @@ func scanSchedule(r rowScanner) (scheduleView, error) {
 	}
 	v.NextRunAt, v.LastFireAt, v.LastRunId, v.LastStatus, v.LastError =
 		str(next), str(lastFire), str(lastRun), str(lastStatus), str(lastErr)
+	if once.Valid && once.String != "" {
+		v.RunOnceAt = str(once)
+	}
 	if next.Valid {
 		if t, err := cronspec.ParseTime(next.String); err == nil {
 			if loc, err := time.LoadLocation(v.TimeZone); err == nil {
@@ -85,25 +91,56 @@ func (h *ScheduleHandler) get(id string) (scheduleView, error) {
 }
 
 // validateSchedule checks the fields a schedule needs to fire and returns its next fire time
-// after now. The message is meant for the caller.
-func validateSchedule(expr, zone, overlap string, grace int, now time.Time) (time.Time, string) {
-	next, err := cronspec.Next(expr, zone, now)
-	if err != nil {
-		return time.Time{}, err.Error()
+// after now, and a run-once time in its stored form. A schedule has a cron expression or a
+// run-once time, never both. fresh says the fire time is being set now, so a run-once time
+// that has passed is refused; otherwise it may have passed and be about to fire. The message is
+// meant for the caller.
+func validateSchedule(expr, once, zone, overlap string, grace int, now time.Time, fresh bool) (time.Time, string, string) {
+	expr, once = strings.TrimSpace(expr), strings.TrimSpace(once)
+	var next time.Time
+	switch {
+	case expr != "" && once != "":
+		return time.Time{}, "", "give cronExpression or runOnceAt, not both"
+	case expr == "" && once == "":
+		return time.Time{}, "", "cronExpression or runOnceAt is required"
+	case once != "":
+		at, norm, err := cronspec.OnceAt(once, zone)
+		if err != nil {
+			return time.Time{}, "", err.Error()
+		}
+		if fresh && !at.After(now) {
+			return time.Time{}, "", "runOnceAt " + norm + " (" + strings.TrimSpace(zone) + ") has already passed"
+		}
+		next, once = at, norm
+	default:
+		n, err := cronspec.Next(expr, zone, now)
+		if err != nil {
+			return time.Time{}, "", err.Error()
+		}
+		next = n
 	}
 	if overlap != cronspec.OverlapSkip && overlap != cronspec.OverlapQueue {
-		return time.Time{}, "overlapPolicy must be \"skip\" or \"queue\""
+		return time.Time{}, "", "overlapPolicy must be \"skip\" or \"queue\""
 	}
 	if grace < cronspec.MinGraceSeconds || grace > cronspec.MaxGraceSeconds {
-		return time.Time{}, "graceSeconds must be between 60 and 86400"
+		return time.Time{}, "", "graceSeconds must be between 60 and 86400"
 	}
-	return next, ""
+	return next, once, ""
+}
+
+// nullIfEmpty stores an empty run-once time as NULL.
+func nullIfEmpty(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
 }
 
 // POST /admin/schedules
 func (h *ScheduleHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		CronExpression string            `json:"cronExpression"`
+		RunOnceAt      string            `json:"runOnceAt"`
 		TimeZone       string            `json:"timeZone"`
 		ArtifactId     string            `json:"artifactId"`
 		Version        string            `json:"version"`
@@ -115,8 +152,8 @@ func (h *ScheduleHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	if req.CronExpression == "" || req.ArtifactId == "" || req.Version == "" {
-		errResp(w, http.StatusBadRequest, "INVALID_REQUEST", "cronExpression, artifactId, version required")
+	if (req.CronExpression == "" && req.RunOnceAt == "") || req.ArtifactId == "" || req.Version == "" {
+		errResp(w, http.StatusBadRequest, "INVALID_REQUEST", "cronExpression or runOnceAt, artifactId, version required")
 		return
 	}
 	if req.OverlapPolicy == "" {
@@ -127,7 +164,7 @@ func (h *ScheduleHandler) Create(w http.ResponseWriter, r *http.Request) {
 		grace = *req.GraceSeconds
 	}
 	now := time.Now().UTC()
-	next, msg := validateSchedule(req.CronExpression, req.TimeZone, req.OverlapPolicy, grace, now)
+	next, once, msg := validateSchedule(req.CronExpression, req.RunOnceAt, req.TimeZone, req.OverlapPolicy, grace, now, true)
 	if msg != "" {
 		errResp(w, http.StatusBadRequest, "INVALID_REQUEST", msg)
 		return
@@ -158,10 +195,10 @@ func (h *ScheduleHandler) Create(w http.ResponseWriter, r *http.Request) {
 	id := uuid.NewString()
 	_, err = h.db.Exec(`
 		INSERT INTO ScheduleRecords(ScheduleId,CronExpression,TimeZone,ArtifactId,Version,ParamsJson,
-			Enabled,OverlapPolicy,GraceSeconds,NextRunAt,CreatedAt)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-		id, req.CronExpression, req.TimeZone, req.ArtifactId, req.Version, string(paramsJSON),
-		enabled, req.OverlapPolicy, grace, nextRun, now.Format(time.RFC3339Nano))
+			Enabled,OverlapPolicy,GraceSeconds,NextRunAt,CreatedAt,RunOnceAt)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+		id, strings.TrimSpace(req.CronExpression), req.TimeZone, req.ArtifactId, req.Version, string(paramsJSON),
+		enabled, req.OverlapPolicy, grace, nextRun, now.Format(time.RFC3339Nano), nullIfEmpty(once))
 	if err != nil {
 		errResp(w, http.StatusInternalServerError, "DB_ERROR", err.Error())
 		return
@@ -240,6 +277,7 @@ type completedRun struct {
 	ArtifactId     string  `json:"artifactId"`
 	Version        string  `json:"version"`
 	CronExpression *string `json:"cronExpression"`
+	RunOnceAt      *string `json:"runOnceAt"`
 	TimeZone       *string `json:"timeZone"`
 	ScheduledFor   *string `json:"scheduledFor"`
 	QueuedAt       string  `json:"queuedAt"`
@@ -291,7 +329,7 @@ func (h *ScheduleHandler) Completed(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.db.Query(`
 		SELECT r.Id, COALESCE(r.EventId,''), COALESCE(r.ScriptArtifactId,''), COALESCE(r.ScriptVersion,''),
 		       r.CreatedAt, COALESCE(r.UpdatedAt, r.CreatedAt), r.State, r.WorkerId,
-		       s.ScheduleId, s.CronExpression, COALESCE(s.TimeZone,'UTC')
+		       s.ScheduleId, s.CronExpression, COALESCE(s.TimeZone,'UTC'), s.RunOnceAt
 		FROM RunRecords r
 		LEFT JOIN ScheduleRecords s ON s.ScheduleId = `+scheduleIDExpr+`
 		WHERE `+where+`
@@ -307,9 +345,9 @@ func (h *ScheduleHandler) Completed(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var c completedRun
 		var eventID string
-		var worker, schedID, cron, zone sql.NullString
+		var worker, schedID, cron, zone, once sql.NullString
 		if err := rows.Scan(&c.RunId, &eventID, &c.ArtifactId, &c.Version, &c.QueuedAt, &c.FinishedAt,
-			&c.State, &worker, &schedID, &cron, &zone); err != nil {
+			&c.State, &worker, &schedID, &cron, &zone, &once); err != nil {
 			errResp(w, http.StatusInternalServerError, "DB_ERROR", err.Error())
 			return
 		}
@@ -327,6 +365,9 @@ func (h *ScheduleHandler) Completed(w http.ResponseWriter, r *http.Request) {
 			c.ScheduleExists = true
 			c.CronExpression = &cron.String
 			c.TimeZone = &zone.String
+			if once.Valid && once.String != "" {
+				c.RunOnceAt = &once.String
+			}
 		}
 		items = append(items, c)
 	}
@@ -339,12 +380,16 @@ func (h *ScheduleHandler) Completed(w http.ResponseWriter, r *http.Request) {
 
 // PATCH /admin/schedules/{scheduleId}
 //
-// Any field may be sent. Enabling a schedule, or changing its expression or time zone, works out
-// the next fire time from now, so a schedule that was off owes nothing for the time it was off.
+// Any field may be sent. Enabling a schedule, or changing its expression, run-once time or time
+// zone, works out the next fire time from now, so a schedule that was off owes nothing for the
+// time it was off. Sending a cron expression turns a run-once schedule into a repeating one, and
+// sending runOnceAt does the reverse. A run-once schedule that has fired is switched off; to run
+// it again, send a new runOnceAt.
 func (h *ScheduleHandler) Update(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "scheduleId")
 	var req struct {
 		CronExpression *string            `json:"cronExpression"`
+		RunOnceAt      *string            `json:"runOnceAt"`
 		TimeZone       *string            `json:"timeZone"`
 		Version        *string            `json:"version"`
 		Params         *map[string]string `json:"params"`
@@ -366,8 +411,21 @@ func (h *ScheduleHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	restart := false
+	once := ""
+	if cur.RunOnceAt != nil {
+		once = *cur.RunOnceAt
+	}
 	if req.CronExpression != nil {
-		cur.CronExpression, restart = *req.CronExpression, true
+		cur.CronExpression, restart = strings.TrimSpace(*req.CronExpression), true
+		if cur.CronExpression != "" && req.RunOnceAt == nil {
+			once = ""
+		}
+	}
+	if req.RunOnceAt != nil {
+		once, restart = strings.TrimSpace(*req.RunOnceAt), true
+		if once != "" && req.CronExpression == nil {
+			cur.CronExpression = ""
+		}
 	}
 	if req.TimeZone != nil {
 		cur.TimeZone, restart = *req.TimeZone, true
@@ -396,8 +454,9 @@ func (h *ScheduleHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	now := time.Now().UTC()
 	// Switching a schedule off needs no valid expression, so a broken one can still be disabled.
-	next, msg := validateSchedule(cur.CronExpression, cur.TimeZone, cur.OverlapPolicy, cur.GraceSeconds, now)
-	if msg != "" && (cur.Enabled || req.CronExpression != nil || req.TimeZone != nil) {
+	next, normOnce, msg := validateSchedule(cur.CronExpression, once, cur.TimeZone, cur.OverlapPolicy, cur.GraceSeconds, now,
+		restart && cur.Enabled)
+	if msg != "" && (cur.Enabled || req.CronExpression != nil || req.TimeZone != nil || req.RunOnceAt != nil) {
 		errResp(w, http.StatusBadRequest, "INVALID_REQUEST", msg)
 		return
 	}
@@ -414,19 +473,22 @@ func (h *ScheduleHandler) Update(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if normOnce != "" {
+		once = normOnce
+	}
 	paramsJSON, _ := json.Marshal(cur.Params)
 	var res sql.Result
 	if !cur.Enabled {
 		res, err = h.db.Exec(`UPDATE ScheduleRecords SET CronExpression=$1,TimeZone=$2,Version=$3,ParamsJson=$4,
-			Enabled=FALSE,OverlapPolicy=$5,GraceSeconds=$6,NextRunAt=NULL,UpdatedAt=$7 WHERE ScheduleId=$8`,
+			Enabled=FALSE,OverlapPolicy=$5,GraceSeconds=$6,NextRunAt=NULL,UpdatedAt=$7,RunOnceAt=$8 WHERE ScheduleId=$9`,
 			cur.CronExpression, cur.TimeZone, cur.Version, string(paramsJSON),
-			cur.OverlapPolicy, cur.GraceSeconds, now.Format(time.RFC3339Nano), id)
+			cur.OverlapPolicy, cur.GraceSeconds, now.Format(time.RFC3339Nano), nullIfEmpty(once), id)
 	} else if restart {
 		res, err = h.db.Exec(`UPDATE ScheduleRecords SET CronExpression=$1,TimeZone=$2,Version=$3,ParamsJson=$4,
-			Enabled=TRUE,OverlapPolicy=$5,GraceSeconds=$6,NextRunAt=$7,LastStatus=NULL,LastError=NULL,UpdatedAt=$8
-			WHERE ScheduleId=$9`,
+			Enabled=TRUE,OverlapPolicy=$5,GraceSeconds=$6,NextRunAt=$7,LastStatus=NULL,LastError=NULL,UpdatedAt=$8,
+			RunOnceAt=$9 WHERE ScheduleId=$10`,
 			cur.CronExpression, cur.TimeZone, cur.Version, string(paramsJSON),
-			cur.OverlapPolicy, cur.GraceSeconds, cronspec.Format(next), now.Format(time.RFC3339Nano), id)
+			cur.OverlapPolicy, cur.GraceSeconds, cronspec.Format(next), now.Format(time.RFC3339Nano), nullIfEmpty(once), id)
 	} else {
 		res, err = h.db.Exec(`UPDATE ScheduleRecords SET Version=$1,ParamsJson=$2,OverlapPolicy=$3,GraceSeconds=$4,
 			UpdatedAt=$5 WHERE ScheduleId=$6`,
