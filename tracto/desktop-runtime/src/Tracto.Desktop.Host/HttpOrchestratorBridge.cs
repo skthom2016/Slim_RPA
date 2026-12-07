@@ -50,21 +50,34 @@ internal sealed class HttpOrchestratorBridge : IOrchestratorServer, IRunSecretSo
     // ── Environment variables for a run ────────────────────────────────────
 
     public async Task<IReadOnlyDictionary<string, EnvValue>> GetEnvAsync(
-        string runId, IReadOnlyCollection<string> names, CancellationToken ct)
+        string runId, IReadOnlyCollection<string> names, JobKey jobKey, CancellationToken ct)
     {
-        var resp = await _http.PostAsJsonAsync($"/jobs/{runId}/env", new { workerId = _workerId, names }, JsonOpts, ct);
+        using var resp = await _http.PostAsJsonAsync($"/jobs/{runId}/env",
+            new { workerId = _workerId, names, publicKey = jobKey.PublicKey }, JsonOpts, ct);
         if (!resp.IsSuccessStatusCode) throw await RefusalAsync(resp, "variables", ct);
 
-        using var doc = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
-        var result = new Dictionary<string, EnvValue>(StringComparer.Ordinal);
-        if (doc.RootElement.TryGetProperty("values", out var values))
-            foreach (var v in values.EnumerateObject())
-            {
-                var value = v.Value.TryGetProperty("value", out var x) && x.ValueKind == JsonValueKind.String ? x.GetString() : null;
-                var secret = v.Value.TryGetProperty("secret", out var sx) && sx.ValueKind == JsonValueKind.True;
-                result[v.Name] = new EnvValue(value ?? "", secret);
-            }
-        return result;
+        using var reply = await JsonDocument.ParseAsync(await resp.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        if (!reply.RootElement.TryGetProperty("encrypted", out var sealedReply))
+            throw new SealedReplyException("the Orchestrator sent the variables without encryption; update the Orchestrator");
+
+        var plain = jobKey.Open(sealedReply, runId);
+        try
+        {
+            using var doc = JsonDocument.Parse(plain);
+            var result = new Dictionary<string, EnvValue>(StringComparer.Ordinal);
+            if (doc.RootElement.TryGetProperty("values", out var values))
+                foreach (var v in values.EnumerateObject())
+                {
+                    var value = v.Value.TryGetProperty("value", out var x) && x.ValueKind == JsonValueKind.String ? x.GetString() : null;
+                    var secret = v.Value.TryGetProperty("secret", out var sx) && sx.ValueKind == JsonValueKind.True;
+                    result[v.Name] = new EnvValue(value ?? "", secret);
+                }
+            return result;
+        }
+        finally
+        {
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(plain);
+        }
     }
 
     private static async Task<CredentialRefusedException> RefusalAsync(HttpResponseMessage resp, string what, CancellationToken ct)

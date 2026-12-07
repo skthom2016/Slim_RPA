@@ -1,6 +1,6 @@
 # Epic CS: secrets, group variables and Orchestrator sign-in
 
-Created: 2026-11-27 | Last updated: 2026-11-27
+Created: 2026-11-27 | Last updated: 2026-12-04
 
 Scope: everything in [credential-store-design.md](credential-store-design.md): sign-in to the
 Orchestrator UI with users, roles and a password change page; encrypted secrets with an eye icon
@@ -464,6 +464,11 @@ the value only while the run is going, so that the script holds no password.
    `503 CREDENTIAL_STORE_LOCKED`; plain variables still work.
 5. Given every read or refusal, then a history row records the run and worker; the reply is
    `Cache-Control: no-store`.
+6. Given a request, then it carries the RSA public key (3072 bits or more) the worker made for
+   this job, and the answer is sealed for it (AES-256-GCM, the AES key under RSA-OAEP SHA-256, the
+   run id as additional data); without a key the answer is `400 PUBLIC_KEY_REQUIRED`, with a weaker
+   or other key `400 PUBLIC_KEY_INVALID`. A worker makes a new key pair for every job and refuses a
+   reply in plain text or one that does not open.
 
 **Tasks.**
 | ID | Task | Notes |
@@ -471,6 +476,7 @@ the value only while the run is going, so that the script holds no password.
 | CS13.1 | `/jobs/{runId}/env` handler and entitlement check | |
 | CS13.2 | Events `READ_BY_RUN` and `READ_DENIED` | |
 | CS13.3 | Tests per refusal | |
+| CS13.4 | Sealed replies: job key pair in both runtimes, sealing in the Orchestrator, tests | |
 
 ---
 

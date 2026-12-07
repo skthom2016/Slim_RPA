@@ -210,8 +210,13 @@ public sealed class CredentialStepTests : IDisposable
     {
         public List<string[]> EnvRequests { get; } = [];
         public List<string> WorkerIds { get; } = [];
+        public List<string?> PublicKeys { get; } = [];
         public (HttpStatusCode Status, string Message)? Refusal { get; set; }
         public string Password { get; set; } = Pass;
+        /// <summary>Answer with the values in plain text, as an old Orchestrator would.</summary>
+        public bool AnswerInPlainText { get; set; }
+        /// <summary>Seal the answer for this run id instead of the run that asked.</summary>
+        public string? SealForRun { get; set; }
 
         private (string Value, bool Secret) Resolve(string name) =>
             name.EndsWith("_PASSWORD", StringComparison.Ordinal) ? (Password, true)
@@ -235,10 +240,20 @@ public sealed class CredentialStepTests : IDisposable
                 WorkerIds.Add(doc.RootElement.GetProperty("workerId").GetString()!);
                 var names = doc.RootElement.GetProperty("names").EnumerateArray().Select(n => n.GetString()!).ToArray();
                 EnvRequests.Add(names);
+                var publicKey = doc.RootElement.TryGetProperty("publicKey", out var pk) ? pk.GetString() : null;
+                PublicKeys.Add(publicKey);
                 if (Refusal is { } r) return Json(r.Status, new { error = new { code = "VARIABLE_DENIED", message = r.Message } });
-                return Json(HttpStatusCode.OK, new
+                var values = new
                 {
                     values = names.ToDictionary(n => n, n => new { value = Resolve(n).Value, secret = Resolve(n).Secret })
+                };
+                if (AnswerInPlainText) return Json(HttpStatusCode.OK, values);
+                if (string.IsNullOrEmpty(publicKey))
+                    return Json(HttpStatusCode.BadRequest, new { error = new { code = "PUBLIC_KEY_REQUIRED", message = "no public key" } });
+                var runId = path.Split('/')[^2];
+                return Json(HttpStatusCode.OK, new
+                {
+                    encrypted = ReplySealer.Seal(publicKey, JsonSerializer.Serialize(values), SealForRun ?? runId)
                 });
             }
 
@@ -438,5 +453,85 @@ public sealed class CredentialStepTests : IDisposable
 
         r.Outcome.TerminalState.Should().Be("Succeeded", r.Outcome.Message);
         r.Fake.EnvRequests.Should().BeEmpty();
+    }
+
+    // ── the reply is sealed for the job ──────────────────────────────────────
+
+    [Fact]
+    public void A_job_key_is_RSA_3072_and_every_job_gets_a_new_one()
+    {
+        using var a = JobKey.Create();
+        using var b = JobKey.Create();
+        ReplySealer.Bits(a.PublicKey).Should().Be(3072);
+        a.PublicKey.Should().NotBe(b.PublicKey);
+    }
+
+    [Fact]
+    public void A_sealed_reply_opens_only_with_its_job_key_and_run()
+    {
+        using var mine = JobKey.Create();
+        using var other = JobKey.Create();
+        const string json = "{\"values\":{\"ACME_PASSWORD\":{\"value\":\"" + Pass + "\",\"secret\":true}}}";
+        var sealedReply = JsonSerializer.SerializeToElement(ReplySealer.Seal(mine.PublicKey, json, "run-1"));
+
+        sealedReply.GetRawText().Should().NotContain(Pass);
+        Encoding.UTF8.GetString(mine.Open(sealedReply, "run-1")).Should().Be(json);
+
+        ((Action)(() => other.Open(sealedReply, "run-1"))).Should().Throw<SealedReplyException>();
+        ((Action)(() => mine.Open(sealedReply, "run-2"))).Should().Throw<SealedReplyException>();
+
+        var changed = JsonSerializer.Deserialize<Dictionary<string, string>>(sealedReply.GetRawText())!;
+        var data = Convert.FromBase64String(changed["data"]);
+        data[0] ^= 1;
+        changed["data"] = Convert.ToBase64String(data);
+        ((Action)(() => mine.Open(JsonSerializer.SerializeToElement(changed), "run-1"))).Should().Throw<SealedReplyException>();
+    }
+
+    [Fact]
+    public async Task The_request_carries_the_jobs_public_key_and_each_run_uses_a_new_one()
+    {
+        var script = Script(WritePage(),
+            "\"action\":\"fill\",\"parameters\":{\"label\":\"User ID\",\"value\":\"${env:ACME_USERNAME}\"}");
+
+        var first = await RunAsync(script);
+        if (!first.BrowserAvailable) return;
+        var second = await RunAsync(script);
+
+        first.Outcome.TerminalState.Should().Be("Succeeded", first.Outcome.Message);
+        second.Outcome.TerminalState.Should().Be("Succeeded", second.Outcome.Message);
+        var k1 = first.Fake.PublicKeys.Should().ContainSingle().Subject!;
+        var k2 = second.Fake.PublicKeys.Should().ContainSingle().Subject!;
+        ReplySealer.Bits(k1).Should().Be(3072);
+        k1.Should().NotBe(k2, "every job makes its own key pair");
+    }
+
+    [Fact]
+    public async Task A_reply_with_values_in_plain_text_is_refused()
+    {
+        var script = Script(WritePage(),
+            "\"action\":\"fill\",\"parameters\":{\"label\":\"Password\",\"value\":\"${env:ACME_PASSWORD}\"}");
+
+        var r = await RunAsync(script, configure: f => f.AnswerInPlainText = true);
+        if (!r.BrowserAvailable) return;
+
+        r.Outcome.TerminalState.Should().Be("Failed");
+        r.Outcome.ErrorCategory.Should().Be("ENVIRONMENT");
+        r.Outcome.Message.Should().Contain("without encryption");
+        r.Outcome.Steps.Should().BeEmpty("no step ran");
+    }
+
+    [Fact]
+    public async Task A_reply_sealed_for_another_run_is_refused()
+    {
+        var script = Script(WritePage(),
+            "\"action\":\"fill\",\"parameters\":{\"label\":\"Password\",\"value\":\"${env:ACME_PASSWORD}\"}");
+
+        var r = await RunAsync(script, configure: f => f.SealForRun = "run-other");
+        if (!r.BrowserAvailable) return;
+
+        r.Outcome.TerminalState.Should().Be("Failed");
+        r.Outcome.Message.Should().Contain("cannot be opened");
+        r.Outcome.Steps.Should().BeEmpty("no step ran");
+        Everything(r).Should().NotContain(Pass);
     }
 }

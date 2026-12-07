@@ -1,6 +1,6 @@
 # Secrets, group variables and Orchestrator sign-in
 
-Created: 2026-11-27 | Last updated: 2026-11-27
+Created: 2026-11-27 | Last updated: 2026-12-04
 
 NeeliRPA keeps the passwords, keys and plain settings that scripts need in the Orchestrator, the way a container platform keeps secrets and environment variables. A **secret** is a named, sealed value. A **group** lists the scripts allowed to read it and holds **environment variables**: each variable is a name with either a plain value or a pointer to a secret. A script reads a variable as `${env:NAME}`; the worker receives the value only while the run is going.
 
@@ -202,10 +202,19 @@ Reveal is a `POST`, not a `GET`, so it is never cached by a browser or a proxy a
 
 ```
 POST /jobs/{runId}/env
-{ "workerId": "browser-runtime-001", "names": ["GP100_ACME_USERNAME", "GP100_ACME_PASSWORD"] }
-→ { "values": { "GP100_ACME_USERNAME": { "value": "...", "secret": false },
-                "GP100_ACME_PASSWORD": { "value": "...", "secret": true } } }
+{ "workerId": "browser-runtime-001",
+  "names": ["GP100_ACME_USERNAME", "GP100_ACME_PASSWORD"],
+  "publicKey": "<base64 of the job's RSA public key, DER SubjectPublicKeyInfo>" }
+→ { "encrypted": { "alg": "RSA-OAEP-256+A256GCM", "key": "...", "nonce": "...", "data": "..." } }
 ```
+
+The answer is always sealed for the job that asked. Values never leave the Orchestrator in plain text:
+
+- **A new key pair for every job.** The worker makes an RSA 3072-bit key pair when a job starts (a main job or a child job), keeps the private key in memory only, sends the public key with every `/env` request of that job, and drops the pair when the job ends.
+- **Sealing.** The Orchestrator encrypts `{"values": {...}}` with a new AES-256-GCM key and nonce, and encrypts that AES key with the job's public key (RSA-OAEP, SHA-256). `key`, `nonce` and `data` are standard base64; `data` is the ciphertext followed by the 16-byte tag. The run id is the additional authenticated data, so a reply does not open as the reply of another run, and a changed reply does not open at all.
+- **Opened**, the reply is `{"values": {"GP100_ACME_USERNAME": {"value": "...", "secret": false}, "GP100_ACME_PASSWORD": {"value": "...", "secret": true}}}`.
+- **No key, no values.** A request without a public key answers `400 PUBLIC_KEY_REQUIRED`; a key that is not RSA of 3072 bits or more answers `400 PUBLIC_KEY_INVALID`. A worker refuses a reply that carries values in plain text, or that does not open, and the run fails before its first step.
+- **TLS.** The sealing protects the values on any connection. Every installation except a single local machine also runs the Orchestrator behind HTTPS, which protects the worker token and the public key on the way.
 
 The Orchestrator answers only when all of these hold, and records `READ_BY_RUN` or `READ_DENIED` for each name:
 

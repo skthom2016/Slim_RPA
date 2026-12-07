@@ -42,6 +42,7 @@ public sealed class CredentialRunTests : IDisposable
     private sealed class FakeSource : IRunSecretSource
     {
         public List<string[]> EnvRequests { get; } = [];
+        public List<string> PublicKeys { get; } = [];
         public string? Refusal { get; set; }
         public string Password { get; set; } = Pass;
 
@@ -52,9 +53,10 @@ public sealed class CredentialRunTests : IDisposable
             : new EnvValue("https://portal.example.com", false);
 
         public Task<IReadOnlyDictionary<string, EnvValue>> GetEnvAsync(
-            string runId, IReadOnlyCollection<string> names, CancellationToken ct)
+            string runId, IReadOnlyCollection<string> names, JobKey jobKey, CancellationToken ct)
         {
             EnvRequests.Add(names.ToArray());
+            PublicKeys.Add(jobKey.PublicKey);
             if (Refusal is not null) throw new CredentialRefusedException(Refusal);
             IReadOnlyDictionary<string, EnvValue> r = names.ToDictionary(n => n, Resolve);
             return Task.FromResult(r);
@@ -265,5 +267,107 @@ public sealed class CredentialRunTests : IDisposable
         state.Should().Be(RunState.Failed);
         steps.Single().ErrorDetail.Should().Contain("cannot read variables");
         _ = sink;
+    }
+
+    // ── the reply is sealed for the job ──────────────────────────────────────
+
+    [Fact]
+    public async Task Every_job_reads_with_a_new_3072_bit_key()
+    {
+        var source = new FakeSource();
+        var step = "\"Action\":\"type\",\"Parameters\":{\"value\":\"${env:SITE_A_USERNAME}\"}";
+        (await RunAsync(Envelope(step), source, [new Recording("type")])).State.Should().Be(RunState.Succeeded);
+        (await RunAsync(Envelope(step), source, [new Recording("type")])).State.Should().Be(RunState.Succeeded);
+
+        source.PublicKeys.Should().HaveCount(2);
+        source.PublicKeys.Should().OnlyContain(k => ReplySealer.Bits(k) == 3072);
+        source.PublicKeys[0].Should().NotBe(source.PublicKeys[1], "every job makes its own key pair");
+    }
+
+    /// <summary>The Orchestrator's /env endpoint: answers sealed, in plain text, or sealed for another run.</summary>
+    private sealed class EnvEndpoint(string mode) : HttpMessageHandler
+    {
+        public string? PublicKey { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+        {
+            using var doc = JsonDocument.Parse(await req.Content!.ReadAsStringAsync(ct));
+            PublicKey = doc.RootElement.TryGetProperty("publicKey", out var pk) ? pk.GetString() : null;
+            var runId = req.RequestUri!.AbsolutePath.Split('/')[^2];
+            var values = JsonSerializer.Serialize(new
+            {
+                values = new Dictionary<string, object>
+                {
+                    ["SITE_A_PASSWORD"] = new { value = Pass, secret = true },
+                    ["SITE_A_USERNAME"] = new { value = User, secret = false },
+                }
+            });
+            var body = mode switch
+            {
+                "plain" => values,
+                "other-run" => JsonSerializer.Serialize(new { encrypted = ReplySealer.Seal(PublicKey!, values, "run-other") }),
+                _ => JsonSerializer.Serialize(new { encrypted = ReplySealer.Seal(PublicKey!, values, runId) }),
+            };
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        }
+    }
+
+    private static async Task<(IReadOnlyDictionary<string, EnvValue>? Values, Exception? Error, string? SentKey, string KeyUsed)>
+        ReadThroughBridge(string mode)
+    {
+        var endpoint = new EnvEndpoint(mode);
+        var bridge = new HttpOrchestratorBridge(
+            new HttpClient(endpoint) { BaseAddress = new Uri("http://orchestrator.test/") }, "desktop", null, "w-test");
+        using var key = JobKey.Create();
+        try
+        {
+            var v = await bridge.GetEnvAsync("run-1", ["SITE_A_PASSWORD", "SITE_A_USERNAME"], key, CancellationToken.None);
+            return (v, null, endpoint.PublicKey, key.PublicKey);
+        }
+        catch (Exception ex)
+        {
+            return (null, ex, endpoint.PublicKey, key.PublicKey);
+        }
+    }
+
+    [Fact]
+    public async Task The_bridge_sends_the_jobs_public_key_and_opens_the_sealed_reply()
+    {
+        var r = await ReadThroughBridge("sealed");
+
+        r.Error.Should().BeNull();
+        r.SentKey.Should().Be(r.KeyUsed);
+        r.Values!["SITE_A_PASSWORD"].Should().Be(new EnvValue(Pass, true));
+        r.Values["SITE_A_USERNAME"].Should().Be(new EnvValue(User, false));
+    }
+
+    [Fact]
+    public async Task The_bridge_refuses_a_reply_in_plain_text()
+    {
+        var r = await ReadThroughBridge("plain");
+
+        r.Error.Should().BeOfType<SealedReplyException>().Which.Message.Should().Contain("without encryption");
+    }
+
+    [Fact]
+    public async Task The_bridge_refuses_a_reply_sealed_for_another_run()
+    {
+        var r = await ReadThroughBridge("other-run");
+
+        r.Error.Should().BeOfType<SealedReplyException>().Which.Message.Should().Contain("cannot be opened");
+        r.Error!.Message.Should().NotContain(Pass);
+    }
+
+    [Fact]
+    public void A_sealed_reply_opens_only_with_its_job_key_and_run()
+    {
+        using var mine = JobKey.Create();
+        using var other = JobKey.Create();
+        const string json = "{\"values\":{}}";
+        var sealedReply = JsonSerializer.SerializeToElement(ReplySealer.Seal(mine.PublicKey, json, "run-1"));
+
+        Encoding.UTF8.GetString(mine.Open(sealedReply, "run-1")).Should().Be(json);
+        ((Action)(() => other.Open(sealedReply, "run-1"))).Should().Throw<SealedReplyException>();
+        ((Action)(() => mine.Open(sealedReply, "run-2"))).Should().Throw<SealedReplyException>();
     }
 }

@@ -76,6 +76,10 @@ internal sealed class ScriptExecutionEngine
     {
         var steps = new List<StepResult>();
 
+        // A new key pair for this job only: the Orchestrator seals the variables for it. It is
+        // dropped when the job ends, so the next job (a child job too) makes its own.
+        using var jobKey = JobKey.Create();
+
         // ── 1. Fetch artifact ─────────────────────────────────────────────────
         HttpResponseMessage artResp;
         try
@@ -179,7 +183,7 @@ internal sealed class ScriptExecutionEngine
                     throw new CredentialScriptException("this worker cannot read variables from the Orchestrator");
                 _log.LogInformation("Reading {Count} variable(s) [{Names}] from the Orchestrator.",
                     envNames.Count, string.Join(", ", envNames));
-                secrets.Load(await _secretSource.GetEnvAsync(job.RunId, envNames, ct));
+                secrets.Load(await _secretSource.GetEnvAsync(job.RunId, envNames, jobKey, ct));
                 SecretMask.Set(secrets.MaskValues());
             }
         }
@@ -189,6 +193,14 @@ internal sealed class ScriptExecutionEngine
             steps.Add(new StepResult("credentials", StepState.Failed, started, DateTimeOffset.UtcNow, 0,
                 ErrorCategory: ex is CredentialRefusedException ? ErrorCategory.PolicyDenied : ErrorCategory.Validation,
                 ErrorDetail: ex.Message));
+            return (RunState.Failed, steps);
+        }
+        catch (SealedReplyException ex)
+        {
+            _log.LogError("Run stopped before its first step: variables refused: {Message}", ex.Message);
+            steps.Add(new StepResult("credentials", StepState.Failed, started, DateTimeOffset.UtcNow, 0,
+                ErrorCategory: ErrorCategory.Unknown,
+                ErrorDetail: "Variables refused: " + ex.Message));
             return (RunState.Failed, steps);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
