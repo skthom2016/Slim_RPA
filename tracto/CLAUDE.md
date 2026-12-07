@@ -2,7 +2,7 @@
 
 This file gives Claude Code everything it needs to generate, validate, and upload Tracto scripts on any machine.
 
-To create, edit, clean or validate a desktop script, use the `tracto-desktop-rpa` skill (`.claude/skills/tracto-desktop-rpa/` at the repository root). It documents every action, recipe and limit, and ships a validator.
+To create, edit, clean or validate a desktop script, use the `tracto-desktop-rpa` skill (`.claude/skills/tracto-desktop-rpa/` at the repository root). It documents every action, recipe and limit, and ships a validator. For a terminal segment (PowerShell, cmd, bash commands) use the `tracto-terminal-rpa` skill, and for a browser segment the `tracto-browser-rpa` skill.
 
 ---
 
@@ -15,6 +15,7 @@ Tracto is a Windows desktop RPA platform with three components:
 | **Orchestrator** | Go + PostgreSQL | 5080 | Job queue, artifact store, API |
 | **Orchestrator UI** | Node.js Express | 4000 | Web dashboard |
 | **Desktop Runtime** | C# .NET 10 | — | Executes scripts on Windows |
+| **Terminal Runtime** | C# .NET 10 | — | Runs PowerShell, cmd and bash commands (`terminal` segments) |
 | **Designer** | C# WPF .NET 10 | — | Visual script editor |
 | **Hello World API** | C# .NET 10 | 3000 | Sample REST endpoint |
 
@@ -69,6 +70,9 @@ A job that spans runtimes (for example read text in Notepad, then search it in a
   sign it in with `dotnet run -- --login <profile>`. Without a profile every run gets a fresh
   browser with nothing signed in. Both apply to browser segments only.
 - Browser segments use the flat browser format; see `browser-runtime/README.md`.
+- Terminal segments use `shell.run` steps (`shell`, `command`, `workingDir`, `okExitCodes`,
+  `storeAs`); see `terminal-runtime/README.md`. In a terminal step `${env:GP100_X}` is given to
+  the command as an environment variable, never written into the command text.
 
 ### Runtime Format (ScriptEnvelope)
 Uploaded scripts (flat or segmented) are wrapped in a `ScriptEnvelope`, and the Desktop Host rejects a bare script:
@@ -219,7 +223,7 @@ by its full name:
   (`${env:GP100_${param.site}_PASSWORD}`).
 - A script may read a variable only from a group that lists it (or `*`). A run is refused, naming
   the variable, when it may not read it or when no variable has that name.
-- Browser and desktop workers fetch the variables after accepting the job, hold them in memory for
+- Browser, desktop and terminal workers fetch the variables after accepting the job, hold them in memory for
   the run and mask secret values in every log, error and output. A secret cannot be stored as an
   output (`CREDENTIAL_IN_OUTPUT`). Plain values are shown in clear.
 - A variable pointing at a `totp` secret gives the current one-time code.
@@ -244,6 +248,7 @@ Quick start order:
 4. Submit a job via Orchestrator UI (`▶ Run` button on an artifact)
 5. `desktop-runtime` → `dotnet run --project desktop-runtime/src/Tracto.Desktop.Host --no-launch-profile -p:Platform=x64`
 6. `browser-runtime` → `dotnet run --project browser-runtime/src/TractoRuntime.Browser.Host` (headed Chromium; see `browser-runtime/README.md`)
+7. `terminal-runtime` → `dotnet run --project terminal-runtime/src/Tracto.TerminalRuntime.Host` (see `terminal-runtime/README.md`)
 
 ---
 
