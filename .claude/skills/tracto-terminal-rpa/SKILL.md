@@ -1,0 +1,147 @@
+---
+name: tracto-terminal-rpa
+description: Use when asked to create, edit, clean, review or validate a Tracto terminal segment or terminal script (the JSON the Terminal Runtime executes): running PowerShell, PowerShell 7, cmd or bash (WSL) commands, docker or other command-line tools, scripts registered on the worker, copying or moving files with robocopy, checking exit codes, and passing a command's output to later steps or segments. Covers giving a command a password or key from an Orchestrator group variable without it appearing in the command text. Also covers a flow that mixes terminal, desktop and browser segments, and a child job run once per sheet row that has terminal segments; for the desktop and browser segments' own actions use the tracto-desktop-rpa and tracto-browser-rpa skills. Not for SSH or remote servers; not for publishing or running.
+---
+
+# Tracto terminal scripts
+
+Created: 2026-12-07 | Last updated: 2026-12-07
+
+A terminal segment is an ordered list of `shell.run` steps. The Terminal Runtime (a Windows worker)
+runs each command, waits for it, and stores its output. The worker's full reference is
+`tracto/terminal-runtime/README.md`; this skill has what is needed to write a correct script.
+
+## How to work
+
+1. Break the request into commands. One step per command whose result matters (its exit code or
+   output); several small commands may share a step. If a command needs a password, key, token or
+   per-installation value, read `references/credentials.md` first. When the group does not exist
+   yet, give the user its setup checklist and wait for the group number.
+2. Write the file with a file-writing tool, not a shell `echo`: shells mangle quotes and backslashes.
+   Start from a template in `references/templates/` when one fits.
+3. Validate: `node .claude/skills/tracto-terminal-rpa/scripts/validate.js <file>.json`. It checks
+   terminal and desktop steps in full and browser steps structurally. Fix every `ERROR` and read
+   every `warn`.
+4. Hand back the file with what each step does, what must be true on the worker (tools installed,
+   folders, the shells and working roots the worker allows, registered commands) and what to check
+   after a run. Do not publish or run it.
+
+## Format
+
+A flat script has `"targetRuntime": "terminal"`; in a segmented script the segment has
+`"runtime": "terminal"`. Steps number from 1. Every parameter value is a string.
+
+```json
+{ "id": "nightly-checks", "name": "Nightly Checks", "version": "1.0.0", "targetRuntime": "terminal",
+  "steps": [
+    { "stepNumber": 1, "action": "shell.run", "description": "Running containers",
+      "parameters": { "command": "docker ps --format '{{.Names}}'", "storeAs": "containers" } },
+    { "stepNumber": 2, "action": "shell.run", "description": "Files waiting",
+      "parameters": { "shell": "cmd", "command": "dir /b *.csv", "workingDir": "C:\\Inbox", "okExitCodes": "0,1", "storeAs": "files" } }
+  ] }
+```
+
+| Parameter | Meaning |
+|---|---|
+| `shell` | `powershell` (default, Windows PowerShell 5.1), `pwsh`, `cmd`, `wsl` (bash). |
+| `command` | The command text. Exactly one of `command` and `commandRef`. A PowerShell command may span several lines (`\n` in the JSON). |
+| `commandRef` | A command registered on the worker (needed when the worker runs registered commands only). |
+| `args` | Text added after the command or registered command. |
+| `env` | `${env:...}` variables to give the process without writing them in the command. |
+| `workingDir` | Start folder; must be inside the worker's working roots. Without it the step starts in the first root, or in `work` beside the worker. |
+| `timeoutMs` | Time limit (default 300000); the command and its children are stopped at the limit. |
+| `okExitCodes` | Exit codes that mean success, comma separated (default `0`). |
+| `storeAs` | Name for the outputs: letters, digits, `_`. |
+
+Outputs of `storeAs: "x"`: `${x}` (= `${x.value}`, the output trimmed), `${x.exitCode}`,
+`${x.stdout}`, `${x.stderr}`, `${x.firstLine}`, `${x.lineCount}`. A later segment reads them as
+`${param.x}`, `${param.x.firstLine}`.
+
+## Rules the runtime follows
+
+1. **Straight line.** Steps run in order; the first failure ends the run. Loops and conditions go
+   inside the command itself (PowerShell `foreach`, `if`).
+2. **Exit code decides.** Exit code not in `okExitCodes`: the step fails (`ENVIRONMENT`) with the
+   first line of stderr. A PowerShell error (a cmdlet failing) exits with 1. `robocopy` and some
+   other tools use non-zero codes for success: list them in `okExitCodes` (robocopy: `0,1,2,3,4,5,6,7`).
+3. **No input.** Standard input is closed: a command that asks a question gets no answer and
+   usually fails. Use the tool's non-interactive switches (`-Force`, `/Y`, `-Confirm:$false`).
+4. **Checked first.** Unknown actions or parameters, a missing `command`/`commandRef`, a shell the
+   worker does not allow, a bad `timeoutMs` or `okExitCodes` fail the run before any step runs.
+5. **`${...}` is filled in before the command runs**: `${param.x}`, `${x.value}`, `${now.date}`
+   are inserted as text. A value with quotes in it can break the command's quoting. For text you
+   do not control (a web page title, a file's contents), put it in a PowerShell here-string, which
+   keeps quotes, `&`, `|`, `%` and `$` as they are. `@'` ends its line and `'@` starts its own:
+
+   ```json
+   "command": "$title = @'\n${param.first.value}\n'@\nAdd-Content -LiteralPath 'C:\\Reports\\log.txt' -Value $title.Trim()"
+   ```
+6. **Output is text.** Up to 100000 characters per stream are kept. For structured data print one
+   value per line or JSON and read `firstLine`, or pass the whole `value` on.
+
+## Variables and secrets
+
+`${env:GP100_NAME}` always means an Orchestrator group variable, written by its full name (ask for
+the group number; never guess it). The name part after `GP100_` may be built from job parameters.
+How the user creates the secrets, the group and its variables: `references/credentials.md`.
+
+- In `command`, `args` and `env`, the variable becomes an environment variable of the command's
+  process, and the reference is rewritten the shell's way: PowerShell keeps `${env:NAME}`, cmd gets
+  `!NAME!`, bash gets `${NAME}`. The value never appears in the command text.
+- PowerShell: write it outside single quotes. `"user ${env:GP100_USER}"` works,
+  `'user ${env:GP100_USER}'` prints the text literally.
+- cmd: a step that reads a variable runs with delayed expansion; avoid `!` in that command's text.
+- bash: quote it, `"${GP100_DB_PASSWORD}"`.
+- In other parameters a plain variable is inserted as text and a secret is refused.
+- The machine's own variables are written the shell's way: `$env:COMPUTERNAME`, `%TEMP%`.
+- Secret values are masked as `●●●●` in logs, errors and outputs. If a step with `storeAs` prints a
+  secret, the step fails with `CREDENTIAL_IN_OUTPUT`; drop `storeAs` or do not print it.
+- Hand a secret to another tool as an environment variable, not as a command-line argument: other
+  processes on the machine can read command lines. `docker exec -e NAME` passes `NAME` by name.
+- Never write a password, key or token in a script.
+
+## Flows with other runtimes
+
+A segmented script may put terminal segments before, between or after desktop and browser
+segments. Each segment goes to a worker of its runtime, in order; a step's `storeAs` outputs reach
+later segments as `${param.x.value}`, `${param.x.firstLine}`, `${param.x.exitCode}`, and a terminal
+step reads a browser or desktop output the same way. Write the desktop and browser segments with
+the `tracto-desktop-rpa` and `tracto-browser-rpa` skills. A terminal segment has `runtime`,
+`steps` and an optional `name`; `mode` and `profile` belong to browser segments only.
+
+A child job run once per sheet row (sheet-service `/process/start` from a main job) may contain
+terminal segments; the outputs the batch writes back are named `storeAs.field`
+(`"hash.value": "Sha256"`). Worked example: `tracto/demo/terminal-mix/` (desktop main job; child
+with terminal, browser and terminal segments).
+
+Every runtime in the flow needs a worker running. Without a terminal worker the run stays
+`RUNNING` and its terminal segment stays `QUEUED`. `./start-demo.sh` starts one;
+`./start-demo.sh terminal-runtime` adds one to a running demo.
+
+## Registered commands
+
+When the worker sets `RegisteredOnly`, a step runs only commands an administrator registered
+(`commandRef`), each pinned to the SHA-256 of its file. Pass values in `args` and variables in
+`env`; the registered script reads them as parameters and `$env:GP100_...`.
+
+## Limits
+
+- Runs on the worker machine only. SSH, SFTP and remote servers are not supported.
+- One step at a time. Do not start background processes that keep the step's output open: the
+  step waits for them and they are stopped at its time limit.
+- `wsl` needs WSL installed and allowed on the worker; registered commands do not run in `wsl`.
+
+## Files in this skill
+
+- `references/credentials.md`: secrets, groups and variables: where they live, how the user
+  creates them (with a checklist to hand over), and how a command uses them without exposing them.
+- `scripts/validate.js`: offline validator (needs only Node). It runs the desktop skill's
+  validator, which holds the terminal checks.
+- `references/templates/docker-check.json`: Docker is up and a named container is running.
+- `references/templates/robocopy-move.json`: move files with robocopy, exit codes 0 to 7 allowed,
+  counts before and after.
+- `references/templates/password-step.json`: a password from a group variable given to a tool as
+  an environment variable, never in a command line.
+- `references/templates/terminal-then-desktop.json`: numbers collected in a terminal segment and
+  written into Notepad by a desktop segment.
+- Runtime reference: `tracto/terminal-runtime/README.md`.

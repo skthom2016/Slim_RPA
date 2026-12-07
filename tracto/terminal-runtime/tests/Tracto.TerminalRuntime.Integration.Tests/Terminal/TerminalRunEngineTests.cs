@@ -1,0 +1,326 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using FluentAssertions;
+using Microsoft.Extensions.Logging.Abstractions;
+using Tracto.TerminalRuntime.Host;
+
+namespace Tracto.TerminalRuntime.Integration.Tests.Terminal;
+
+/// <summary>
+/// The terminal worker's engine against a fake Orchestrator, running real PowerShell and cmd
+/// commands on this machine.
+/// </summary>
+public sealed class TerminalRunEngineTests : IDisposable
+{
+    private const string Pass = "S3cr&t|Pw^42";
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "tracto-terminal-tests-" + Guid.NewGuid().ToString("N"));
+
+    public TerminalRunEngineTests() => Directory.CreateDirectory(_root);
+
+    public void Dispose()
+    {
+        SecretMask.Clear();
+        try { Directory.Delete(_root, recursive: true); } catch (IOException) { }
+    }
+
+    // ── plain commands ───────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task PowerShell_output_is_stored_and_chained_into_the_next_step()
+    {
+        var r = await Run(
+            Step(1, ("command", "Write-Output \"hello ${param.who}\""), ("storeAs", "greet")),
+            Step(2, ("shell", "cmd"), ("command", "echo got ${greet}"), ("storeAs", "echoed")));
+
+        r.TerminalState.Should().Be("Succeeded", r.Message);
+        r.Outputs["greet"].Should().Be("hello world");
+        r.Outputs["greet.exitCode"].Should().Be("0");
+        r.Outputs["echoed"].Should().Be("got hello world");
+        r.Outputs["echoed.lineCount"].Should().Be("1");
+    }
+
+    [Fact]
+    public async Task A_non_zero_exit_code_fails_the_step_unless_it_is_listed()
+    {
+        var failed = await Run(Step(1, ("command", "[Console]::Error.WriteLine('disk full'); exit 3")));
+        failed.TerminalState.Should().Be("Failed");
+        failed.ErrorCategory.Should().Be("ENVIRONMENT");
+        failed.Message.Should().Contain("exit code 3").And.Contain("disk full");
+
+        var ok = await Run(Step(1, ("command", "exit 3"), ("okExitCodes", "0,3"), ("storeAs", "x")));
+        ok.TerminalState.Should().Be("Succeeded", ok.Message);
+        ok.Outputs["x.exitCode"].Should().Be("3");
+    }
+
+    [Fact]
+    public async Task A_PowerShell_error_fails_the_step()
+    {
+        var r = await Run(Step(1, ("command", "Get-Item 'C:\\no\\such\\file.txt'")));
+        r.TerminalState.Should().Be("Failed");
+        r.Message.Should().Contain("exit code 1");
+    }
+
+    [Fact]
+    public async Task A_command_over_its_time_limit_is_stopped()
+    {
+        var started = DateTime.UtcNow;
+        var r = await Run(Step(1, ("command", "Start-Sleep -Seconds 30"), ("timeoutMs", "1500")));
+        r.TerminalState.Should().Be("Failed");
+        r.ErrorCategory.Should().Be("TIMEOUT");
+        (DateTime.UtcNow - started).Should().BeLessThan(TimeSpan.FromSeconds(20));
+    }
+
+    [Fact]
+    public async Task The_command_runs_in_its_working_folder()
+    {
+        File.WriteAllText(Path.Combine(_root, "a.txt"), "x");
+        var r = await Run(Step(1, ("shell", "cmd"), ("command", "dir /b"), ("workingDir", _root), ("storeAs", "files")));
+        r.TerminalState.Should().Be("Succeeded", r.Message);
+        r.Outputs["files"].Should().Be("a.txt");
+    }
+
+    // ── variables ────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task A_secret_reaches_PowerShell_as_an_environment_variable_and_not_as_text()
+    {
+        var r = await Run(Step(1,
+            ("command", $"if (${{env:GP100_PASS}} -eq '{Pass}') {{ 'match' }} else {{ 'no match' }}"),
+            ("storeAs", "check")));
+
+        r.TerminalState.Should().Be("Succeeded", r.Message);
+        r.Outputs["check.firstLine"].Should().Be("match");
+        r.Fake.EnvRequests.Should().ContainSingle().Which.Should().Equal("GP100_PASS");
+    }
+
+    [Fact]
+    public async Task A_secret_with_special_characters_reaches_cmd_intact()
+    {
+        var r = await Run(Step(1, ("shell", "cmd"),
+            ("command", "if \"${env:GP100_PASS}\"==\"" + Pass + "\" (echo match) else (echo no match)"),
+            ("storeAs", "check")));
+
+        r.TerminalState.Should().Be("Succeeded", r.Message);
+        r.Outputs["check"].Should().Be("match");
+    }
+
+    [Fact]
+    public async Task A_variable_name_can_be_built_from_a_job_parameter()
+    {
+        var r = await Run(Step(1, ("command", "Write-Output ${env:GP100_${param.site}_USER}"), ("storeAs", "user")));
+        r.TerminalState.Should().Be("Succeeded", r.Message);
+        r.Outputs["user"].Should().Be("site1-user");
+        r.Fake.EnvRequests.Single().Should().Equal("GP100_SITE1_USER");
+    }
+
+    [Fact]
+    public async Task A_secret_printed_by_the_command_cannot_be_stored_as_an_output()
+    {
+        var r = await Run(Step(1, ("command", "Write-Output ${env:GP100_PASS}"), ("storeAs", "leak")));
+        r.TerminalState.Should().Be("Failed");
+        r.ErrorCategory.Should().Be("VALIDATION");
+        r.Message.Should().Contain("CREDENTIAL_IN_OUTPUT");
+        r.Outputs.Should().BeEmpty();
+        SecretMask.Apply("printed " + Pass).Should().Be("printed " + SecretMask.Dots);
+    }
+
+    [Fact]
+    public async Task A_secret_is_refused_outside_the_shell_text()
+    {
+        var r = await Run(Step(1, ("command", "echo hi"), ("workingDir", "${env:GP100_PASS}")));
+        r.TerminalState.Should().Be("Failed");
+        r.ErrorCategory.Should().Be("VALIDATION");
+        r.Message.Should().Contain("can only be used in command, args or env").And.NotContain(Pass);
+    }
+
+    [Fact]
+    public async Task A_plain_variable_may_be_used_anywhere()
+    {
+        var r = await Run(Step(1, ("shell", "cmd"), ("command", "cd"), ("workingDir", "${env:GP100_DIR}"), ("storeAs", "where")));
+        r.TerminalState.Should().Be("Succeeded", r.Message);
+        r.Outputs["where"].Should().BeEquivalentTo(_root);
+    }
+
+    [Fact]
+    public async Task A_refused_variable_fails_the_run_before_any_command()
+    {
+        var marker = Path.Combine(_root, "ran.txt");
+        var r = await Run(
+            [Step(1, ("command", $"Set-Content '{marker}' x")), Step(2, ("command", "echo ${env:GP100_PASS}"))],
+            refuseEnv: true);
+        r.TerminalState.Should().Be("Failed");
+        r.ErrorCategory.Should().Be("POLICY_DENIED");
+        File.Exists(marker).Should().BeFalse();
+    }
+
+    // ── checks before anything runs ──────────────────────────────────────────
+
+    [Theory]
+    [InlineData("{\"stepNumber\":1,\"action\":\"type\",\"parameters\":{\"value\":\"x\"}}", "unknown action")]
+    [InlineData("{\"stepNumber\":1,\"action\":\"shell.run\",\"parameters\":{\"command\":\"x\",\"cwd\":\"C:\\\\\"}}", "unknown parameter")]
+    [InlineData("{\"stepNumber\":1,\"action\":\"shell.run\",\"parameters\":{\"shell\":\"bash\",\"command\":\"x\"}}", "unknown shell")]
+    [InlineData("{\"stepNumber\":1,\"action\":\"shell.run\",\"parameters\":{}}", "either 'command' or 'commandRef'")]
+    [InlineData("{\"stepNumber\":1,\"action\":\"shell.run\",\"parameters\":{\"command\":\"x\",\"timeoutMs\":\"abc\"}}", "timeoutMs")]
+    [InlineData("{\"stepNumber\":1,\"action\":\"shell.run\",\"parameters\":{\"command\":\"x\",\"okExitCodes\":\"0;1\"}}", "okExitCodes")]
+    [InlineData("{\"stepNumber\":1,\"action\":\"shell.run\",\"parameters\":{\"command\":\"x\",\"storeAs\":\"a.b\"}}", "storeAs")]
+    public async Task A_step_that_cannot_run_as_written_is_refused(string step, string expected)
+    {
+        var marker = Path.Combine(_root, "ran.txt");
+        var r = await Run([Step(1, ("command", $"Set-Content '{marker}' x")), step.Replace("\"stepNumber\":1", "\"stepNumber\":2")]);
+        r.TerminalState.Should().Be("Failed");
+        r.ErrorCategory.Should().Be("VALIDATION");
+        r.Message.Should().Contain(expected);
+        File.Exists(marker).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task A_shell_the_worker_does_not_allow_is_refused()
+    {
+        var r = await Run([Step(1, ("shell", "cmd"), ("command", "echo hi"))], o => o.Shells = "powershell");
+        r.ErrorCategory.Should().Be("VALIDATION");
+        r.Message.Should().Contain("not allowed on this worker");
+    }
+
+    [Fact]
+    public async Task A_working_folder_outside_the_roots_is_refused()
+    {
+        var r = await Run([Step(1, ("command", "echo hi"), ("workingDir", "C:\\Windows"))], o => o.WorkingRoots = _root);
+        r.ErrorCategory.Should().Be("VALIDATION");
+        r.Message.Should().Contain("outside the folders");
+    }
+
+    [Fact]
+    public async Task A_script_for_another_runtime_is_refused()
+    {
+        var r = await Run([Step(1, ("command", "echo hi"))], runtime: "desktop");
+        r.ErrorCategory.Should().Be("VALIDATION");
+        r.Message.Should().Contain("only runs 'terminal'");
+    }
+
+    [Fact]
+    public async Task An_artifact_that_does_not_match_its_hash_is_refused()
+    {
+        var r = await Run([Step(1, ("command", "echo hi"))], hash: new string('0', 64));
+        r.ErrorCategory.Should().Be("VALIDATION");
+        r.Message.Should().Contain("hash mismatch");
+    }
+
+    // ── registered commands ──────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Registered_only_refuses_a_written_command_and_runs_a_registered_one()
+    {
+        var script = Path.Combine(_root, "count.ps1");
+        File.WriteAllText(script, "param([string]$Folder) (Get-ChildItem -LiteralPath $Folder -File).Count; if ($env:GP100_PASS) { 'has secret' }");
+        var commands = WriteCommands(("count-files", script));
+        File.WriteAllText(Path.Combine(_root, "one.txt"), "1");
+
+        void Registered(TerminalHostOptions o) { o.RegisteredOnly = true; o.CommandsFile = commands; }
+
+        var written = await Run([Step(1, ("command", "echo hi"))], Registered);
+        written.ErrorCategory.Should().Be("VALIDATION");
+        written.Message.Should().Contain("registered commands only");
+
+        var ok = await Run([Step(1, ("commandRef", "count-files"), ("args", $"-Folder '{_root}'"),
+            ("env", "${env:GP100_PASS}"), ("storeAs", "count"))], Registered);
+        ok.TerminalState.Should().Be("Succeeded", ok.Message);
+        ok.Outputs["count.firstLine"].Should().Be("3"); // count.ps1, commands.json, one.txt
+        ok.Outputs["count.stdout"].Should().Contain("has secret");
+
+        File.AppendAllText(script, "\n'changed'");
+        var changed = await Run([Step(1, ("commandRef", "count-files"), ("args", $"-Folder '{_root}'"))], Registered);
+        changed.ErrorCategory.Should().Be("VALIDATION");
+        changed.Message.Should().Contain("has changed since it was registered");
+    }
+
+    // ── helpers ──────────────────────────────────────────────────────────────
+
+    private sealed record Result(
+        string TerminalState, string? ErrorCategory, string? Message,
+        IReadOnlyDictionary<string, string> Outputs, FakeOrchestrator Fake);
+
+    private static string Step(int n, params (string Key, string Value)[] parameters) =>
+        JsonSerializer.Serialize(new
+        {
+            stepNumber = n,
+            action = "shell.run",
+            parameters = parameters.ToDictionary(p => p.Key, p => p.Value),
+        });
+
+    private Task<Result> Run(params string[] steps) => Run(steps, null);
+
+    private async Task<Result> Run(
+        string[] steps, Action<TerminalHostOptions>? configure = null, string runtime = "terminal",
+        string? hash = null, bool refuseEnv = false)
+    {
+        var script = $"{{\"schemaVersion\":\"1\",\"script\":{{\"id\":\"t\",\"name\":\"T\",\"version\":\"1.0.0\",\"targetRuntime\":\"{runtime}\",\"steps\":[{string.Join(",", steps)}]}}}}";
+        var raw = Encoding.UTF8.GetBytes(script);
+        var fake = new FakeOrchestrator(raw, new Dictionary<string, (string, bool)>
+        {
+            ["GP100_PASS"] = (Pass, true),
+            ["GP100_SITE1_USER"] = ("site1-user", false),
+            ["GP100_DIR"] = (_root, false),
+        }) { Refuse = refuseEnv };
+
+        var options = new TerminalHostOptions { Shells = "powershell,cmd", StepTimeoutMs = 60_000 };
+        configure?.Invoke(options);
+
+        var http = new HttpClient(fake) { BaseAddress = new Uri("http://orchestrator.test/") };
+        var engine = new TerminalRunEngine(options, new OrchestratorClient(http, NullLogger<OrchestratorClient>.Instance),
+            new ShellRunner(), NullLogger<TerminalRunEngine>.Instance);
+        var lease = new JobLease("run-1", "att-1", "lease-1", "t", "1.0.0",
+            hash ?? Convert.ToHexString(SHA256.HashData(raw)).ToLowerInvariant(),
+            new Dictionary<string, string> { ["who"] = "world", ["site"] = "SITE1" });
+
+        var outcome = SecretMask.Mask(await engine.RunAsync(lease, CancellationToken.None));
+        return new Result(outcome.TerminalState, outcome.ErrorCategory, outcome.Message, outcome.Outputs, fake);
+    }
+
+    private string WriteCommands(params (string Ref, string Path)[] commands)
+    {
+        var file = Path.Combine(_root, "commands.json");
+        File.WriteAllText(file, JsonSerializer.Serialize(new
+        {
+            commands = commands.Select(c => new
+            {
+                @ref = c.Ref,
+                path = c.Path,
+                sha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(c.Path))),
+                shells = new[] { "powershell" },
+            }),
+        }));
+        return file;
+    }
+
+    private sealed class FakeOrchestrator(byte[] artifact, Dictionary<string, (string Value, bool Secret)> vars) : HttpMessageHandler
+    {
+        public List<string[]> EnvRequests { get; } = [];
+        public bool Refuse { get; init; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req, CancellationToken ct)
+        {
+            var path = req.RequestUri!.AbsolutePath;
+            if (req.Method == HttpMethod.Get && path.StartsWith("/artifacts/", StringComparison.Ordinal))
+                return Json(HttpStatusCode.OK, new { payload = Convert.ToBase64String(artifact) });
+
+            if (path.EndsWith("/env", StringComparison.Ordinal))
+            {
+                using var body = JsonDocument.Parse(await req.Content!.ReadAsStringAsync(ct));
+                var names = body.RootElement.GetProperty("names").EnumerateArray().Select(n => n.GetString()!).ToArray();
+                EnvRequests.Add(names);
+                if (Refuse)
+                    return Json(HttpStatusCode.Forbidden, new { message = $"script t may not read variable {names[0]}" });
+                var values = new { values = names.ToDictionary(n => n, n => new { value = vars[n].Value, secret = vars[n].Secret }) };
+                var publicKey = body.RootElement.GetProperty("publicKey").GetString()!;
+                return Json(HttpStatusCode.OK, new { encrypted = ReplySealer.Seal(publicKey, JsonSerializer.Serialize(values), "run-1") });
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
+
+        private static HttpResponseMessage Json(HttpStatusCode code, object body) =>
+            new(code) { Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json") };
+    }
+}

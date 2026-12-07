@@ -1,0 +1,26 @@
+{
+  "id": "docker-check",
+  "name": "Docker Check",
+  "version": "1.0.0",
+  "targetRuntime": "terminal",
+  "steps": [
+    {
+      "stepNumber": 1,
+      "action": "shell.run",
+      "description": "Docker is up: the server version, or the step fails",
+      "parameters": { "command": "docker version --format '{{.Server.Version}}'", "timeoutMs": "60000", "storeAs": "docker" }
+    },
+    {
+      "stepNumber": 2,
+      "action": "shell.run",
+      "description": "Running containers, one per line",
+      "parameters": { "command": "docker ps --format '{{.Names}} ({{.Status}})'", "timeoutMs": "60000", "storeAs": "containers" }
+    },
+    {
+      "stepNumber": 3,
+      "action": "shell.run",
+      "description": "Fail when the expected container is not running",
+      "parameters": { "command": "$names = docker ps --format '{{.Names}}'\nif ($names -notcontains 'tracto-postgres') { throw 'tracto-postgres is not running' }\n'tracto-postgres is running'", "timeoutMs": "60000" }
+    }
+  ]
+}

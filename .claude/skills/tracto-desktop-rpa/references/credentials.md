@@ -1,6 +1,6 @@
 # Secrets and variables in a desktop script
 
-Created: 2026-11-27 | Last updated: 2026-12-04
+Created: 2026-11-27 | Last updated: 2026-12-07
 
 **A password never belongs in a script.** A script is published to the Orchestrator and read by
 anyone who can see the job. When a step has to type or send a password, it names an environment
@@ -64,6 +64,49 @@ them and nothing for a script goes there.
 - An API key for one child script: a secret for the key, a group that allows that script, a
   variable such as `LLM_API_KEY` pointing at the secret, and `${env:GP100_LLM_API_KEY}` in the
   step that sends it.
+
+## The two pages
+
+- **Secrets** (`+ Add secret`): the name uses small letters, digits, `-` and `.`
+  (`erp-password`), starting with a letter or digit. Kind `text`, or `totp` for the key of an
+  authenticator app. Optional expiry and description. The value shows as dots.
+- **Groups** (`+ New group`): a name (any text without a comma), the group number shown after
+  saving, **Scripts allowed to read the variables**, and **Environment variables**: a name
+  (letters, digits and `_`, not starting with a digit; type only the part after the `GP…_`
+  prefix) with a plain value or a secret picked from `Choose a secret…`.
+- Changing either needs a signed-in user with the **Credential admin** or **Administrator** role.
+
+## When the secrets, group or variables do not exist yet
+
+Do not create them yourself and do not ask for the values in the chat. Creating them needs the
+user's own sign-in, and the values are passwords only the user should type. Instead:
+
+1. List every value the script needs and decide, for each, the variable name and whether it is a
+   plain value or a secret.
+2. Give the user this checklist, filled in with the real names and the script's id:
+
+   > **Set up in the Orchestrator UI (Credential admin or Administrator):**
+   > 1. **Secrets → + Add secret**, once per password or key. Name: `erp-password`. Kind: `text`
+   >    (`totp` for an authenticator key). Type the value yourself.
+   > 2. **Groups → + New group.** Name: `ERP`. Save, and note the group number the page shows (for
+   >    example 100). Skip this if you already have a group for it; then tell me its number.
+   > 3. In the group, under **Scripts allowed to read the variables**, add `<script id>`. It need
+   >    not be published yet.
+   > 4. Under **Environment variables**, add (type only the part after the `GP…_` prefix):
+   >
+   >    | Name | Value |
+   >    |---|---|
+   >    | `ERP_USERNAME` | plain value: the user id |
+   >    | `ERP_PASSWORD` | secret: `erp-password` |
+   >
+   >    Save.
+   > 5. Reply with the **group number** only. Do not paste any password here.
+
+3. When the number arrives, write every reference as `${env:GP<number>_<NAME>}`, validate, and
+   hand back the script with the same table, so the user can check the group holds every name.
+
+If the user already has a group, ask for its number and which variable names it holds, and list
+only the ones still missing.
 
 **What it cannot do:** read a code sent by SMS or e-mail, or get past a CAPTCHA.
 

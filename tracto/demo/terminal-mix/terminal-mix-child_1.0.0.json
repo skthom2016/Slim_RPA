@@ -1,0 +1,134 @@
+{
+  "id": "terminal-mix-child",
+  "name": "Terminal Mix Child: Report One Topic",
+  "version": "1.0.0",
+  "params": {
+    "topic": "PowerShell robocopy",
+    "outDir": "H:\\Neelitech\\Slim_RPA\\tracto\\demo\\terminal-mix\\out"
+  },
+  "segments": [
+    {
+      "name": "Start the report file",
+      "runtime": "terminal",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "shell.run",
+          "description": "Create the out folder and a report file named after the topic; print the file name",
+          "parameters": {
+            "command": "$topic = @'\n${param.topic}\n'@\n$topic = $topic.Trim()\n$slug = ($topic.ToLower() -replace '[^a-z0-9]+','-').Trim('-')\n$dir = '${param.outDir}'\nNew-Item -ItemType Directory -Force -Path $dir | Out-Null\n$name = $slug + '.txt'\nSet-Content -LiteralPath (Join-Path $dir $name) -Encoding UTF8 -Value @(\"Topic:    $topic\", \"Machine:  $env:COMPUTERNAME\", \"Started:  ${now.local}\")\n$name",
+            "storeAs": "report"
+          }
+        },
+        {
+          "stepNumber": 2,
+          "action": "shell.run",
+          "description": "Read the Windows version with cmd",
+          "parameters": {
+            "shell": "cmd",
+            "command": "ver",
+            "storeAs": "winver"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "action": "shell.run",
+          "description": "Check the file exists, using the name from step 1",
+          "parameters": {
+            "command": "if (-not (Test-Path -LiteralPath '${param.outDir}\\${report.value}')) { throw 'report file was not created' }\n'report file ready: ${report.value}'"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Search the topic on Bing",
+      "runtime": "browser",
+      "mode": "headed",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "navigate",
+          "description": "Open Bing",
+          "parameters": { "url": "https://www.bing.com/" }
+        },
+        {
+          "stepNumber": 2,
+          "action": "wait",
+          "description": "Wait for the search box",
+          "parameters": { "css": "#sb_form_q", "timeoutMs": "15000" }
+        },
+        {
+          "stepNumber": 3,
+          "action": "fill",
+          "description": "Type the topic of this row",
+          "parameters": { "css": "#sb_form_q", "value": "${param.topic}" }
+        },
+        {
+          "stepNumber": 4,
+          "action": "delay",
+          "description": "Bing swallows an Enter sent before its handlers attach",
+          "parameters": { "ms": "800" }
+        },
+        {
+          "stepNumber": 5,
+          "action": "press",
+          "description": "Search",
+          "parameters": { "css": "#sb_form_q", "key": "Enter" }
+        },
+        {
+          "stepNumber": 6,
+          "action": "wait",
+          "description": "Wait for the results list",
+          "parameters": { "css": "#b_results li.b_algo h2", "timeoutMs": "20000" }
+        },
+        {
+          "stepNumber": 7,
+          "action": "getText",
+          "description": "Read the first result title",
+          "parameters": { "css": "#b_results li.b_algo h2 >> nth=0", "storeAs": "first" }
+        },
+        {
+          "stepNumber": 8,
+          "action": "getTexts",
+          "description": "Read up to five result titles",
+          "parameters": { "css": "#b_results li.b_algo h2", "limit": "5", "separator": "\n", "storeAs": "titles" }
+        }
+      ]
+    },
+    {
+      "name": "Finish the report",
+      "runtime": "terminal",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "shell.run",
+          "description": "Add the Bing results to the report; print how many lines it has",
+          "parameters": {
+            "command": "$file = '${param.outDir}\\${param.report.value}'\n$first = @'\n${param.first.value}\n'@\n$titles = @'\n${param.titles.value}\n'@\nAdd-Content -LiteralPath $file -Encoding UTF8 -Value @(\"Windows:  ${param.winver.value}\", \"Results:  ${param.titles.count}\", \"First:    $($first.Trim())\", '', 'Top titles:', $titles.Trim(), '', \"Finished: ${now.local}\")\n(Get-Content -LiteralPath $file).Count",
+            "storeAs": "lines"
+          }
+        },
+        {
+          "stepNumber": 2,
+          "action": "shell.run",
+          "description": "SHA-256 of the finished report",
+          "parameters": {
+            "command": "(Get-FileHash -LiteralPath '${param.outDir}\\${param.report.value}' -Algorithm SHA256).Hash",
+            "storeAs": "hash"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "action": "shell.run",
+          "description": "Copy the report into out\\archive with robocopy (exit code 1 means a file was copied)",
+          "parameters": {
+            "shell": "cmd",
+            "command": "robocopy \"${param.outDir}\" \"${param.outDir}\\archive\" \"${param.report.value}\" /NJH /NJS /NP /NDL",
+            "okExitCodes": "0,1",
+            "timeoutMs": "60000"
+          }
+        }
+      ]
+    }
+  ]
+}

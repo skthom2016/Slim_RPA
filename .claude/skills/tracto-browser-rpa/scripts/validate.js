@@ -105,8 +105,8 @@ function validateFlat(doc, report) {
   const runtime = String(doc.targetRuntime || '').toLowerCase();
   if (!runtime) report.error('"targetRuntime" is required in a flat script (use "browser")');
   else if (!RUNTIMES.includes(runtime)) report.error(`"targetRuntime" must be one of ${RUNTIMES.join(', ')}`);
-  else if (runtime !== 'browser')
-    report.warn(`targetRuntime "${runtime}": this skill checks browser steps. Use the desktop skill for a desktop script.`);
+  else if (runtime === 'desktop')
+    report.warn(`targetRuntime "desktop": this skill checks browser and terminal steps. Use the desktop skill for a desktop script.`);
 
   if (!Array.isArray(doc.steps) || doc.steps.length === 0) {
     report.error('"steps" must be a non-empty array'); return;
@@ -170,6 +170,45 @@ function checkBrowserSettings(seg, runtime, where, report) {
   }
 }
 
+// ── terminal steps ──────────────────────────────────────────────────────────────────────────
+// A terminal segment runs shell.run steps on the terminal worker: a command in PowerShell
+// (default), pwsh, cmd or wsl, or a command registered on the worker (commandRef).
+const TERMINAL_PARAMS = ['shell', 'command', 'commandRef', 'args', 'env', 'workingDir', 'timeoutMs', 'okExitCodes', 'storeAs'];
+const TERMINAL_SHELLS = ['powershell', 'pwsh', 'cmd', 'wsl'];
+const TERMINAL_SHELL_TEXT = ['command', 'args', 'env'];
+const TERMINAL_OUTPUTS = ['value', 'exitCode', 'stdout', 'stderr', 'firstLine', 'lineCount'];
+
+function checkTerminalStep(step, where, ctx, defineStore) {
+  const { report } = ctx;
+  const w = `${where} (${step.action})`;
+  if (step.action !== 'shell.run') {
+    report.error(`${where}: unknown terminal action "${step.action}". A terminal step uses "shell.run".`); return;
+  }
+  const p = step.parameters;
+  if (p === null || typeof p !== 'object' || Array.isArray(p)) { report.error(`${w}: "parameters" object is required`); return; }
+  for (const [k, v] of Object.entries(p)) {
+    if (!TERMINAL_PARAMS.includes(k)) report.error(`${w}: unknown parameter "${k}" (allowed: ${TERMINAL_PARAMS.join(', ')})`);
+    if (typeof v !== 'string') { report.error(`${w}: parameter "${k}" must be a string, got ${typeof v}. Write "${v}" in quotes.`); continue; }
+    if (!TERMINAL_SHELL_TEXT.includes(k) && /\$\{secret:/i.test(v))
+      report.error(`${w}: "${k}": a secret can only be used in command, args or env.`);
+    if (!TERMINAL_SHELL_TEXT.includes(k) && /\$\{env:/i.test(v))
+      report.warn(`${w}: "${k}" reads a variable as plain text; the run is refused if that variable is a secret.`);
+    checkRefs(v, where, ctx);
+  }
+  const has = (k) => typeof p[k] === 'string' && p[k].trim() !== '';
+  const shell = has('shell') ? p.shell.trim().toLowerCase() : 'powershell';
+  if (!TERMINAL_SHELLS.includes(shell)) report.error(`${w}: "shell" must be one of ${TERMINAL_SHELLS.join(', ')}.`);
+  if (has('command') === has('commandRef')) report.error(`${w}: give either "command" or "commandRef".`);
+  if (has('commandRef') && shell === 'wsl') report.error(`${w}: a registered command (commandRef) does not run in wsl.`);
+  const fixed = (k) => has(k) && !p[k].includes('${');
+  if (fixed('timeoutMs') && !/^[1-9][0-9]*$/.test(p.timeoutMs.trim())) report.error(`${w}: "timeoutMs" must be a whole number of milliseconds above 0.`);
+  if (fixed('okExitCodes') && !/^\s*-?\d+(\s*,\s*-?\d+)*\s*$/.test(p.okExitCodes)) report.error(`${w}: "okExitCodes" must be whole numbers separated by commas, for example "0,1".`);
+  if (has('storeAs') && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(p.storeAs.trim())) report.error(`${w}: "storeAs" must be letters, digits and underscores.`);
+  if (has('command') && shell === 'cmd' && /\$\{(env|secret):/i.test(p.command) && p.command.includes('!'))
+    report.warn(`${w}: a cmd command that reads a variable runs with delayed expansion, so "!" in it marks a variable.`);
+  if (has('storeAs')) defineStore(p.storeAs.trim());
+}
+
 function checkSteps(steps, ctx) {
   const { report } = ctx;
   steps.forEach((step, i) => {
@@ -186,6 +225,7 @@ function checkSteps(steps, ctx) {
       report.error(`${where}: "action" is required`); return;
     }
     if (ctx.runtime === 'browser') checkBrowserStep(step, where, ctx);
+    else if (ctx.runtime === 'terminal') checkTerminalStep(step, where, ctx, (name) => defineStoreAs(name, TERMINAL_OUTPUTS, where, ctx));
     else checkOtherRuntimeStep(step, where, ctx);
   });
 }

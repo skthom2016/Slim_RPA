@@ -8,7 +8,7 @@
 #   ./start-demo.sh orchestrator-ui designer        several services, in the order given
 #
 # Services: database, orchestrator, sheet-service, billing-portal, invoice-service, orchestrator-ui,
-# desktop-runtime, browser-runtime, designer.
+# desktop-runtime, browser-runtime, terminal-runtime, designer.
 # The invoice package demo uses billing-portal and invoice-service (see tracto/docs/invoice-package-demo/).
 # Each tab also waits for what it depends on (the database, then the orchestrator) before it starts.
 #
@@ -18,8 +18,8 @@
 set -e
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-SERVICES=(database orchestrator sheet-service billing-portal invoice-service orchestrator-ui desktop-runtime browser-runtime designer)
-TITLES=("1 Database" "2 Orchestrator" "3 Sheet service" "4 Billing portal" "5 Invoice service" "6 Orchestrator UI" "7 Desktop runtime" "8 Browser runtime" "9 Designer")
+SERVICES=(database orchestrator sheet-service billing-portal invoice-service orchestrator-ui desktop-runtime browser-runtime terminal-runtime designer)
+TITLES=("1 Database" "2 Orchestrator" "3 Sheet service" "4 Billing portal" "5 Invoice service" "6 Orchestrator UI" "7 Desktop runtime" "8 Browser runtime" "9 Terminal runtime" "10 Designer")
 
 if [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
   # Print the comment block at the top of this file.

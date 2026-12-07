@@ -1,0 +1,41 @@
+{
+  "id": "robocopy-move",
+  "name": "Robocopy Move CSV Files",
+  "version": "1.0.0",
+  "params": {
+    "source": "C:\\Inbox",
+    "target": "C:\\Processed"
+  },
+  "segments": [
+    {
+      "name": "Move the files",
+      "runtime": "terminal",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "shell.run",
+          "description": "How many CSV files are waiting",
+          "parameters": { "command": "@(Get-ChildItem -LiteralPath '${param.source}' -Filter *.csv -File).Count", "storeAs": "waiting" }
+        },
+        {
+          "stepNumber": 2,
+          "action": "shell.run",
+          "description": "Move them; robocopy exit codes below 8 mean success (1 = files copied)",
+          "parameters": {
+            "shell": "cmd",
+            "command": "robocopy \"${param.source}\" \"${param.target}\" *.csv /MOV /R:2 /W:5 /NJH /NP",
+            "okExitCodes": "0,1,2,3,4,5,6,7",
+            "timeoutMs": "600000",
+            "storeAs": "move"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "action": "shell.run",
+          "description": "How many CSV files are now in the target",
+          "parameters": { "command": "@(Get-ChildItem -LiteralPath '${param.target}' -Filter *.csv -File).Count", "storeAs": "moved" }
+        }
+      ]
+    }
+  ]
+}

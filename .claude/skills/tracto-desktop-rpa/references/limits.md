@@ -1,5 +1,7 @@
 # What the runtime cannot do (and what to do about it)
 
+Created: 2026-11-02 | Last updated: 2026-12-07
+
 Tell the developer plainly when a request hits one of these. Do not invent an action name; an unknown action fails the whole run with `UnknownAction:<name>`.
 
 ## Constructs that do not exist
@@ -26,13 +28,13 @@ Tell the developer plainly when a request hits one of these. Do not invent an ac
 | Read text from the screen or a control | None. The script cannot see the screen. | UI Automation text read, OCR |
 | Wait until a window or file appears | Fixed `delay` | `window.wait`, `file.waitFor` |
 | Check whether a window exists, or close one by handle | `key Alt+F4` with a window title | `window.exists`, `window.close` |
-| Run a command and capture its output/exit code | Run dialog; output lost | `shell.run` returning `stdout`, `exitCode` |
+| Run a command and capture its output/exit code | A terminal segment with `shell.run` (`tracto-terminal-rpa` skill); a desktop Run dialog loses the output | |
 | Double-click, drag, hold, mouse move | Only single left/right click | `click` variants |
 | Type special keys inside text | Separate `key` steps | richer `type` |
 | Excel / Word / Outlook / PowerPoint automation | Sheets via sheet-service; others by keystrokes only | Office actions, email read/send/attachments |
 | Dialog/popup handling (appears sometimes) | Fixed handling only if the dialog always appears; use `key` with the dialog's title | conditional steps or `dialog.dismiss` |
 | Browser automation | A browser segment in a segmented script (recipe 15). Its actions come from the browser runtime, not this skill. | |
-| Terminal sessions | No terminal runtime exists yet. A `terminal` segment is accepted by the format but nothing runs it. | A terminal runtime |
+| Terminal commands | A `terminal` segment, run by the Terminal Runtime on its own worker (`tracto-terminal-rpa` skill). Commands run on that worker only; SSH and remote servers are not supported. | SSH / remote commands |
 | Pass a value to a script at run time | The script's `params` (defaults) and the `params` of the job (`POST /jobs`), read as `${param.name}` | |
 | Pass a value from one runtime to the next | Segmented script: `storeAs` in one segment, `${param.name.field}` in a later one (recipe 15) | |
 | Pass a value from a later segment back to an earlier one | None. Outputs flow forward only. | |

@@ -1,6 +1,6 @@
 # Running the Tracto demo
 
-Created: 2026-11-25 | Last updated: 2026-11-25
+Created: 2026-11-25 | Last updated: 2026-12-07
 
 `start-demo.sh` opens one Windows Terminal window with a tab for each service. This guide takes a fresh clone to a running demo. Every step is a command, so a person or an AI assistant can follow it from top to bottom.
 
@@ -12,7 +12,8 @@ Created: 2026-11-25 | Last updated: 2026-11-25
 | 4 Orchestrator UI | Web dashboard | http://localhost:4000 |
 | 5 Desktop runtime | Runs desktop steps on this Windows machine | none |
 | 6 Browser runtime | Runs browser steps in Chromium | none |
-| 7 Designer | Script editor (Windows app) | none |
+| 7 Terminal runtime | Runs terminal steps (PowerShell, cmd) on this machine | none |
+| 8 Designer | Script editor (Windows app) | none |
 
 ## Requirements
 
@@ -24,7 +25,7 @@ Windows 11, with these installed:
 | Git for Windows (includes Git Bash) | any | cloning, and running `start-demo.sh` |
 | Windows Terminal (`wt.exe`) | any | the tabs |
 | Go | 1.26 or newer (`sheet-service/go.mod` requires 1.26.4) | orchestrator, sheet service |
-| .NET SDK | 10.0 | desktop runtime, browser runtime, Designer |
+| .NET SDK | 10.0 | desktop runtime, browser runtime, terminal runtime, Designer |
 | Node.js | 18 or newer | orchestrator UI |
 
 Check them in PowerShell:
@@ -309,9 +310,9 @@ After changing code, restart only the service you changed.
 ./start-demo.sh orchestrator-ui designer      # several at once, in the order given
 ```
 
-This opens a new tab for each named service in your Windows Terminal window, asks nothing about the data, and clears nothing. Names: `database`, `orchestrator`, `sheet-service`, `orchestrator-ui`, `desktop-runtime`, `browser-runtime`, `designer`. Stop the old copy first: two copies of a service cannot use the same port.
+This opens a new tab for each named service in your Windows Terminal window, asks nothing about the data, and clears nothing. Names: `database`, `orchestrator`, `sheet-service`, `orchestrator-ui`, `desktop-runtime`, `browser-runtime`, `terminal-runtime`, `designer`. Stop the old copy first: two copies of a service cannot use the same port.
 
-Do not run plain `./start-demo.sh` to restart one service. It opens all seven tabs again.
+Do not run plain `./start-demo.sh` to restart one service. It opens all eight tabs again.
 
 ## Stop
 
@@ -321,7 +322,7 @@ Close the Windows Terminal window, or press `Ctrl+C` in a tab. The database cont
 
 | Symptom | Cause and fix |
 |---|---|
-| Tabs 2 to 7 print "database tab did not finish" | The database tab failed. Read its output. Usually Docker is not running or the container does not exist (step 2). |
+| Tabs 2 to 8 print "database tab did not finish" | The database tab failed. Read its output. Usually Docker is not running or the container does not exist (step 2). |
 | Tab 1 says there is no `tracto-postgres` container | Do step 2. |
 | Orchestrator stops with a database error | `DATABASE_URL` in `tracto\orchestrator-go\.env` is missing or has the wrong password. |
 | Sheet service stops with a key error | `TRACTO_SECRET_KEY` is missing in `tracto\sheet-service\.env` (step 3). |
