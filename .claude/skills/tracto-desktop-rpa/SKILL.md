@@ -1,11 +1,11 @@
 ---
 name: tracto-desktop-rpa
-description: Use when asked to create, edit, clean, review or validate a Tracto desktop RPA script (the JSON flow the Desktop Runtime executes on Windows): opening apps, typing, keyboard shortcuts, clicks, saving files, copying/moving/deleting files, calling APIs, reading Excel/Google/SharePoint sheets, moving data between apps, and typing or sending a stored password without putting it in the script. Covers a flow built from several desktop segments that hand values to each other, and a single-segment flow. Contains everything needed to write a correct script without reading the project's code or schema. Use it for the desktop segments of a flow. A flow may also contain browser segments; this skill covers only how they join on, and the tracto-browser-rpa skill covers the browser segment itself. Not terminal runtimes; not for publishing or running.
+description: Use when asked to create, edit, clean, review or validate a Tracto desktop RPA script (the JSON flow the Desktop Runtime executes on Windows): opening apps, typing, keyboard shortcuts, clicks, saving files, copying/moving/deleting files, calling APIs, reading Excel/Google/SharePoint sheets, moving data between apps, and typing or sending a stored password without putting it in the script. Covers a flow built from several desktop segments that hand values to each other, and a single-segment flow. Contains everything needed to write a correct script without reading the project's code or schema. Use it for the desktop segments of a flow. A flow may also contain browser segments; this skill covers only how they join on, and the tracto-browser-rpa skill covers the browser segment itself. A flow may also contain terminal segments (PowerShell, cmd or bash commands, docker and other command-line tools); write those with the tracto-terminal-rpa skill. Not for publishing or running.
 ---
 
 # Tracto desktop RPA scripts
 
-Created: 2026-11-02 | Last updated: 2026-11-27
+Created: 2026-11-02 | Last updated: 2026-12-07
 
 A script is one JSON file. It holds an ordered list of **segments**, and each segment holds an
 ordered list of **steps**. The Desktop Runtime (Windows) runs a desktop segment's steps top to
@@ -26,7 +26,9 @@ A flow can be:
 - **several desktop segments**, each a stage of the same job, handing values forward;
 - **one desktop segment**, which is the simplest case and may be written in the short flat form;
 - **desktop and browser segments mixed**, where the browser part is written from its own
-  reference (see "Browser segments" below).
+  reference (see "Browser segments" below);
+- **desktop and terminal segments mixed** (and browser too), where the terminal part is written
+  with the `tracto-terminal-rpa` skill (see "Terminal segments" below).
 
 You do not need to read the repository to write one. This skill is the reference.
 
@@ -36,7 +38,9 @@ it on a Windows 11 machine. Where something was not verified, it says so.
 ## How to work
 
 1. Decide the **segments**: one per stage that can stand on its own. One segment is fine.
-2. Break each segment into small desktop steps (open, wait, act, save, close).
+2. Break each segment into small desktop steps (open, wait, act, save, close). If a step needs a
+   password, key or per-installation value, read `references/credentials.md` first. When the
+   group does not exist yet, give the user its setup checklist and wait for the group number.
 3. For each step, pick the primitive in `references/actions.md`. For common jobs use the ready
    recipe in `references/recipes.md` (file copy/move/delete, save a file, open a PDF/Excel/URL,
    call an API, paste between apps, hand a value to the next segment).
@@ -253,6 +257,20 @@ the Bing search box as `${param.note.firstLine}`. A failing browser segment ende
 run as `CANCELLED`. See `references/recipes.md` (recipes 14 and 15) and
 `references/templates/segmented-notepad-to-bing.json`.
 
+## Terminal segments
+
+A flow may also have `terminal` segments: `shell.run` steps that the Terminal Runtime runs in
+PowerShell, cmd or bash (WSL) on its worker, keeping each command's exit code and output. Use one
+whenever a step is really a command (file copy or move, robocopy, docker, a script, a CLI tool)
+and its result matters: a desktop Run dialog cannot read output or exit codes, a terminal step
+can. Its outputs reach later segments the same way, `${param.name.value}`,
+`${param.name.firstLine}`, `${param.name.exitCode}`.
+
+Write those steps with the **`tracto-terminal-rpa`** skill. This skill's validator checks terminal
+steps in full (parameters, shells, `okExitCodes`, secrets). A terminal segment has `runtime`,
+`steps` and an optional `name`; `mode` and `profile` are not valid on it. Example:
+`tracto/demo/terminal-mix/` (desktop main job; child with terminal, browser and terminal segments).
+
 ## Verified runs
 
 These ran on a live Orchestrator with a desktop worker on Windows 11 and reached `SUCCEEDED`,
@@ -356,7 +374,8 @@ with the files checked on disk afterwards. Templates for each are in `references
 | Type short text into another app | `type` |
 | Press a shortcut or special key | `key` |
 | Save the open Notepad document to a path | `file.saveAs` |
-| Create / copy / move / delete files and folders | Run dialog with `cmd /c ...` (**verified**) or File Explorer keystrokes (**verified**) |
+| Create / copy / move / delete files and folders | A terminal segment (`tracto-terminal-rpa`), or the Run dialog with `cmd /c ...` (**verified**) or File Explorer keystrokes (**verified**) |
+| Run a command and use its output or exit code | A terminal segment with `shell.run` (`tracto-terminal-rpa` skill) |
 | Call a REST API or sheet-service | `http.get` / `http.post` |
 | Wait | `delay` |
 | Switch to a window | `navigate` or `focus` |

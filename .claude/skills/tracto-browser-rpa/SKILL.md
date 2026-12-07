@@ -1,11 +1,11 @@
 ---
 name: tracto-browser-rpa
-description: Use when asked to create, edit, clean, review or validate a Tracto browser segment or browser RPA script (the JSON the Browser Runtime executes with Playwright): opening pages, filling and typing into fields, clicking, selecting, checking, waiting, asserting, reading text, values or attributes off a page, and downloading a file from a page or uploading one into a file field. Covers signing in without putting a password in the script: a secret and group variables kept in the Orchestrator (one site or hundreds), a signed-in browser profile, or a secret on the worker. Also covers a flow that mixes browser and desktop segments and passes values between them; for the desktop segment's own actions use the tracto-desktop-rpa skill. Not terminal runtimes; not for publishing or running.
+description: Use when asked to create, edit, clean, review or validate a Tracto browser segment or browser RPA script (the JSON the Browser Runtime executes with Playwright): opening pages, filling and typing into fields, clicking, selecting, checking, waiting, asserting, reading text, values or attributes off a page, and downloading a file from a page or uploading one into a file field. Covers signing in without putting a password in the script: a secret and group variables kept in the Orchestrator (one site or hundreds), a signed-in browser profile, or a secret on the worker. Also covers a flow that mixes browser and desktop segments and passes values between them; for the desktop segment's own actions use the tracto-desktop-rpa skill. A flow may also contain terminal segments (PowerShell, cmd or bash commands, docker and other command-line tools); write those with the tracto-terminal-rpa skill. Not for publishing or running.
 ---
 
 # Tracto browser RPA scripts
 
-Created: 2026-11-06 | Last updated: 2026-11-27
+Created: 2026-11-06 | Last updated: 2026-12-07
 
 A script is one JSON file holding an ordered list of **segments**, each with an ordered list of
 **steps**. The Browser Runtime runs a browser segment's steps top to bottom in Playwright
@@ -16,7 +16,10 @@ A flow can be:
 - **one browser segment**, which may be written in the short flat form;
 - **several browser segments**, each a stage of the same job;
 - **browser and desktop segments mixed**, passing values between them. Write the desktop
-  segments with the `tracto-desktop-rpa` skill; the shapes and the hand-off are identical.
+  segments with the `tracto-desktop-rpa` skill; the shapes and the hand-off are identical;
+- **browser and terminal segments mixed** (and desktop too): a terminal segment runs commands
+  (PowerShell, cmd, bash, docker) and passes their output on. Write it with the
+  `tracto-terminal-rpa` skill. Example: `tracto/demo/terminal-mix/` (terminal, browser, terminal).
 
 Everything here was checked against `TractoRuntime.Browser.Host/StepTranslator.cs`, which
 rejects a bad script before a browser opens. Where something was run on a live worker it says
@@ -26,7 +29,8 @@ rejects a bad script before a browser opens. Where something was run on a live w
 
 1. Decide the **segments**: one per stage that can stand on its own.
 2. Decide how the site is reached: signed in through a profile, or not signed in at all. Read
-   `references/credentials.md` before writing any sign-in step.
+   `references/credentials.md` before writing any sign-in step. When the secrets and group do
+   not exist yet, give the user its setup checklist and wait for the group number.
 3. Break each segment into steps: navigate, wait, act, read.
 4. For each step pick the action from the table in `references/recipes.md`, check its mandatory
    parameters in `references/actions.md`, and name its element by role, label or placeholder
@@ -217,7 +221,7 @@ choice for a search or any public page and lets several runs go at once.
 | Save a file the page offers (report, export, invoice) | `download` (the button or link, optional `folder`, `storeAs`) |
 | Put a file into an upload or import field | `upload` (the field or its button, `path`), then `click` the page's submit |
 | Sign in with a stored user id and password | `${env:GP100_NAME_USERNAME}`, `${env:GP100_NAME_PASSWORD}` in `fill` (100 = the group's number) |
-| Use a value in a later desktop segment | `storeAs`, then `${param.name.value}` there |
+| Use a value in a later desktop or terminal segment | `storeAs`, then `${param.name.value}` there |
 
 ## Files in this skill
 
