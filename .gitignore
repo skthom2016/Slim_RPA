@@ -9,3 +9,6 @@ cluaduesssion.txt
 
 # Playwright browser tool output
 .playwright-mcp/
+
+# Local database backups (contain data and encrypted secrets)
+backup/
