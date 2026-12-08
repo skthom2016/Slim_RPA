@@ -1,6 +1,6 @@
 # Finance automation on Tracto: requirement, conversion and feasibility
 
-Created: 2026-11-25 | Last updated: 2026-11-25
+Created: 2026-11-25 | Last updated: 2026-12-08
 
 This document explains the requirement in *Finance automation user journeys* (`finance-automation-user-journeys.pptx`), shows how every step of it is built on Tracto, lists everything that has to be added to Tracto for it, and states what cannot be done even with additions.
 
@@ -18,6 +18,7 @@ Contents:
 10. [Risks](#10-risks)
 11. [Open questions](#11-open-questions)
 12. [Order of work](#12-order-of-work)
+13. [The client's answers and what they change](#13-the-clients-answers-and-what-they-change)
 
 ---
 
@@ -120,6 +121,8 @@ Other boundaries set by the deck:
 | **A1** | **Possible.** Every step can be built; none is impossible | The claims platform and the accounting system offer an API or import/export files. With web pages only, still possible, slower and more fragile |
 | **A2** | **Possible.** Every step can be built; none is impossible | The bank's file specification; how the selection and the payee bank details can be read |
 | **B** | **Possible, with two hard limits**: a portal that blocks automated browsers cannot be collected from, and a passcode sent to a person's phone still needs that person each time | Each portal's sign-in and export; how the donation system accepts and updates data |
+
+The client's answers (section 13) name the systems and settle most open questions. They keep all three verdicts, and turn B's sign-in condition into: two portals unattended, one unattended once NeeliRPA can read the passcode mailbox, and one needing a person to type an SMS passcode at each run.
 
 **Not possible, even with additions** (section 9): getting past a CAPTCHA or bot detection; receiving a phone passcode without the person who holds the phone; signing in to the bank portal; changing a donation date where the donation system itself forbids it.
 
@@ -452,7 +455,7 @@ Had A-902 failed to load, the report would show "PA-77: portal 150.00, system 50
 
 ### Where the settlement date comes from
 
-The deck says only "corrects donation dates to settlement dates"; it does not say where that date is taken from (q19). The possible sources:
+The deck says only "corrects donation dates to settlement dates"; it does not say where that date is taken from (q19). **Answered (section 13): the date the money arrives, from the bank statement**; payout reports are used where a portal has one, and the design must not depend on them. The possible sources:
 
 | Source | What it gives | How Tracto gets it |
 |---|---|---|
@@ -468,7 +471,9 @@ As written in the deck, stage 5 compares **portal totals with donation system to
 
 ### The bank statement
 
-The bank statement is not part of process B as described. A **bank reconciliation** (checking that each portal's payout actually arrived in the bank: payout PA-77, 145.50 on 3 Dec, against the bank's deposit of 145.50 on 3 Dec) would be an addition to the scope, to confirm with finance (q28). If it is wanted, the statement cannot be fetched by signing in to the bank, since the automation never signs in there. It would come from:
+**Answered (section 13): the bank statement is part of process B.** It gives the settlement date, and the reconciliation uses it. The rest of this subsection still describes how it can reach NeeliRPA.
+
+The bank statement is not part of process B as described in the deck. A **bank reconciliation** (checking that each portal's payout actually arrived in the bank: payout PA-77, 145.50 on 3 Dec, against the bank's deposit of 145.50 on 3 Dec) would be an addition to the scope, to confirm with finance (q28). If it is wanted, the statement cannot be fetched by signing in to the bank, since the automation never signs in there. It would come from:
 
 - the accounting system's bank feed, through its API;
 - a statement file the bank sends automatically (by email or file transfer), read by the finance service;
@@ -679,7 +684,7 @@ The officer's lane stays with a person by design: approving claims and draft bil
 
 ## 11. Open questions
 
-Each answer decides how a step is built; several turn a **Conditional** into a firm verdict.
+Each answer decides how a step is built; several turn a **Conditional** into a firm verdict. The answers received are in section 13, with the questions still open.
 
 **Systems and access**
 
@@ -732,3 +737,82 @@ Each answer decides how a step is built; several turn a **Conditional** into a f
 2. **A2 payment file.** It can start before any API is confirmed: selection and payee details from workbooks (sheet service, today), plus the finance service skeleton, the bank file builder, library upload and notification. Testable end to end with the bank's sample file.
 3. **A1 claims to bills**, once the APIs are confirmed: accounting connector, claims connector, claim checks and coding. The accounting connector then replaces A2's workbooks.
 4. **B donations, portal by portal**: first a portal with an export or emailed reports; then connect the `download` action and write the browser children for the others; normaliser, loader, month-end correction and reconciliation; the `ask` action only if a portal sends passcodes to a phone at every sign-in.
+
+---
+
+## 13. The client's answers and what they change
+
+The answers to the questions sent to the client are in `NeeliRPA-Finance-Automation-open-Questions_with_reponses.docx`. The stories they lead to are in `build-stories.md`, and the shared Tracto features they need, to be built on `general-dev`, in `general-dev-work.md`.
+
+### The systems, now named
+
+| System (deck) | Product | Reached by |
+|---|---|---|
+| Claims platform | Whyze | An Excel or CSV export that Finance saves to a SharePoint library |
+| Accounting system | Xero | The Xero API: contacts, draft bills, batch payments |
+| Bank portal | DBS IDEAL | Not reached. The officer uploads the payment file and authorises it |
+| Giving portals | Giving.sg, GiveAsia, Deeda, Benevity | Each portal's web pages, through browser children |
+| Donation management system | Not named yet | Its screens: import, edit, search and report export. No API, no database |
+| Shared location | One SharePoint document library | A dedicated service account or application access |
+
+The organisation is in Singapore: SGD, GST, and the Asia/Singapore time zone.
+
+### A1
+
+| Question | Answer | Effect |
+|---|---|---|
+| Data access (q2, q3) | Whyze: Finance exports approved claims to SharePoint. Xero: API | Stage 2 reads a file, not a claims API, so Whyze cannot be told a claim was transferred; `claims_done` (claim id) and a checksum per export file prevent doubles. Stages 3 and 4 use the Xero API as planned in section 7 (API column) |
+| Shared folder (q13) | SharePoint, service account or application access | The sheet service's existing sign-in (device code, kept connection) works with a service account. Reading and writing whole files in a library folder is new (section 8.2, Microsoft Graph) |
+
+**Verdict unchanged: possible.** Still open: q5 to q8 (claim rules, matching key, coding, one bill per claim), q21 and q22.
+
+### A2
+
+| Question | Answer | Effect |
+|---|---|---|
+| Selection (q9) | Finance groups the bills into a **batch payment** in Xero; NeeliRPA reads it through the API, subject to validation | Stage 2 reads one batch payment and its bills. To validate on the client's Xero: what the batch payment endpoint returns, and that Xero records the bills as paid when the batch is created, so the file must contain exactly the batch |
+| Bank details (q10) | Not in Xero. A payee reference file in SharePoint, kept by Finance | Stage 3 uses the `Payees` route of section 3. A key linking each Xero contact to a row of the file is needed; an unmatched payee is flagged |
+| Bank and format (q11) | DBS IDEAL bulk payment upload format | The bank file builder writes that format. The DBS specification and a file DBS has accepted are needed before it can be finished |
+| Where saved (q13) | The same SharePoint library | As for A1 |
+
+**Verdict unchanged: possible, and no sign-in to the bank.** Still open: the payee file's key, the DBS payment type, q12, q14, q26.
+
+### B
+
+**Portals (q15).** Four in scope: Giving.sg, GiveAsia, Deeda, Benevity. UK Online Giving Foundation pays out Benevity's donations, so a bank receipt from it belongs to Benevity. AXS, DBS Bill Payment and websites already linked to the donation system are out of scope.
+
+**Sign-in, per portal (q15, q17).** No portal shows a CAPTCHA, so the first limit of section 9 does not apply.
+
+| Portal | Sign-in | How NeeliRPA handles it | Verdict |
+|---|---|---|---|
+| Deeda | User name and password | Orchestrator secret and group variables, as the proof of concept does with its dummy portals | **Today** |
+| GiveAsia | User name and password | The same | **Today** |
+| Giving.sg | Password and a passcode by **email**; a second code before the exported report opens; the session ends when idle | A new session every run. The script waits for each code (the `ask` step, section 8.4); the finance service reads the code from the mailbox and gives the answer itself | **With addition** (`ask` and mailbox reading). Needs a mailbox NeeliRPA may read |
+| Benevity | Password and a passcode by **SMS** | The run asks the officer for the passcode in the console and waits; the officer types it in seconds | **With addition** (`ask`). A person at every run stays (section 9, limit 2) unless Benevity accepts an authenticator app: an authenticator key can be kept as an Orchestrator secret of kind `totp` (already built), which makes Benevity unattended |
+
+**Settlement date (q19, q27).** The date the money arrives, from the bank statement. This reverses section 6's assumption: the bank statement becomes the source of the date, and the portal's payout report, where one exists, becomes the way to know which donations a receipt pays. Where a portal has no payout report, a receipt is linked to its donations by portal (the payer named on the statement), period and the donations' net total; a receipt that fits no group, or more than one, is flagged to Finance rather than guessed.
+
+**Bank statement (q28).** It is now part of B. NeeliRPA never signs in to DBS IDEAL, so the statement has to reach NeeliRPA another way: an extract Finance saves in the SharePoint library, a statement DBS sends automatically, or Xero's DBS bank feed read through the Xero API (to validate). Which one is still open.
+
+**Donation management system (q18).** Through its screens only:
+
+| Need | Approach | In Tracto |
+|---|---|---|
+| Load new donations | Its own file import | The finance service writes the import file; a browser child uploads it on the import screen (`upload`, now built) and reads the result |
+| Correct dates | Its user interface | One browser child per donation, queued by the finance service one at a time: open the donation, change the date, save |
+| Read back | Its search or report export | A browser child downloads the export (`download`, now built) |
+
+This is the "web pages only" column of section 7: possible, slower for large volumes, and dependent on the screens staying the same. A dedicated automation account is to be provided.
+
+**Changing dates (q19).** Allowed after a receipt is issued. After a month is closed, still to be validated. Only the date is changed, never the receipt type. Limit 4 of section 9 applies only if the closed-month test fails.
+
+**Verdict: possible.** Three portals unattended (Deeda and GiveAsia today, Giving.sg once `ask` and mailbox reading exist); Benevity needs a person for a few seconds at each run unless it accepts an authenticator app.
+
+### Still to answer
+
+| Process | Question |
+|---|---|
+| All | Which machine runs NeeliRPA (q23); run days and times (q21); volumes (q22); how finance is notified (q13) |
+| A1 | Claim rules (q5); claimant matching key (q6); coding table (q7); one bill per claim or per claimant, reference and due date (q8) |
+| A2 | The payee file's columns and its key to Xero contacts; DBS payment type (FAST or GIRO); the DBS file specification and a sample (q11); one line per payee per date (q12); leave out or stop on a bad payee (q26) |
+| B | The donation system's product name, import layout and the field for the portal transaction id; the mailbox for Giving.sg's codes and how its export is delivered; whether Benevity offers an authenticator app; how the bank statement reaches Finance and its format; each portal's report format and payout cycle (q16); terms of use (q17); acceptable differences and fees (q20); the closed-month test |
