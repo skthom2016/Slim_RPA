@@ -29,7 +29,31 @@ public static class StepRules
         CheckElement(definition, step, issues);
         CheckStoreAs(definition, step, issues);
         CheckNumbers(runtime, step, issues);
+        if (definition.Name == ActionCatalog.TerminalAction) CheckTerminal(step, issues);
         return issues;
+    }
+
+    private static void CheckTerminal(ScriptStep step, List<StepIssue> issues)
+    {
+        string Value(string name) =>
+            step.Parameters.TryGetValue(name, out var v) && !string.IsNullOrWhiteSpace(v) ? v.Trim() : "";
+
+        if ((Value("command").Length > 0) == (Value("commandRef").Length > 0))
+            issues.Add(new("VAL-041", true, "'shell.run' needs either a 'command' or a 'commandRef', not both."));
+
+        var shell = Value("shell");
+        if (shell.Length > 0 && !ActionCatalog.TerminalShells.Contains(shell.ToLowerInvariant()))
+            issues.Add(new("VAL-042", true,
+                $"'shell' must be one of {string.Join(", ", ActionCatalog.TerminalShells)}."));
+
+        var codes = Value("okExitCodes");
+        if (codes.Length > 0 && !codes.Contains("${", StringComparison.Ordinal) &&
+            !codes.Split(',').All(c => int.TryParse(c.Trim(), out _)))
+            issues.Add(new("VAL-043", true, "'okExitCodes' must be whole numbers separated by commas, for example 0,1."));
+
+        foreach (var name in new[] { "workingDir", "timeoutMs", "okExitCodes", "shell", "commandRef" })
+            if (Value(name).Contains("${secret:", StringComparison.OrdinalIgnoreCase))
+                issues.Add(new("VAL-044", true, $"a secret can only be used in command, args or env, not in '{name}'."));
     }
 
     private static void CheckRequired(ActionDefinition definition, ScriptStep step, List<StepIssue> issues)

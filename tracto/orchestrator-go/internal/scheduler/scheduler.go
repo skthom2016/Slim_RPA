@@ -13,6 +13,8 @@
 //     run is still active; with "queue" it is queued behind it.
 //   - A schedule that cannot be queued (for example its script version is gone) records why and
 //     still moves on to its next fire time.
+//   - A run-once schedule (RunOnceAt set, no cron expression) fires once at that time, under the
+//     same grace and overlap rules, and switches itself off whether it ran, was skipped or failed.
 package scheduler
 
 import (
@@ -65,7 +67,7 @@ func (s *Scheduler) Run(ctx context.Context) {
 
 type due struct {
 	id, expr, zone, artifact, version, paramsJSON, overlap string
-	next, lastRunID                                        sql.NullString
+	next, lastRunID, once                                  sql.NullString
 	grace                                                  int
 }
 
@@ -74,7 +76,7 @@ func (s *Scheduler) Tick(now time.Time) {
 	rows, err := s.DB.Query(`
 		SELECT ScheduleId, CronExpression, COALESCE(TimeZone,'UTC'), ArtifactId, Version,
 		       COALESCE(ParamsJson,'{}'), COALESCE(OverlapPolicy,'skip'), NextRunAt, LastRunId,
-		       COALESCE(GraceSeconds,$1)
+		       COALESCE(GraceSeconds,$1), RunOnceAt
 		FROM ScheduleRecords
 		WHERE Enabled AND (NextRunAt IS NULL OR NextRunAt<=$2)
 		ORDER BY NextRunAt ASC NULLS FIRST, ScheduleId ASC`,
@@ -87,7 +89,7 @@ func (s *Scheduler) Tick(now time.Time) {
 	for rows.Next() {
 		var d due
 		if err := rows.Scan(&d.id, &d.expr, &d.zone, &d.artifact, &d.version, &d.paramsJSON,
-			&d.overlap, &d.next, &d.lastRunID, &d.grace); err != nil {
+			&d.overlap, &d.next, &d.lastRunID, &d.grace, &d.once); err != nil {
 			s.Logger.Error("scheduler: scan failed", "err", err)
 			continue
 		}
@@ -101,6 +103,10 @@ func (s *Scheduler) Tick(now time.Time) {
 }
 
 func (s *Scheduler) fire(d due, now time.Time) {
+	if d.once.Valid && d.once.String != "" {
+		s.fireOnce(d, now)
+		return
+	}
 	sched, err := cronspec.Parse(d.expr, d.zone)
 	if err != nil {
 		s.disable(d.id, err.Error())
@@ -137,6 +143,47 @@ func (s *Scheduler) fire(d due, now time.Time) {
 		return
 	}
 
+	s.run(d, latest, now)
+}
+
+// fireOnce handles a run-once schedule: it waits for its time, then switches the schedule off
+// before queueing anything, so it cannot fire twice.
+func (s *Scheduler) fireOnce(d due, now time.Time) {
+	at, _, err := cronspec.OnceAt(d.once.String, d.zone)
+	if err != nil {
+		s.disable(d.id, err.Error())
+		return
+	}
+	if d.next.Valid {
+		if t, err := cronspec.ParseTime(d.next.String); err == nil {
+			at = t
+		}
+	}
+	if at.After(now) {
+		if !d.next.Valid {
+			s.claim(d.id, d.next, at)
+		}
+		return
+	}
+	var res sql.Result
+	if d.next.Valid {
+		res, err = s.DB.Exec(`UPDATE ScheduleRecords SET Enabled=FALSE, NextRunAt=NULL WHERE ScheduleId=$1 AND Enabled AND NextRunAt=$2`,
+			d.id, d.next.String)
+	} else {
+		res, err = s.DB.Exec(`UPDATE ScheduleRecords SET Enabled=FALSE WHERE ScheduleId=$1 AND Enabled AND NextRunAt IS NULL`, d.id)
+	}
+	if err != nil {
+		s.Logger.Error("scheduler: claim failed", "schedule", d.id, "err", err)
+		return
+	}
+	if n, _ := res.RowsAffected(); n != 1 {
+		return
+	}
+	s.run(d, at, now)
+}
+
+// run queues the fire at latest, unless it is too late or the previous run is still active.
+func (s *Scheduler) run(d due, latest, now time.Time) {
 	late := now.Sub(latest)
 	grace := time.Duration(d.grace) * time.Second
 	if late > grace {

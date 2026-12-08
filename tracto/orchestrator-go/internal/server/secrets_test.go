@@ -2,6 +2,8 @@ package server
 
 import (
 	"bytes"
+	"crypto/rand"
+	"crypto/rsa"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -135,9 +137,67 @@ func (e *env) startRun(script, id string) string {
 	return o.runID
 }
 
+// jobKey is the key pair a test job reads its variables with; made once, since a 3072-bit key
+// takes a moment to make.
+var (
+	jobKeyOnce sync.Once
+	jobKeyPriv *rsa.PrivateKey
+	jobKeyPub  string
+)
+
+func testJobKey(t *testing.T) (*rsa.PrivateKey, string) {
+	t.Helper()
+	jobKeyOnce.Do(func() {
+		k, err := rsa.GenerateKey(rand.Reader, vault.MinWorkerKeyBits)
+		if err != nil {
+			panic(err)
+		}
+		pub, err := vault.MarshalWorkerKey(&k.PublicKey)
+		if err != nil {
+			panic(err)
+		}
+		jobKeyPriv, jobKeyPub = k, pub
+	})
+	return jobKeyPriv, jobKeyPub
+}
+
+// envBody is the body of a /env request, with the job's public key.
+func (e *env) envBody(worker string, names ...string) map[string]any {
+	_, pub := testJobKey(e.t)
+	return map[string]any{"workerId": worker, "names": names, "publicKey": pub}
+}
+
+// openEnv opens a sealed /env reply for runID; any other reply comes back as it is.
+func (e *env) openEnv(runID string, out map[string]any) map[string]any {
+	e.t.Helper()
+	sealedRaw, ok := out["encrypted"]
+	if !ok {
+		return out
+	}
+	if _, has := out["values"]; has {
+		e.t.Fatalf("a reply carried plain values next to the sealed ones: %v", out)
+	}
+	b, _ := json.Marshal(sealedRaw)
+	var s vault.SealedReply
+	if err := json.Unmarshal(b, &s); err != nil {
+		e.t.Fatalf("sealed reply: %v", err)
+	}
+	priv, _ := testJobKey(e.t)
+	plain, err := vault.OpenReply(priv, &s, runID)
+	if err != nil {
+		e.t.Fatalf("open the sealed reply: %v", err)
+	}
+	var opened map[string]any
+	if err := json.Unmarshal(plain, &opened); err != nil {
+		e.t.Fatalf("sealed reply content: %v", err)
+	}
+	return opened
+}
+
 func (e *env) runEnv(runID, worker string, names ...string) (int, map[string]any) {
 	e.t.Helper()
-	return e.call("POST", "/jobs/"+runID+"/env", map[string]any{"workerId": worker, "names": names})
+	code, out := e.call("POST", "/jobs/"+runID+"/env", e.envBody(worker, names...))
+	return code, e.openEnv(runID, out)
 }
 
 func valuesOf(out map[string]any) map[string]any {
@@ -887,7 +947,7 @@ func TestAFinishedRunCannotReadVariables(t *testing.T) {
 	if code, _ := e.runEnv(o.runID, "w1", e.fn("SITE_USER")); code != http.StatusForbidden {
 		t.Fatalf("a finished run read variables: %d", code)
 	}
-	e.must(http.StatusNotFound, "POST", "/jobs/nope/env", map[string]any{"workerId": "w1", "names": []string{e.fn("SITE_USER")}})
+	e.must(http.StatusNotFound, "POST", "/jobs/nope/env", e.envBody("w1", e.fn("SITE_USER")))
 }
 
 func TestASegmentOfAScriptReadsWithTheMainScriptsAccess(t *testing.T) {
@@ -938,12 +998,16 @@ func TestARunGetsTheCurrentCodeOfAOneTimeKeyAndNeverTheKey(t *testing.T) {
 	e.vars("finance-portals", bySecret("SITE_PASSWORD", "site-otp"))
 	runID := e.startRun(e.loginScript("login-script"), "login-script")
 
-	code, raw := e.raw("POST", "/jobs/"+runID+"/env", map[string]any{"workerId": "w1", "names": []string{e.fn("SITE_PASSWORD")}})
+	code, raw := e.raw("POST", "/jobs/"+runID+"/env", e.envBody("w1", e.fn("SITE_PASSWORD")))
 	if code != http.StatusOK || strings.Contains(string(raw), totpKey) {
 		t.Fatalf("%d %s", code, raw)
 	}
-	out := map[string]any{}
-	e.callInto(&out, "POST", "/jobs/"+runID+"/env", map[string]any{"workerId": "w1", "names": []string{e.fn("SITE_PASSWORD")}})
+	var sealedOut map[string]any
+	_ = json.Unmarshal(raw, &sealedOut)
+	if opened := e.openEnv(runID, sealedOut); strings.Contains(fmt.Sprint(opened), totpKey) {
+		t.Fatalf("the reply carried the one-time-code key: %v", opened)
+	}
+	_, out := e.runEnv(runID, "w1", e.fn("SITE_PASSWORD"))
 	got := valueOf(out, e.fn("SITE_PASSWORD"))
 
 	// the code is one of the windows around now (a request near the edge waits for the next window)
@@ -989,7 +1053,7 @@ func TestRepliesWithValuesCarryNoStoreAndLogsNeverHoldThem(t *testing.T) {
 	for name, h := range map[string]http.Header{
 		"reveal":  e.headers("POST", "/admin/secrets/pw-one/reveal", map[string]any{}),
 		"copy":    e.headers("POST", "/admin/secrets/pw-one/copy", map[string]any{}),
-		"run env": e.headers("POST", "/jobs/"+runID+"/env", map[string]any{"workerId": "w1", "names": []string{e.fn("SITE_USER"), e.fn("SITE_PASSWORD")}}),
+		"run env": e.headers("POST", "/jobs/"+runID+"/env", e.envBody("w1", e.fn("SITE_USER"), e.fn("SITE_PASSWORD"))),
 		"sign-in": e.as("").headers("POST", "/auth/login", map[string]any{"username": "admin", "password": "Admin@123#"}),
 	} {
 		if h.Get("Cache-Control") != "no-store" {
@@ -999,5 +1063,46 @@ func TestRepliesWithValuesCarryNoStoreAndLogsNeverHoldThem(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	if e.count(`SELECT COUNT(*) FROM SecurityEvents WHERE Details LIKE $1`, "%"+pwOne+"%") != 0 {
 		t.Fatal("a value reached the audit log")
+	}
+}
+
+// ── replies are sealed for the job that asks ─────────────────────────────────
+
+func TestARequestWithoutAGoodJobKeyIsRefusedAndNothingLeavesInPlainText(t *testing.T) {
+	e := newAuthEnv(t)
+	e.group("finance-portals", "login-script")
+	e.secret("pw-one", pwOne)
+	e.vars("finance-portals", plain("SITE_USER", "fin.ops"), bySecret("SITE_PASSWORD", "pw-one"))
+	runID := e.startRun(e.loginScript("login-script"), "login-script")
+	path := "/jobs/" + runID + "/env"
+	names := []string{e.fn("SITE_USER"), e.fn("SITE_PASSWORD")}
+
+	// no key: refused, and the reply holds no value
+	code, raw := e.raw("POST", path, map[string]any{"workerId": "w1", "names": names})
+	if code != http.StatusBadRequest || !strings.Contains(string(raw), "PUBLIC_KEY_REQUIRED") ||
+		strings.Contains(string(raw), pwOne) || strings.Contains(string(raw), "fin.ops") {
+		t.Fatalf("no key: %d %s", code, raw)
+	}
+
+	// a key too small: refused
+	small, _ := rsa.GenerateKey(rand.Reader, 2048)
+	smallPub, _ := vault.MarshalWorkerKey(&small.PublicKey)
+	code, raw = e.raw("POST", path, map[string]any{"workerId": "w1", "names": names, "publicKey": smallPub})
+	if code != http.StatusBadRequest || !strings.Contains(string(raw), "PUBLIC_KEY_INVALID") {
+		t.Fatalf("2048-bit key: %d %s", code, raw)
+	}
+
+	// a good key: the reply is sealed, carries no value in the clear, and opens to the values
+	code, raw = e.raw("POST", path, e.envBody("w1", names...))
+	if code != http.StatusOK || strings.Contains(string(raw), pwOne) || strings.Contains(string(raw), "fin.ops") ||
+		strings.Contains(string(raw), `"values"`) || !strings.Contains(string(raw), vault.ReplyAlg) {
+		t.Fatalf("sealed reply: %d %s", code, raw)
+	}
+	var out map[string]any
+	_ = json.Unmarshal(raw, &out)
+	opened := e.openEnv(runID, out)
+	if valueOf(opened, e.fn("SITE_PASSWORD")) != pwOne || valueOf(opened, e.fn("SITE_USER")) != "fin.ops" ||
+		!isSecret(opened, e.fn("SITE_PASSWORD")) || isSecret(opened, e.fn("SITE_USER")) {
+		t.Fatalf("opened reply: %v", opened)
 	}
 }

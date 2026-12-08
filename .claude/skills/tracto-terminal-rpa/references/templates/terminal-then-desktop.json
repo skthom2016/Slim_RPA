@@ -1,0 +1,84 @@
+{
+  "id": "disk-report-to-notepad",
+  "name": "Disk Report To Notepad",
+  "version": "1.0.0",
+  "params": {
+    "outPath": "C:\\Reports\\disk-report.txt",
+    "outName": "disk-report.txt"
+  },
+  "segments": [
+    {
+      "name": "Collect the numbers",
+      "runtime": "terminal",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "shell.run",
+          "description": "Free space on C: in GB",
+          "parameters": { "command": "[math]::Round((Get-PSDrive C).Free / 1GB, 1)", "storeAs": "free" }
+        },
+        {
+          "stepNumber": 2,
+          "action": "shell.run",
+          "description": "The five largest folders in the user profile, one per line",
+          "parameters": {
+            "command": "Get-ChildItem -LiteralPath $env:USERPROFILE -Directory -ErrorAction SilentlyContinue | ForEach-Object { $s = (Get-ChildItem -LiteralPath $_.FullName -Recurse -File -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum; [pscustomobject]@{ Name = $_.Name; GB = [math]::Round($s / 1GB, 2) } } | Sort-Object GB -Descending | Select-Object -First 5 | ForEach-Object { \"$($_.Name): $($_.GB) GB\" }",
+            "timeoutMs": "600000",
+            "storeAs": "folders"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "action": "shell.run",
+          "description": "Create the empty report file so Notepad opens it with a known title",
+          "parameters": { "command": "New-Item -ItemType File -Force -Path '${param.outPath}' | Out-Null\n'ready'" }
+        }
+      ]
+    },
+    {
+      "name": "Write the report in Notepad",
+      "runtime": "desktop",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "app.launch",
+          "description": "Open the empty report",
+          "parameters": { "executable": "notepad.exe", "args": "${param.outPath}" }
+        },
+        {
+          "stepNumber": 2,
+          "action": "delay",
+          "description": "Wait for the window",
+          "parameters": { "ms": "2500" }
+        },
+        {
+          "stepNumber": 3,
+          "action": "notepad.type",
+          "description": "Write the numbers from the terminal segment",
+          "parameters": {
+            "text": "DISK REPORT ${now.local}\r\nFree on C: ${param.free.value} GB\r\n\r\nLargest folders:\r\n${param.folders.value}\r\n",
+            "windowTitle": "${param.outName} - Notepad"
+          }
+        },
+        {
+          "stepNumber": 4,
+          "action": "key",
+          "description": "Save; the file already has a path, so no dialog opens",
+          "parameters": { "key": "Ctrl+S", "window": "${param.outName} - Notepad" }
+        },
+        {
+          "stepNumber": 5,
+          "action": "delay",
+          "description": "Wait for the save",
+          "parameters": { "ms": "1500" }
+        },
+        {
+          "stepNumber": 6,
+          "action": "key",
+          "description": "Close Notepad",
+          "parameters": { "key": "Alt+F4", "window": "${param.outName} - Notepad" }
+        }
+      ]
+    }
+  ]
+}

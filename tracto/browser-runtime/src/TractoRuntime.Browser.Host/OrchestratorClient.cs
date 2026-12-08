@@ -102,17 +102,33 @@ public sealed class OrchestratorClient(HttpClient http, ILogger<OrchestratorClie
     /// The variables a running job reads, in one call. The Orchestrator answers only for a run that
     /// is running on this worker, for names its script uses, from groups the script may read;
     /// otherwise the whole request is refused with a message that names the first variable at fault.
+    /// The request carries the job's public key and the answer comes back sealed for it; a reply
+    /// with values in plain text is refused.
     /// </summary>
     public async Task<IReadOnlyDictionary<string, EnvValue>> GetEnvAsync(
-        JobLease lease, string workerId, IReadOnlyCollection<string> names, CancellationToken ct)
+        JobLease lease, string workerId, IReadOnlyCollection<string> names, JobKey jobKey, CancellationToken ct)
     {
-        using var resp = await http.PostAsJsonAsync($"jobs/{lease.RunId}/env", new { workerId, names }, Json, ct)
+        using var resp = await http.PostAsJsonAsync($"jobs/{lease.RunId}/env",
+                new { workerId, names, publicKey = jobKey.PublicKey }, Json, ct)
             .ConfigureAwait(false);
         if (!resp.IsSuccessStatusCode) throw await RefusalAsync(resp, "variables", ct).ConfigureAwait(false);
 
-        var dto = await resp.Content.ReadFromJsonAsync<EnvDto>(Json, ct).ConfigureAwait(false);
-        return (dto?.Values ?? []).ToDictionary(
-            kv => kv.Key, kv => new EnvValue(kv.Value.Value ?? "", kv.Value.Secret), StringComparer.Ordinal);
+        using var reply = await JsonDocument.ParseAsync(
+            await resp.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct).ConfigureAwait(false);
+        if (!reply.RootElement.TryGetProperty("encrypted", out var sealedReply))
+            throw new SealedReplyException("the Orchestrator sent the variables without encryption; update the Orchestrator");
+
+        var plain = jobKey.Open(sealedReply, lease.RunId);
+        try
+        {
+            var dto = JsonSerializer.Deserialize<EnvDto>(plain, Json);
+            return (dto?.Values ?? []).ToDictionary(
+                kv => kv.Key, kv => new EnvValue(kv.Value.Value ?? "", kv.Value.Secret), StringComparer.Ordinal);
+        }
+        finally
+        {
+            System.Security.Cryptography.CryptographicOperations.ZeroMemory(plain);
+        }
     }
 
     private static async Task<CredentialRefusedException> RefusalAsync(HttpResponseMessage resp, string what, CancellationToken ct)

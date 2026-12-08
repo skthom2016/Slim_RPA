@@ -113,7 +113,19 @@ public static class ActionCatalog
             ["value", "path", "fileName", "size"], needsElement: false),
         Browser("upload",   ["path"], ["timeoutMs"], ["value", "path"]),
         Browser("delay",    ["ms"],    [], [], targeted: false),
+
+        // terminal: one command in a shell, or a command registered on the worker. Exactly one
+        // of command and commandRef is given, so neither is listed as required here.
+        new(TerminalAction, "terminal", [],
+            ["command", "shell", "workingDir", "args", "env", "okExitCodes", "timeoutMs", "commandRef"],
+            ["value", "exitCode", "stdout", "stderr", "firstLine", "lineCount"]),
     ];
+
+    /// <summary>The terminal runtime's one action.</summary>
+    public const string TerminalAction = "shell.run";
+
+    /// <summary>The shells a terminal step can name.</summary>
+    public static readonly IReadOnlyList<string> TerminalShells = ["powershell", "pwsh", "cmd", "wsl"];
 
     public static IReadOnlyList<ActionDefinition> For(string? runtime)
     {

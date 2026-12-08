@@ -1,0 +1,27 @@
+{
+  "id": "terminal-mix-main",
+  "name": "Terminal Mix Main: Start Topic Batch",
+  "version": "1.0.0",
+  "params": {
+    "excelPath": "H:/Neelitech/Slim_RPA/tracto/demo/terminal-mix/terminal-mix-topics.xlsx",
+    "sheetName": "Topics"
+  },
+  "segments": [
+    {
+      "name": "Start the batch and finish",
+      "runtime": "desktop",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "http.post",
+          "description": "Ask sheet-service to run terminal-mix-child for every row that is not Done. It replies at once with a batch id; this job then ends.",
+          "parameters": {
+            "url": "http://localhost:5090/process/start",
+            "body": "{\"source\":{\"path\":\"${param.excelPath}\",\"sheet\":\"${param.sheetName}\"},\"child\":{\"artifactId\":\"terminal-mix-child\",\"version\":\"latest\"},\"params\":{\"topic\":\"Topic\"},\"outputs\":{\"first.value\":\"FirstResult\",\"titles.count\":\"Results\",\"report.value\":\"ReportFile\",\"lines.value\":\"Lines\",\"hash.value\":\"Sha256\"},\"statusColumn\":\"Status\",\"messageColumn\":\"Message\",\"timeoutSeconds\":300}",
+            "storeAs": "batch"
+          }
+        }
+      ]
+    }
+  ]
+}

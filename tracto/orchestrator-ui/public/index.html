@@ -421,6 +421,18 @@
         <select id="sched-version"></select>
       </div>
       <div class="form-row form-full">
+        <label for="sched-kind">Runs</label>
+        <select id="sched-kind">
+          <option value="repeat">Repeatedly, on a cron timetable</option>
+          <option value="once">Once, at a date and time</option>
+        </select>
+      </div>
+      <div class="form-row form-full" id="sched-once-row" style="display:none">
+        <label for="sched-once">Date and time</label>
+        <input type="datetime-local" id="sched-once" step="60">
+        <div class="form-hint">Read in the time zone below. The schedule runs once at this time and then switches itself off.</div>
+      </div>
+      <div class="form-row form-full" id="sched-cron-row">
         <label for="sched-cron">Schedule (cron)</label>
         <input type="text" id="sched-cron" placeholder="0 8 * * 1-5" spellcheck="false" autocomplete="off">
         <div class="form-hint">Five fields: minute, hour, day of month, month, day of week, read in the time zone below.

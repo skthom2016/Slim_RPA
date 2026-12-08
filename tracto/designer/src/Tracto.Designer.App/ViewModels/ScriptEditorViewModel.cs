@@ -316,6 +316,12 @@ public sealed class ScriptEditorViewModel : INotifyPropertyChanged
         var steps = ActiveSteps;
         if (steps is null) return;
         var step = new ScriptStep { StepNumber = steps.Count + 1, Description = "New step", Action = "action" };
+        // A terminal segment has one action, so a new step starts as that with its command to fill in.
+        if (string.Equals(StepRuntime, "terminal", StringComparison.OrdinalIgnoreCase))
+        {
+            step.Action = ActionCatalog.TerminalAction;
+            step.Parameters["command"] = "";
+        }
         steps.Add(step);
         SelectedStep = step;
         SelectedRow?.Refresh();

@@ -27,24 +27,17 @@ const (
 // never guessed: a CRON_TZ= or TZ= prefix inside the expression is refused.
 func Parse(expr, zone string) (cron.Schedule, error) {
 	expr = strings.TrimSpace(expr)
-	zone = strings.TrimSpace(zone)
 	if expr == "" {
 		return nil, fmt.Errorf("cronExpression is required")
-	}
-	if zone == "" {
-		return nil, fmt.Errorf("timeZone is required, for example \"Asia/Kolkata\" or \"UTC\"")
 	}
 	up := strings.ToUpper(expr)
 	if strings.HasPrefix(up, "CRON_TZ=") || strings.HasPrefix(up, "TZ=") {
 		return nil, fmt.Errorf("put the time zone in timeZone, not in the expression")
 	}
-	if strings.EqualFold(zone, "local") {
-		return nil, fmt.Errorf("timeZone must be a named zone such as \"Asia/Kolkata\" or \"UTC\", not \"Local\"")
+	loc, err := loadZone(zone)
+	if err != nil {
+		return nil, err
 	}
-	if _, err := time.LoadLocation(zone); err != nil {
-		return nil, fmt.Errorf("unknown timeZone %q", zone)
-	}
-	loc, _ := time.LoadLocation(zone)
 	// The expression is read as plain wall-clock time ("08:00") and mapped to real instants by
 	// zoned below, because the cron library's own zone handling skips a schedule on the day
 	// clocks go forward and fires it twice on the day they go back.
@@ -74,21 +67,80 @@ func (z zoned) Next(t time.Time) time.Time {
 		if w.IsZero() {
 			return w
 		}
-		inst := time.Date(w.Year(), w.Month(), w.Day(), w.Hour(), w.Minute(), 0, 0, z.loc)
-		if l := inst.In(z.loc); l.Hour() != w.Hour() || l.Minute() != w.Minute() {
-			// The wall-clock time falls in the gap where clocks went forward. Go maps it to an
-			// instant before the gap; use the offset from before the change so it lands the
-			// length of the gap later instead.
-			wallUTC := time.Date(w.Year(), w.Month(), w.Day(), w.Hour(), w.Minute(), 0, 0, time.UTC)
-			_, off := wallUTC.Add(-24 * time.Hour).In(z.loc).Zone()
-			inst = wallUTC.Add(-time.Duration(off) * time.Second)
-		}
-		if inst.After(t) {
+		if inst := wallInstant(w, z.loc); inst.After(t) {
 			return inst
 		}
 		wall = w
 	}
 	return time.Time{}
+}
+
+// wallInstant is the instant a wall-clock time (the fields of w, to the minute) happens in loc.
+// A time in the gap where clocks went forward lands the length of the gap later; a time that
+// happens twice, where clocks went back, is the first of the two.
+func wallInstant(w time.Time, loc *time.Location) time.Time {
+	inst := time.Date(w.Year(), w.Month(), w.Day(), w.Hour(), w.Minute(), 0, 0, loc)
+	if l := inst.In(loc); l.Hour() != w.Hour() || l.Minute() != w.Minute() {
+		// Go maps a time in the gap to an instant before it; use the offset from before the
+		// change so it lands the length of the gap later instead.
+		wallUTC := time.Date(w.Year(), w.Month(), w.Day(), w.Hour(), w.Minute(), 0, 0, time.UTC)
+		_, off := wallUTC.Add(-24 * time.Hour).In(loc).Zone()
+		inst = wallUTC.Add(-time.Duration(off) * time.Second)
+		return inst
+	}
+	// Go does not say which of two instants it picks for a time that happens twice; take the
+	// earlier one when the offset before the change also gives this wall-clock time.
+	_, offNow := inst.Zone()
+	_, offBefore := inst.Add(-24 * time.Hour).In(loc).Zone()
+	if offBefore > offNow {
+		earlier := inst.Add(-time.Duration(offBefore-offNow) * time.Second)
+		if l := earlier.In(loc); l.Hour() == w.Hour() && l.Minute() == w.Minute() {
+			inst = earlier
+		}
+	}
+	return inst
+}
+
+// loadZone checks and loads a named IANA zone.
+func loadZone(zone string) (*time.Location, error) {
+	zone = strings.TrimSpace(zone)
+	if zone == "" {
+		return nil, fmt.Errorf("timeZone is required, for example \"Asia/Kolkata\" or \"UTC\"")
+	}
+	if strings.EqualFold(zone, "local") {
+		return nil, fmt.Errorf("timeZone must be a named zone such as \"Asia/Kolkata\" or \"UTC\", not \"Local\"")
+	}
+	loc, err := time.LoadLocation(zone)
+	if err != nil {
+		return nil, fmt.Errorf("unknown timeZone %q", zone)
+	}
+	return loc, nil
+}
+
+// OnceLayout is how a run-once time is written and stored: a wall-clock date and time to the
+// minute, read in the schedule's time zone.
+const OnceLayout = "2006-01-02T15:04"
+
+// OnceAt reads a run-once time ("2026-12-07T12:20"; a space for the T and ":00" seconds are
+// accepted too) in the named zone. It returns the instant in UTC and the time in OnceLayout.
+func OnceAt(wall, zone string) (time.Time, string, error) {
+	wall = strings.TrimSpace(wall)
+	if wall == "" {
+		return time.Time{}, "", fmt.Errorf("runOnceAt is required")
+	}
+	loc, err := loadZone(zone)
+	if err != nil {
+		return time.Time{}, "", err
+	}
+	norm := strings.Replace(wall, " ", "T", 1)
+	if len(norm) == len(OnceLayout)+3 && strings.HasSuffix(norm, ":00") {
+		norm = norm[:len(OnceLayout)]
+	}
+	w, err := time.Parse(OnceLayout, norm)
+	if err != nil {
+		return time.Time{}, "", fmt.Errorf("runOnceAt %q must be a date and time such as \"2026-12-07T12:20\"", wall)
+	}
+	return wallInstant(w, loc).UTC(), norm, nil
 }
 
 // Next returns the first fire time strictly after t, in UTC.

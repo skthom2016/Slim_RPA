@@ -1,7 +1,7 @@
 # Runs one Tracto service inside a Windows Terminal tab. Started by start-demo.sh at the repository root:
 #   powershell -NoExit -File tracto\scripts\demo-tab.ps1 <name>
-# Names: database, orchestrator, sheet-service, orchestrator-ui, desktop-runtime, browser-runtime, designer,
-#        finance-service, finance-app
+# Names: database, orchestrator, sheet-service, orchestrator-ui, desktop-runtime, browser-runtime, terminal-runtime,
+#        designer, finance-service, finance-app
 #
 # -Fresh (database tab only): clear the demo data first, with demo-tools\clear-demo-database.ps1 at the
 # repository root. That tool is separate from the application.
@@ -153,6 +153,13 @@ switch ($Name) {
         Wait-Orchestrator
         Show-Starting 'dotnet run'
         dotnet run
+    }
+    'terminal-runtime' {
+        $cmd = 'dotnet run --project terminal-runtime/src/Tracto.TerminalRuntime.Host'
+        Initialize-Tab $tracto $cmd
+        Wait-Orchestrator
+        Show-Starting $cmd
+        dotnet run --project terminal-runtime/src/Tracto.TerminalRuntime.Host
     }
     'designer' {
         $cmd = 'dotnet run --project designer/src/Tracto.Designer.App -p:Platform=x64'

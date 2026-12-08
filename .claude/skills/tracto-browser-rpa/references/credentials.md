@@ -1,6 +1,6 @@
 # Signing in, without putting a password in the script
 
-Created: 2026-11-06 | Last updated: 2026-11-27
+Created: 2026-11-06 | Last updated: 2026-12-07
 
 **A password never belongs in a script.** A script is published to the Orchestrator, stored as
 an artifact, and read by anyone who can see the job. Treat it as public.
@@ -62,6 +62,42 @@ Until the script is listed in the group, a run that reads its variables is refus
 variable named. A group with no variables refuses a name it does not hold. Neither damages
 anything; the run just does not start.
 
+Changing secrets and groups needs a signed-in user with the **Credential admin** or
+**Administrator** role.
+
+### When the secrets, group or variables do not exist yet
+
+Do not create them yourself and do not ask for the values in the chat. Creating them needs the
+user's own sign-in, and the values are passwords only the user should type. Instead:
+
+1. List every value the script needs and decide, for each, the variable name and whether it is a
+   plain value or a secret.
+2. Give the user this checklist, filled in with the real names and the script's id:
+
+   > **Set up in the Orchestrator UI (Credential admin or Administrator):**
+   > 1. **Secrets → + Add secret**, once per password or key. Name: `acme-password`. Kind: `text`
+   >    (`totp` for an authenticator key). Type the value yourself.
+   > 2. **Groups → + New group.** Name: `ACME`. Save, and note the group number the page shows
+   >    (for example 100). Skip this if you already have a group for it; then tell me its number.
+   > 3. In the group, under **Scripts allowed to read the variables**, add `<script id>`. It need
+   >    not be published yet.
+   > 4. Under **Environment variables**, add (type only the part after the `GP…_` prefix):
+   >
+   >    | Name | Value |
+   >    |---|---|
+   >    | `ACME_URL` | plain value: `https://acme.example.com` |
+   >    | `ACME_USERNAME` | plain value: the user id |
+   >    | `ACME_PASSWORD` | secret: `acme-password` |
+   >
+   >    Save.
+   > 5. Reply with the **group number** only. Do not paste any password here.
+
+3. When the number arrives, write every reference as `${env:GP<number>_<NAME>}`, validate, and
+   hand back the script with the same table, so the user can check the group holds every name.
+
+If the user already has a group, ask for its number and which variable names it holds, and list
+only the ones still missing.
+
 A script names what it needs and never holds a value:
 
 ```json
@@ -85,6 +121,10 @@ A script names what it needs and never holds a value:
   refused or unknown name fails the run at once and names the variable. The Orchestrator
   refuses when the script is not allowed to read the variable's group, when the name does not
   appear in the script, or when no variable has that name.
+- The values travel encrypted: the worker makes a new RSA 3072-bit key pair for every job (a
+  child job too) and the Orchestrator seals its answer for that key. Nothing in the script changes
+  for this. A worker or Orchestrator too old for it fails the run before the browser opens with
+  `PUBLIC_KEY_REQUIRED` or "sent the variables without encryption": update both.
 - Values that come from a secret live in the worker's memory for that run. Every log line, error
   message, output and result has them replaced by `●●●●`. Plain values are not masked.
 - **A secret cannot become an output.** A step with `storeAs` that would keep one (for example
