@@ -1,7 +1,7 @@
 # Runs one Tracto service inside a Windows Terminal tab. Started by start-demo.sh at the repository root:
 #   powershell -NoExit -File tracto\scripts\demo-tab.ps1 <name>
 # Names: database, orchestrator, sheet-service, orchestrator-ui, desktop-runtime, browser-runtime, terminal-runtime,
-#        designer, finance-service, finance-app
+#        designer, finance-mocks, finance-service, finance-app
 #
 # -Fresh (database tab only): clear the demo data first, with demo-tools\clear-demo-database.ps1 at the
 # repository root. That tool is separate from the application.
@@ -149,6 +149,13 @@ switch ($Name) {
         dotnet run --project desktop-runtime/src/Tracto.Desktop.Host --no-launch-profile -p:Platform=x64
     }
     'browser-runtime' {
+        # Files the scripts download go to Downloads, or to the finance proof of concept's portal
+        # folder (process B). Both are the worker's file roots unless BROWSER_FILE_ROOTS is set.
+        if (-not $env:BROWSER_FILE_ROOTS) {
+            $raw = Join-Path $tracto 'finance-poc\poc-data\donations\raw'
+            New-Item -ItemType Directory -Force $raw | Out-Null
+            $env:BROWSER_FILE_ROOTS = (Join-Path $env:USERPROFILE 'Downloads') + ';' + $raw
+        }
         Initialize-Tab (Join-Path $tracto 'browser-runtime\src\TractoRuntime.Browser.Host') 'dotnet run'
         Wait-Orchestrator
         Show-Starting 'dotnet run'
@@ -168,9 +175,17 @@ switch ($Name) {
         Show-Starting $cmd
         dotnet run --project designer/src/Tracto.Designer.App -p:Platform=x64
     }
+    'finance-mocks' {
+        # The dummy giving portals, bank API and donation system of process B (ports 5201-5205).
+        Initialize-Tab (Join-Path $tracto 'finance-poc\mock-systems') 'go run .'
+        if (-not (Wait-DatabaseOrStop)) { return }
+        Show-Starting 'go run .'
+        go run .
+    }
     'finance-service' {
         $svc = Join-Path $tracto 'finance-poc\finance-service'
         Initialize-Tab $svc 'go run .'
+        if (-not (Wait-DatabaseOrStop)) { return }
         Wait-Orchestrator
         Show-Starting 'go run .'
         go run .

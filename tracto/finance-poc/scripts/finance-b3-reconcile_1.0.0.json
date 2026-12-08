@@ -1,0 +1,27 @@
+{
+  "id": "finance-b3-reconcile",
+  "name": "Finance B3: Reconcile Portals, Donation System and Bank",
+  "version": "1.0.0",
+  "params": {
+    "month": "2026-10"
+  },
+  "segments": [
+    {
+      "name": "Reconcile the month",
+      "runtime": "desktop",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "http.post",
+          "description": "Ask the finance service to compare, for every payout holding a donation of the month (YYYY-MM; empty means last month), the portal's total with the donation system's total, and the payout's net amount with the bank statement. It writes the reconciliation report, replies with a message and logs each payout to this run.",
+          "parameters": {
+            "url": "http://127.0.0.1:5095/donations/reconcile/start",
+            "body": "{\"month\":\"${param.month}\"}",
+            "timeoutMs": "120000",
+            "storeAs": "b3"
+          }
+        }
+      ]
+    }
+  ]
+}

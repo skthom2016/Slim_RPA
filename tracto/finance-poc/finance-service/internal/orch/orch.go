@@ -79,6 +79,96 @@ func (c *Client) FindRunning(ctx context.Context, artifactID string) (string, er
 	return "", nil
 }
 
+// Submit queues a run of a published script and returns its run id. EventID makes a repeat of
+// the same request return the same run.
+func (c *Client) Submit(ctx context.Context, artifactID, version, eventID string, params map[string]string) (string, error) {
+	body := map[string]any{
+		"schemaVersion": "1", "scriptArtifactId": artifactID, "scriptVersion": version,
+		"triggerType": "Event", "params": params,
+	}
+	if eventID != "" {
+		body["eventId"] = eventID
+	}
+	var resp struct {
+		RunID string `json:"runId"`
+	}
+	if err := c.do(ctx, http.MethodPost, "/jobs", body, &resp); err != nil {
+		return "", err
+	}
+	if resp.RunID == "" {
+		return "", fmt.Errorf("the orchestrator accepted %s but returned no run id", artifactID)
+	}
+	return resp.RunID, nil
+}
+
+// Run is what the Orchestrator reports about a run: its state (upper case) and its outputs,
+// those of its segments included.
+type Run struct {
+	State   string
+	Outputs map[string]string
+}
+
+// Done reports whether the run will not change any more.
+func (r Run) Done() bool {
+	switch r.State {
+	case "SUCCEEDED", "FAILED", "CANCELLED", "TIMEDOUT", "UNKNOWN", "HANDEDOFF":
+		return true
+	}
+	return false
+}
+
+// Get reads a run.
+func (c *Client) Get(ctx context.Context, runID string) (Run, error) {
+	var resp struct {
+		State    string            `json:"state"`
+		Outputs  map[string]string `json:"outputs"`
+		Segments []struct {
+			Outputs map[string]string `json:"outputs"`
+		} `json:"segments"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/jobs/"+url.PathEscape(runID), nil, &resp); err != nil {
+		return Run{}, err
+	}
+	out := map[string]string{}
+	for _, s := range resp.Segments {
+		for k, v := range s.Outputs {
+			out[k] = v
+		}
+	}
+	for k, v := range resp.Outputs {
+		out[k] = v
+	}
+	return Run{State: strings.ToUpper(resp.State), Outputs: out}, nil
+}
+
+// Wait polls a run until it ends or ctx ends.
+func (c *Client) Wait(ctx context.Context, runID string, every time.Duration) (Run, error) {
+	for {
+		r, err := c.Get(ctx, runID)
+		if err == nil && r.Done() {
+			return r, nil
+		}
+		select {
+		case <-ctx.Done():
+			return r, fmt.Errorf("run %s did not finish in time (last state %s)", runID, r.State)
+		case <-time.After(every):
+		}
+	}
+}
+
+// FirstError returns the first error line logged for a run, or "".
+func (c *Client) FirstError(ctx context.Context, runID string) string {
+	var resp struct {
+		Logs []struct {
+			Message string `json:"message"`
+		} `json:"logs"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/admin/logs/"+url.PathEscape(runID)+"?level=Error", nil, &resp); err != nil || len(resp.Logs) == 0 {
+		return ""
+	}
+	return strings.TrimSpace(resp.Logs[0].Message)
+}
+
 // Log adds one line to a run's log. Level is "Info", "Warning" or "Error". A line that cannot be
 // stored is not worth failing a run for, so the error is only printed.
 func (c *Client) Log(runID, level, message string) {

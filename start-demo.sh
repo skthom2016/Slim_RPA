@@ -8,7 +8,7 @@
 #   ./start-demo.sh orchestrator-ui designer        several services, in the order given
 #
 # Services: database, orchestrator, sheet-service, orchestrator-ui, desktop-runtime, browser-runtime, terminal-runtime,
-# designer, finance-service, finance-app.
+# designer, finance-mocks, finance-service, finance-app.
 # Each tab also waits for what it depends on (the database, then the orchestrator) before it starts.
 #
 # To restart a service whose tab is still open, you do not need this script: stop it with Ctrl+C in its
@@ -17,8 +17,8 @@
 set -e
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
-SERVICES=(database orchestrator sheet-service orchestrator-ui desktop-runtime browser-runtime terminal-runtime designer finance-service finance-app)
-TITLES=("1 Database" "2 Orchestrator" "3 Sheet service" "4 Orchestrator UI" "5 Desktop runtime" "6 Browser runtime" "7 Terminal runtime" "8 Designer" "9 Finance service" "10 Finance app")
+SERVICES=(database orchestrator sheet-service orchestrator-ui desktop-runtime browser-runtime terminal-runtime designer finance-mocks finance-service finance-app)
+TITLES=("1 Database" "2 Orchestrator" "3 Sheet service" "4 Orchestrator UI" "5 Desktop runtime" "6 Browser runtime" "7 Terminal runtime" "8 Designer" "9 Finance mock systems" "10 Finance service" "11 Finance app")
 
 if [ "$1" = "-h" ] || [ "$1" = "--help" ]; then
   # Print the comment block at the top of this file.

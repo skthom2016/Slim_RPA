@@ -17,8 +17,10 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const A2_SCRIPT = 'finance-a2-payment-file';
 const TERMINAL = ['SUCCEEDED', 'FAILED', 'CANCELLED', 'TIMEDOUT', 'HANDEDOFF', 'UNKNOWN'];
 
-export function financeApi({ dataDir, seedDir, orchestratorUrl }) {
+export function financeApi({ dataDir, seedDir, orchestratorUrl, financeUrl, donsysUrl }) {
   const orch = String(orchestratorUrl || 'http://127.0.0.1:5080').replace(/\/+$/, '');
+  const fin = String(financeUrl || 'http://127.0.0.1:5095').replace(/\/+$/, '');
+  const donsys = String(donsysUrl || 'http://127.0.0.1:5205').replace(/\/+$/, '');
   const orchCall = async (method, pathname, payload) => {
     let res;
     try {
@@ -136,6 +138,22 @@ export function financeApi({ dataDir, seedDir, orchestratorUrl }) {
     req.on('error', reject);
   });
 
+  // Passes a GET on to another system and its answer back.
+  async function relay(res, target, system, raw = false) {
+    let r;
+    try {
+      r = await fetch(target, { signal: AbortSignal.timeout(15000) });
+    } catch {
+      return send(res, 502, { error: `${system} is not running.` });
+    }
+    res.statusCode = r.status;
+    for (const h of ['content-type', 'content-disposition']) {
+      if (r.headers.get(h)) res.setHeader(h, r.headers.get(h));
+    }
+    if (!raw && !r.headers.get('content-type')) res.setHeader('Content-Type', 'application/json');
+    res.end(Buffer.from(await r.arrayBuffer()));
+  }
+
   async function handle(req, res) {
     const url = new URL(req.url, 'http://localhost');
     const parts = url.pathname.replace(/^\/api\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
@@ -242,9 +260,33 @@ export function financeApi({ dataDir, seedDir, orchestratorUrl }) {
       return send(res, 200, { runId: parts[1], state, done: TERMINAL.includes(state), message: found || '' });
     }
 
+    // Donations (process B): the donation system's records, what NeeliRPA collected, and the
+    // reconciliation reports. The data stays in those systems; this only relays it.
+    if (m === 'GET' && parts[0] === 'donations') {
+      if (parts[1] === 'system') return relay(res, donsys + '/api/donations', 'The donation system');
+      if (parts[1] === 'collected') return relay(res, fin + '/donations/collected', 'The finance service');
+      if (parts[1] === 'reconciliation') {
+        return relay(res, fin + '/donations/reconciliation?month=' + encodeURIComponent(url.searchParams.get('month') || ''), 'The finance service');
+      }
+      if (parts[1] === 'files' && parts.length === 4 && SAFE_ID.test(parts[3])) {
+        const q = url.searchParams.get('download') ? '?download=1' : '';
+        return relay(res, `${fin}/donations/files/${encodeURIComponent(parts[2])}/${encodeURIComponent(parts[3])}${q}`, 'The finance service', true);
+      }
+    }
+
     if (m === 'POST' && parts[0] === 'reset') {
       reset();
-      return send(res, 200, { message: 'Demo data reset: folders emptied, seeded claims restored.' });
+      // Process B's systems are reset too, when they are running.
+      const extra = [];
+      for (const [name, u] of [['donation portals, bank and donation system', donsys + '/api/reset'], ['collected donations', fin + '/donations/reset']]) {
+        try {
+          const r = await fetch(u, { method: 'POST', signal: AbortSignal.timeout(10000) });
+          extra.push(r.ok ? `${name} reset` : `${name} NOT reset (${r.status})`);
+        } catch {
+          extra.push(`${name} not reset (not running)`);
+        }
+      }
+      return send(res, 200, { message: 'Demo data reset: folders emptied, seeded claims restored; ' + extra.join('; ') + '.' });
     }
 
     return send(res, 404, { error: 'Not found.' });

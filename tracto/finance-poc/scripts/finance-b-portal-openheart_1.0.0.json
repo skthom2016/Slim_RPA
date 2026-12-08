@@ -1,0 +1,49 @@
+{
+  "id": "finance-b-portal-openheart",
+  "name": "Finance B: OpenHeart donation and payout exports",
+  "version": "1.0.0",
+  "params": {
+    "from": "2026-10-01",
+    "to": "2026-11-30",
+    "folder": ""
+  },
+  "segments": [
+    {
+      "name": "Log in to OpenHeart and export both reports",
+      "runtime": "browser",
+      "mode": "headed",
+      "steps": [
+        { "stepNumber": 1, "action": "navigate", "description": "Open the OpenHeart log-in page",
+          "parameters": { "url": "${env:GP102_OPENHEART_URL}" } },
+        { "stepNumber": 2, "action": "fill", "description": "Enter the email kept in NeeliRPA",
+          "parameters": { "label": "Email", "value": "${env:GP102_OPENHEART_USERNAME}" } },
+        { "stepNumber": 3, "action": "fill", "description": "Enter the password kept as a secret in NeeliRPA",
+          "parameters": { "label": "Password", "value": "${env:GP102_OPENHEART_PASSWORD}" } },
+        { "stepNumber": 4, "action": "click", "description": "Log in",
+          "parameters": { "role": "button", "name": "Log in" } },
+        { "stepNumber": 5, "action": "wait", "description": "The dashboard shows only after a successful log-in",
+          "parameters": { "role": "heading", "name": "Dashboard", "timeoutMs": "15000" } },
+        { "stepNumber": 6, "action": "click", "description": "Open Exports",
+          "parameters": { "role": "link", "name": "Exports" } },
+        { "stepNumber": 7, "action": "wait", "description": "Wait for the Exports page",
+          "parameters": { "role": "heading", "name": "Exports", "timeoutMs": "15000" } },
+        { "stepNumber": 8, "action": "fill", "description": "Report period: start",
+          "parameters": { "label": "Start date", "value": "${param.from}" } },
+        { "stepNumber": 9, "action": "fill", "description": "Report period: end",
+          "parameters": { "label": "End date", "value": "${param.to}" } },
+        { "stepNumber": 10, "action": "select", "description": "Choose the donations report",
+          "parameters": { "label": "Report", "value": "donations" } },
+        { "stepNumber": 11, "action": "download", "description": "Export the donations",
+          "parameters": { "role": "button", "name": "Export", "folder": "${param.folder}",
+                          "contentType": "text/csv", "timeoutMs": "60000", "storeAs": "donations" } },
+        { "stepNumber": 12, "action": "select", "description": "Choose the payouts report",
+          "parameters": { "label": "Report", "value": "payouts" } },
+        { "stepNumber": 13, "action": "download", "description": "Export the payouts",
+          "parameters": { "role": "button", "name": "Export", "folder": "${param.folder}",
+                          "contentType": "text/csv", "timeoutMs": "60000", "storeAs": "payouts" } },
+        { "stepNumber": 14, "action": "click", "description": "Sign out",
+          "parameters": { "role": "button", "name": "Sign out" } }
+      ]
+    }
+  ]
+}

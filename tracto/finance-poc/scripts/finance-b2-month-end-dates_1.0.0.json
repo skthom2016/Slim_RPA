@@ -1,0 +1,27 @@
+{
+  "id": "finance-b2-month-end-dates",
+  "name": "Finance B2: Month-end Settlement Dates",
+  "version": "1.0.0",
+  "params": {
+    "month": "2026-10"
+  },
+  "segments": [
+    {
+      "name": "Correct the month's donation dates to their settlement dates",
+      "runtime": "desktop",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "http.post",
+          "description": "Ask the finance service to change the date of every donation made in the month (YYYY-MM; empty means last month) to the day its portal payout was settled, in the donation system, in bulk. It replies with a message and logs each donation to this run.",
+          "parameters": {
+            "url": "http://127.0.0.1:5095/donations/month-end/start",
+            "body": "{\"month\":\"${param.month}\"}",
+            "timeoutMs": "120000",
+            "storeAs": "b2"
+          }
+        }
+      ]
+    }
+  ]
+}

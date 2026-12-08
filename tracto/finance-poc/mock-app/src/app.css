@@ -72,3 +72,8 @@ pre.file { background: #10202f; color: #d7e3ef; padding: 12px 14px; border-radiu
 .signin-card label { display: flex; flex-direction: column; gap: 4px; color: #4a5768; }
 .payrun { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 12px; background: #f3f6fa; border: 1px solid #dde2e9; border-radius: 6px; }
 .payrun select { margin-left: 6px; }
+tr.attention td { background: #fff6e5; }
+.error-text { color: #b42318; }
+h3 { margin: 18px 0 8px; font-size: 15px; }
+tfoot td { font-weight: 600; border-top: 1px solid #dde2e9; }
+.payrun .spacer { flex: 1; }

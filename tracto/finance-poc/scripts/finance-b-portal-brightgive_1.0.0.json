@@ -1,0 +1,41 @@
+{
+  "id": "finance-b-portal-brightgive",
+  "name": "Finance B: BrightGive donation and payout reports",
+  "version": "1.0.0",
+  "params": {
+    "from": "2026-10-01",
+    "to": "2026-11-30",
+    "folder": ""
+  },
+  "segments": [
+    {
+      "name": "Sign in to BrightGive and download both reports",
+      "runtime": "browser",
+      "mode": "headed",
+      "steps": [
+        { "stepNumber": 1, "action": "navigate", "description": "Open the BrightGive sign-in page",
+          "parameters": { "url": "${env:GP102_BRIGHTGIVE_URL}" } },
+        { "stepNumber": 2, "action": "fill", "description": "Enter the user ID kept in NeeliRPA",
+          "parameters": { "label": "User ID", "value": "${env:GP102_BRIGHTGIVE_USERNAME}" } },
+        { "stepNumber": 3, "action": "fill", "description": "Enter the password kept as a secret in NeeliRPA",
+          "parameters": { "label": "Password", "value": "${env:GP102_BRIGHTGIVE_PASSWORD}" } },
+        { "stepNumber": 4, "action": "click", "description": "Sign in",
+          "parameters": { "role": "button", "name": "Sign in" } },
+        { "stepNumber": 5, "action": "wait", "description": "The Reports page shows only after a successful sign-in",
+          "parameters": { "role": "heading", "name": "Reports", "timeoutMs": "15000" } },
+        { "stepNumber": 6, "action": "fill", "description": "Report period: from",
+          "parameters": { "label": "From", "value": "${param.from}" } },
+        { "stepNumber": 7, "action": "fill", "description": "Report period: to",
+          "parameters": { "label": "To", "value": "${param.to}" } },
+        { "stepNumber": 8, "action": "download", "description": "Download the donation report",
+          "parameters": { "role": "button", "name": "Download donations", "folder": "${param.folder}",
+                          "contentType": "text/csv", "timeoutMs": "60000", "storeAs": "donations" } },
+        { "stepNumber": 9, "action": "download", "description": "Download the payout report",
+          "parameters": { "role": "button", "name": "Download payouts", "folder": "${param.folder}",
+                          "contentType": "text/csv", "timeoutMs": "60000", "storeAs": "payouts" } },
+        { "stepNumber": 10, "action": "click", "description": "Sign out",
+          "parameters": { "role": "button", "name": "Sign out" } }
+      ]
+    }
+  ]
+}

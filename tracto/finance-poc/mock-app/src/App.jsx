@@ -448,6 +448,139 @@ function PaymentsPage() {
 
 // ---------- shell ----------
 
+// ---------- donations (process B) ----------
+
+const shortDate = (d) => (d ? new Date(d + 'T00:00:00').toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' }) : '');
+
+function DonationSystemTab() {
+  const load = useCallback(() => api('/donations/system'), []);
+  const [data, , error] = usePoll(load);
+  if (error) return <p className="error-text">{error}</p>;
+  const list = data?.donations || [];
+  return (
+    <>
+      <p className="muted">The donation management system. NeeliRPA loads portal donations through its API and corrects their dates at month end.</p>
+      {list.length === 0 ? <p className="muted">No donations.</p> : (
+        <table className="grid">
+          <thead><tr><th>#</th><th>Donor</th><th className="num">Amount</th><th>Date</th><th>Source</th><th>Portal reference</th></tr></thead>
+          <tbody>
+            {list.map((d) => (
+              <tr key={d.id} data-testid={`donsys-${d.id}`}>
+                <td>{d.id}</td>
+                <td>{d.donor}</td>
+                <td className="num">{d.amount}</td>
+                <td>{shortDate(d.date)}{d.originalDate && <span className="muted small"> (was {shortDate(d.originalDate)})</span>}</td>
+                <td>{d.source}</td>
+                <td>{d.externalRef || ''}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot><tr><td colSpan={2}>{list.length} donation(s)</td><td className="num">{money(list.reduce((t, d) => t + Number(d.amount), 0))}</td><td colSpan={3} /></tr></tfoot>
+        </table>
+      )}
+    </>
+  );
+}
+
+const LOAD_LABEL = { new: 'Not loaded yet', loaded: 'Loaded', existed: 'Already there', rejected: 'Refused' };
+
+function CollectedTab() {
+  const load = useCallback(() => api('/donations/collected'), []);
+  const [data, , error] = usePoll(load);
+  if (error) return <p className="error-text">{error}</p>;
+  const v = data || { donations: [], files: [], merged: [] };
+  return (
+    <>
+      <h3>Files from the last collection</h3>
+      {v.files.length === 0 ? <p className="muted">Nothing collected yet. Run Finance B1 in NeeliRPA.</p> : (
+        <table className="grid">
+          <thead><tr><th>Portal</th><th>Report</th><th>File</th><th className="num">Rows</th></tr></thead>
+          <tbody>{v.files.map((f) => <tr key={f.path}><td>{f.portal}</td><td>{f.kind}</td><td className="small">{f.file}</td><td className="num">{f.rows}</td></tr>)}</tbody>
+        </table>
+      )}
+      {v.merged.length > 0 && (
+        <p>Merged file:{' '}
+          {v.merged.map((m) => (
+            <span key={m}>{m} <a href={`/api/donations/files/merged/${m}`} target="_blank" rel="noreferrer">Open</a> · <a href={`/api/donations/files/merged/${m}?download=1`}>Download</a>{' '}</span>
+          ))}
+        </p>
+      )}
+      <h3>Donations collected from the portals <span className="count">{v.donations.length}</span></h3>
+      {v.donations.length > 0 && (
+        <table className="grid">
+          <thead><tr><th>Portal</th><th>Transaction</th><th>Donor</th><th className="num">Amount</th><th className="num">Fee</th><th>Donated on</th><th>Payout</th><th>Settled on</th><th>Donation system</th><th>Date corrected to</th></tr></thead>
+          <tbody>
+            {v.donations.map((d) => (
+              <tr key={d.portal + d.txn} className={d.loadNote ? 'attention' : ''}>
+                <td>{d.portal}</td><td>{d.txn}</td><td>{d.donor}</td>
+                <td className="num">{d.amount}</td><td className="num">{d.fee}</td>
+                <td>{shortDate(d.donatedOn)}</td><td>{d.payout}</td><td>{shortDate(d.settledOn)}</td>
+                <td>{LOAD_LABEL[d.loadStatus] || d.loadStatus}{d.systemId ? ` #${d.systemId}` : ''}{d.loadNote && <div className="small">{d.loadNote}</div>}</td>
+                <td>{shortDate(d.redatedTo)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </>
+  );
+}
+
+function ReconciliationTab() {
+  const loadList = useCallback(() => api('/donations/collected'), []);
+  const [data] = usePoll(loadList, 5000);
+  const months = data?.reports || [];
+  const [month, setMonth] = useState('');
+  const chosen = months.includes(month) ? month : months[0] || '';
+  const loadReport = useCallback(() => (chosen ? api(`/donations/reconciliation?month=${chosen}`) : Promise.resolve(null)), [chosen]);
+  const [rep] = usePoll(loadReport, 5000);
+  if (!chosen) return <p className="muted">No reconciliation report yet. Run Finance B3 in NeeliRPA.</p>;
+  const file = `reconciliation_${chosen}.csv`;
+  return (
+    <>
+      <div className="payrun">
+        <label>Month{' '}
+          <select value={chosen} onChange={(e) => setMonth(e.target.value)}>{months.map((m) => <option key={m} value={m}>{m}</option>)}</select>
+        </label>
+        {rep && <span><b>{rep.matched}</b> matched · <b className={rep.needsAttention ? 'error-text' : ''}>{rep.needsAttention}</b> need attention · made {when(rep.generatedAt)}</span>}
+        <span className="spacer" />
+        <a href={`/api/donations/files/reconciliation/${file}`} target="_blank" rel="noreferrer">Open CSV</a>
+        <a href={`/api/donations/files/reconciliation/${file}?download=1`}>Download</a>
+      </div>
+      {rep && (
+        <table className="grid">
+          <thead><tr><th>Portal</th><th>Payout</th><th>Paid on</th><th className="num">Portal total</th><th className="num">Donation system</th><th>Portal vs system</th><th className="num">Payout net</th><th className="num">Bank</th><th>Payout vs bank</th><th>Notes</th></tr></thead>
+          <tbody>
+            {rep.rows.map((r) => (
+              <tr key={r.portal + r.payout} className={r.needsAttention ? 'attention' : ''}>
+                <td>{r.portal}</td><td>{r.payout}</td><td>{shortDate(r.paidOn)}</td>
+                <td className="num">{r.portalTotal}</td><td className="num">{r.systemTotal}</td><td>{r.systemCheck}</td>
+                <td className="num">{r.payoutNet}</td><td className="num">{r.bankAmount}{r.bankDate && <div className="small muted">{shortDate(r.bankDate)}</div>}</td>
+                <td>{r.bankCheck}</td><td className="small">{r.notes}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </>
+  );
+}
+
+function DonationsPage() {
+  const [tab, setTab] = useState('system');
+  const tabs = [['system', 'Donation system'], ['collected', 'Collected by NeeliRPA'], ['reconciliation', 'Reconciliation']];
+  return (
+    <div className="card">
+      <div className="tabs">
+        {tabs.map(([k, label]) => <button key={k} className={tab === k ? 'tab active' : 'tab'} onClick={() => setTab(k)}>{label}</button>)}
+      </div>
+      {tab === 'system' && <DonationSystemTab />}
+      {tab === 'collected' && <CollectedTab />}
+      {tab === 'reconciliation' && <ReconciliationTab />}
+    </div>
+  );
+}
+
 export default function App() {
   const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('financePocUser') || 'null'));
   const [reference, setReference] = useState(null);
@@ -479,7 +612,7 @@ export default function App() {
   if (!user) return <SignIn reference={reference} onSignIn={signIn} />;
 
   const officer = user.role === 'Finance Officer';
-  const pages = officer ? [['claims', 'Claims'], ['bills', 'Bills'], ['payments', 'Payments']] : [['claims', 'Claims']];
+  const pages = officer ? [['claims', 'Claims'], ['bills', 'Bills'], ['payments', 'Payments'], ['donations', 'Donations']] : [['claims', 'Claims']];
 
   return (
     <div className="app">
@@ -493,7 +626,7 @@ export default function App() {
         <span className="spacer" />
         {officer && (confirmReset ? (
           <span className="confirm">
-            Empty every folder and restore the seed claims?
+            Empty every folder, restore the seed claims and reset the donation systems?
             <button className="danger" onClick={reset}>Yes, reset</button>
             <button onClick={() => setConfirmReset(false)}>Cancel</button>
           </span>
@@ -506,6 +639,7 @@ export default function App() {
         {page === 'claims' && <ClaimsPage user={user} reference={reference} notify={notify} />}
         {page === 'bills' && officer && <BillsPage notify={notify} />}
         {page === 'payments' && officer && <PaymentsPage />}
+        {page === 'donations' && officer && <DonationsPage />}
       </main>
     </div>
   );

@@ -1,0 +1,28 @@
+{
+  "id": "finance-b1-collect-donations",
+  "name": "Finance B1: Collect Online Donations",
+  "version": "1.0.0",
+  "params": {
+    "from": "2026-10-01",
+    "to": "2026-11-30"
+  },
+  "segments": [
+    {
+      "name": "Collect from the giving portals and load the new donations",
+      "runtime": "desktop",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "http.post",
+          "description": "Ask the finance service to collect from each giving portal: it starts one browser script per portal (sign in with the credentials kept in NeeliRPA, download the donation and payout reports), merges the files into one format and loads the new donations into the donation system. Empty from/to means the first day of last month to today. It replies with a message and logs each portal and donation to this run.",
+          "parameters": {
+            "url": "http://127.0.0.1:5095/donations/collect/start",
+            "body": "{\"from\":\"${param.from}\",\"to\":\"${param.to}\"}",
+            "timeoutMs": "600000",
+            "storeAs": "b1"
+          }
+        }
+      ]
+    }
+  ]
+}
