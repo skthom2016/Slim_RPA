@@ -8,9 +8,9 @@ namespace Tracto.TerminalRuntime.Application.Stdin;
 ///
 /// Contract (TER-US-012 AC-1, AC-5):
 /// <list type="bullet">
-///   <item>The <paramref name="value"/> parameter is NEVER echoed to any log, journal entry,
+///   <item>The <c>value</c> parameter is NEVER echoed to any log, journal entry,
 ///         evidence field, or Orchestrator payload (CEC invariant #4).</item>
-///   <item>If <paramref name="value"/> exceeds <see cref="StdinPolicy.MaxBytes"/> bytes when
+///   <item>If <c>value</c> exceeds <see cref="StdinPolicy.MaxBytes"/> bytes when
 ///         UTF-8-encoded, the write is rejected before touching the stream and returns
 ///         <c>errorCategory=VALIDATION, detailCode=terminal.stdinSizeExceeded</c>.</item>
 ///   <item>If the target process has already exited (pipe is closed), returns

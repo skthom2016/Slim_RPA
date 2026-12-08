@@ -1,7 +1,7 @@
 namespace Tracto.TerminalRuntime.Application.Wsl;
 
 /// <summary>
-/// Success payload returned by <see cref="IWslCommandValidator.ValidateAsync"/>.
+/// Success payload returned by <see cref="IWslCommandValidator.Validate"/>.
 /// Contains the fully-constructed argument list ready to be handed to <c>wsl.exe</c>.
 /// No plaintext secrets are included (CEC invariant #4).
 /// </summary>

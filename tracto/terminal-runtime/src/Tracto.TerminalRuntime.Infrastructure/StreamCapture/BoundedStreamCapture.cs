@@ -332,7 +332,7 @@ public sealed class BoundedStreamCapture : IStreamCapture
     /// <summary>
     /// Returns how many chars starting at <paramref name="offset"/> can be taken
     /// from <paramref name="text"/> such that the encoded byte length ≤ <paramref name="maxBytes"/>.
-    /// Uses binary search; O(log n) calls to <see cref="Encoding.GetByteCount"/>.
+    /// Uses binary search; O(log n) calls to <see cref="Encoding.GetByteCount(System.ReadOnlySpan{char})"/>.
     /// </summary>
     private static int FindCharCountForByteLimit(
         string text, int offset, int maxBytes, Encoding encoding)
