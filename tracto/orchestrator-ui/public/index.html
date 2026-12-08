@@ -420,23 +420,93 @@
         <label for="sched-version">Version</label>
         <select id="sched-version"></select>
       </div>
-      <div class="form-row form-full">
+      <div class="form-row">
         <label for="sched-kind">Runs</label>
         <select id="sched-kind">
-          <option value="repeat">Repeatedly, on a cron timetable</option>
-          <option value="once">Once, at a date and time</option>
+          <option value="once">Once</option>
+          <option value="minutes">Every few minutes</option>
+          <option value="hourly">Hourly</option>
+          <option value="daily">Daily</option>
+          <option value="weekly">Weekly</option>
+          <option value="monthly">Monthly</option>
+          <option value="yearly">Yearly</option>
+          <option value="cron">Advanced (cron expression)</option>
         </select>
       </div>
-      <div class="form-row form-full" id="sched-once-row" style="display:none">
+      <div class="form-row" id="sched-once-row" style="display:none">
         <label for="sched-once">Date and time</label>
         <input type="datetime-local" id="sched-once" step="60">
-        <div class="form-hint">Read in the time zone below. The schedule runs once at this time and then switches itself off.</div>
+        <div class="form-hint">Runs once at this time, then switches itself off.</div>
       </div>
-      <div class="form-row form-full" id="sched-cron-row">
-        <label for="sched-cron">Schedule (cron)</label>
+      <div class="form-row" id="sched-min-row" style="display:none">
+        <label for="sched-min-every">Every</label>
+        <select id="sched-min-every">
+          <option value="1">1 minute</option>
+          <option value="2">2 minutes</option>
+          <option value="5">5 minutes</option>
+          <option value="10">10 minutes</option>
+          <option value="15">15 minutes</option>
+          <option value="20">20 minutes</option>
+          <option value="30">30 minutes</option>
+        </select>
+      </div>
+      <div class="form-row" id="sched-hour-row" style="display:none">
+        <label for="sched-hour-every">Every</label>
+        <div class="inline-fields">
+          <select id="sched-hour-every">
+            <option value="1">1 hour</option>
+            <option value="2">2 hours</option>
+            <option value="3">3 hours</option>
+            <option value="4">4 hours</option>
+            <option value="6">6 hours</option>
+            <option value="8">8 hours</option>
+            <option value="12">12 hours</option>
+          </select>
+          <span>at minute</span>
+          <input type="number" id="sched-hour-minute" min="0" max="59" value="0">
+        </div>
+      </div>
+      <div class="form-row" id="sched-daily-row" style="display:none">
+        <label for="sched-daily-days">On</label>
+        <select id="sched-daily-days">
+          <option value="all">Every day</option>
+          <option value="weekdays">Monday to Friday</option>
+        </select>
+      </div>
+      <div class="form-row form-full" id="sched-week-row" style="display:none">
+        <label>On these days</label>
+        <div class="day-picks" id="sched-week-days">
+          <label class="day-pick"><input type="checkbox" value="1"> Mon</label>
+          <label class="day-pick"><input type="checkbox" value="2"> Tue</label>
+          <label class="day-pick"><input type="checkbox" value="3"> Wed</label>
+          <label class="day-pick"><input type="checkbox" value="4"> Thu</label>
+          <label class="day-pick"><input type="checkbox" value="5"> Fri</label>
+          <label class="day-pick"><input type="checkbox" value="6"> Sat</label>
+          <label class="day-pick"><input type="checkbox" value="0"> Sun</label>
+        </div>
+      </div>
+      <div class="form-row" id="sched-month-row" style="display:none">
+        <label for="sched-month">Month</label>
+        <select id="sched-month"></select>
+      </div>
+      <div class="form-row" id="sched-day-row" style="display:none">
+        <label for="sched-day">Day of the month</label>
+        <select id="sched-day"></select>
+        <div class="form-hint" id="sched-day-hint"></div>
+      </div>
+      <div class="form-row" id="sched-time-row" style="display:none">
+        <label for="sched-time">At</label>
+        <input type="time" id="sched-time" value="09:00" step="60">
+      </div>
+      <div class="form-row form-full" id="sched-cron-row" style="display:none">
+        <label for="sched-cron">Cron expression</label>
         <input type="text" id="sched-cron" placeholder="0 8 * * 1-5" spellcheck="false" autocomplete="off">
-        <div class="form-hint">Five fields: minute, hour, day of month, month, day of week, read in the time zone below.
+        <div class="form-hint">Five fields: minute, hour, day of month, month, day of week.
           <code>0 8 * * 1-5</code> is 08:00 on weekdays; <code>*/15 * * * *</code> is every 15 minutes.</div>
+      </div>
+      <div class="form-row form-full sched-summary-row">
+        <div class="sched-summary" id="sched-summary"></div>
+        <div class="sched-sub" id="sched-preview"></div>
       </div>
       <div class="form-row">
         <label for="sched-zone">Time zone</label>
