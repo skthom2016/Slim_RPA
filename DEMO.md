@@ -1,6 +1,6 @@
 # Running the Tracto demo
 
-Created: 2026-11-25 | Last updated: 2026-12-07
+Created: 2026-11-25 | Last updated: 2026-12-08
 
 `start-demo.sh` opens one Windows Terminal window with a tab for each service. This guide takes a fresh clone to a running demo. Every step is a command, so a person or an AI assistant can follow it from top to bottom.
 
@@ -88,14 +88,26 @@ TRACTO_SECRET_KEY=<the generated value>
 
 ### 4. The database schema
 
-There is nothing to run by hand. Each service creates its own schema and tables when it starts, from migration files in the repository:
+Two schemas hold every table. Each service also creates its own when it starts, from its migration files:
 
-| Schema | Created by | Migration file |
+| Schema | Used by | Migration files |
 |---|---|---|
-| `orchestrator` | orchestrator | `tracto/orchestrator-go/internal/db/migrations/001_initial.sql` |
-| `sheets` | sheet service | `tracto/sheet-service/internal/pg/migrations/sheets/001_initial.sql` |
+| `orchestrator` | orchestrator | `tracto/orchestrator-go/internal/db/migrations/` |
+| `sheets` | sheet service | `tracto/sheet-service/internal/pg/migrations/sheets/` |
 
-`tracto/docs/migration-sqlite-to-postgres/schema.sql` is a single readable copy of both. The tables are in the `orchestrator` and `sheets` schemas, not in `public`, so look there when you open the database.
+To create every table up front instead, run `tracto/db/tracto-schema.sql` once on the new, empty database (from the repository root):
+
+```powershell
+docker cp tracto/db/tracto-schema.sql tracto-postgres:/tmp/tracto-schema.sql
+docker exec tracto-postgres psql -U tracto -d tracto -v ON_ERROR_STOP=1 -f /tmp/tracto-schema.sql
+```
+
+- It creates both schemas with all their tables and records the migrations as applied, so the services start on it without changing anything.
+- It holds no data: no scripts, runs, schedules, users, secrets, groups, variables or Microsoft sign-in. Secrets, groups and variables are added on the Orchestrator UI's **Secrets** and **Groups** pages. On its first start the Orchestrator creates the user `admin`.
+- It runs as one transaction and refuses a database that already has the tables.
+- After a new migration is added, rebuild it with `node tracto/db/build-schema-sql.js`.
+
+The tables are in the `orchestrator` and `sheets` schemas, not in `public`, so look there when you open the database.
 
 ### 5. Point the demo flows at your clone
 
