@@ -85,7 +85,38 @@ $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create
 In `sheet-service\.env`, set `TRACTO_SECRET_KEY` (32 random bytes, base64; the same command works).
 Keep both keys out of the repository. A key you lose cannot be recovered.
 
-## 5. Start the services
+## 5. Start everything with one command (recommended)
+
+After steps 1 to 4 (the database container created once, and both `.env` files made), the starter
+script opens one Windows Terminal window with a tab for every service, in the right order. Each tab
+waits for what it depends on (the database, then the Orchestrator) before it starts. From the
+**repository root** (the folder that holds `start-demo.sh`), in Git Bash:
+
+```bash
+./start-demo.sh
+```
+
+It first asks what to do with saved data. Press `1` (or wait 60 seconds) to keep everything; the
+other choices clear data, so leave them alone on a first run. Windows Terminal (`wt.exe`, from the
+Microsoft Store) must be installed.
+
+The tabs are: 1 Database, 2 Orchestrator, 3 Sheet service, 4 Orchestrator UI, 5 Desktop runtime,
+6 Browser runtime, 7 Terminal runtime, 8 Designer. Then open http://localhost:4000.
+
+To start or restart only some of them:
+
+```bash
+./start-demo.sh orchestrator sheet-service
+```
+
+The names are `database`, `orchestrator`, `sheet-service`, `orchestrator-ui`, `desktop-runtime`,
+`browser-runtime`, `terminal-runtime`, `designer`. If a tab is still open, press Ctrl+C in it, then
+the Up arrow and Enter.
+
+If you use the starter, skip sections 6 and 7 and go to section 8. They are the same services, started
+by hand, one terminal each.
+
+## 6. Start the services by hand
 
 One terminal each, in this order.
 
@@ -115,7 +146,7 @@ Use `go run .`, not a built `.exe`: antivirus often blocks a freshly built execu
 On the first start with no users, the Orchestrator creates the user `admin` with the password
 `Admin@123#`. Sign in at http://localhost:4000 and change it on the **Change password** page.
 
-## 6. Start the workers
+## 7. Start the workers by hand
 
 The worker that runs a script depends on its segment: `desktop`, `browser` or `terminal`. Start
 the ones you need, each in its own terminal, from `tracto`:
@@ -129,7 +160,7 @@ dotnet run --project terminal-runtime/src/Tracto.TerminalRuntime.Host
 The browser worker downloads its Chromium on first start. To sign a browser profile in by hand
 once, run `dotnet run -- --login <profile> <url>` from the browser host folder.
 
-## 7. Try the ACME invoice demo
+## 8. Try the ACME invoice demo
 
 The demo in `demo/acmev2-login/` reads invoice numbers from an Excel sheet, signs in to the ACME
 test site, searches each invoice and writes the result back into the same row.
@@ -153,7 +184,7 @@ test site, searches each invoice and writes the result back into the same row.
 5. Each row gets `Done`, or `Failed` with the reason in `Message`. Run the main job again to retry
    only the rows that are not `Done`.
 
-## 8. Everyday commands
+## 9. Everyday commands
 
 ```powershell
 docker compose stop postgres           # stop the database, keep the data
