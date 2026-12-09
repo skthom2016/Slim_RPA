@@ -118,6 +118,23 @@ Every runtime in the flow needs a worker running. Without a terminal worker the 
 `RUNNING` and its terminal segment stays `QUEUED`. `./start-demo.sh` starts one;
 `./start-demo.sh terminal-runtime` adds one to a running demo.
 
+## Loops and conditions: a main job calls an API, the API runs the child
+
+A terminal script is a straight line: no loop, no `if`, no retry, and one will never be added.
+**Repeating for each item** (rows of a sheet, files in a folder, records from an API) and **choosing
+between two actions** (if this value, run that) are done outside the script:
+
+- Write a **child script** for one item. The item arrives as `${param.<name>}` and results leave
+  as `storeAs` outputs.
+- Write a short **main job** (a desktop script with one `http.post`) that calls a Go API and ends at
+  once. The API does the loop (`/process/start`: one child run per sheet row, in order, results
+  written back into the row with `Status` and `Message`) or the condition (it checks the values and
+  queues the appropriate child). No job waits for another job; only Go waits.
+- If no API reads the kind of source the task needs, or no branch API exists yet, say so plainly and
+  create the API first. Never copy steps N times and never put a comparison in a script.
+
+Read `references/loops-and-conditions.md` before writing anything that repeats or branches.
+
 ## Registered commands
 
 When the worker sets `RegisteredOnly`, a step runs only commands an administrator registered
@@ -135,6 +152,8 @@ When the worker sets `RegisteredOnly`, a step runs only commands an administrato
 
 - `references/credentials.md`: secrets, groups and variables: where they live, how the user
   creates them (with a checklist to hand over), and how a command uses them without exposing them.
+- `references/loops-and-conditions.md`: how a loop ("for each row") and a decision ("if this, run
+  that") are done: a main job calls a Go API, the API loops or checks the condition and runs the child.
 - `scripts/validate.js`: offline validator (needs only Node). It runs the desktop skill's
   validator, which holds the terminal checks.
 - `references/templates/docker-check.json`: Docker is up and a named container is running.
