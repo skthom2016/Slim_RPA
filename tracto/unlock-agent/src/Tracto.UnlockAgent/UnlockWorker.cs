@@ -25,6 +25,7 @@ public sealed class UnlockWorker(
         log.LogInformation("Unlock service started for worker {Worker}, Orchestrator {Url}", _o.WorkerId, _o.OrchestratorUrl);
         RequestKey? key = null;
         var lastIdleReport = DateTime.MinValue;
+        var lastState = "";
         try
         {
             while (!ct.IsCancellationRequested)
@@ -37,7 +38,9 @@ public sealed class UnlockWorker(
                     {
                         key?.Dispose();
                         key = null;
-                        if (DateTime.UtcNow - lastIdleReport >= TimeSpan.FromSeconds(_o.IdleReportSeconds))
+                        // A change of state (the screen was just unlocked) is reported at once; otherwise a
+                        // steady state is repeated now and then so the Orchestrator knows the service is alive.
+                        if (state != lastState || DateTime.UtcNow - lastIdleReport >= TimeSpan.FromSeconds(_o.IdleReportSeconds))
                         {
                             await orchestrator.PollAsync(state, "", ct).ConfigureAwait(false);
                             lastIdleReport = DateTime.UtcNow;
@@ -55,6 +58,7 @@ public sealed class UnlockWorker(
                             lastIdleReport = DateTime.MinValue;
                         }
                     }
+                    lastState = state; // only after the report went through, so a failed one is retried
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {

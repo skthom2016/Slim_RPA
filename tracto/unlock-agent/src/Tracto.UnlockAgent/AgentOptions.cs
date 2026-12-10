@@ -21,7 +21,7 @@ public sealed class AgentOptions
     public int PollSeconds { get; set; } = 4;
 
     /// <summary>Seconds between reports of an unlocked session.</summary>
-    public int IdleReportSeconds { get; set; } = 20;
+    public int IdleReportSeconds { get; set; } = 10;
 
     /// <summary>Seconds to wait for the sign-in extension to take the credentials.</summary>
     public int DeliverSeconds { get; set; } = 20;

@@ -133,4 +133,30 @@ public class UnlockWorkerTests
     [InlineData(0, -1, "noninteractive")]
     public void Session_state_words(int connectState, int flags, string expected) =>
         WtsSessionProbe.Classify(connectState, flags).Should().Be(expected);
+
+    private sealed class RecordingOrchestrator : IOrchestratorClient
+    {
+        public readonly List<string> States = new();
+        public Task<UnlockRequest?> PollAsync(string s, string k, CancellationToken ct)
+        { lock (States) States.Add(s); return Task.FromResult<UnlockRequest?>(null); }
+        public Task ReportAsync(string id, bool ok, string error, CancellationToken ct) => Task.CompletedTask;
+    }
+
+    // The unlocked state used to be repeated only every 20 seconds, so a screen unlocked just now
+    // stayed "locked" at the Orchestrator for a long time. A change is reported at once.
+    [Fact]
+    public async Task A_change_of_state_is_reported_at_once_not_at_the_next_idle_report()
+    {
+        var orch = new RecordingOrchestrator();
+        var worker = new UnlockWorker(
+            Options.Create(new AgentOptions { PollSeconds = 1, IdleReportSeconds = 3600 }),
+            new FakeProbe("interactive", "interactive", "locked", "interactive"), orch, new FakeSink(true),
+            NullLogger<UnlockWorker>.Instance);
+
+        await worker.StartAsync(CancellationToken.None);
+        await Task.Delay(TimeSpan.FromSeconds(4.5));
+        await worker.StopAsync(CancellationToken.None);
+
+        lock (orch.States) orch.States.Should().StartWith(new[] { "interactive", "locked", "interactive" });
+    }
 }
