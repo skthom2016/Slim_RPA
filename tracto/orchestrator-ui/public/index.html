@@ -205,6 +205,7 @@
               <th>Runtime</th>
               <th>State</th>
               <th>Online</th>
+              <th>Session</th>
               <th>Last Heartbeat</th>
               <th>Registered</th>
               <th>Actions</th>
@@ -389,6 +390,49 @@
     <div class="modal-actions">
       <button class="btn btn-secondary" id="delete-dismiss">Cancel</button>
       <button class="btn btn-danger"    id="delete-confirm">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Unlock machine modal ──────────────────────────────────────────────── -->
+<div class="modal-overlay" id="unlock-overlay">
+  <div class="modal">
+    <div class="modal-title">Unlock machine</div>
+    <div class="modal-desc" id="unlock-worker-label"></div>
+    <div class="modal-note">
+      When this worker's screen is locked and a desktop job is waiting, the unlock service on the
+      PC signs in with the Windows account below. The password stays in a secret and is sent
+      encrypted for one request at a time. Use a dedicated robot account, not a personal one.
+    </div>
+    <label style="display:block;margin:10px 0 4px;font-size:13px">Wait after unlock (seconds)</label>
+    <input id="unlock-settle" type="number" min="0" max="120" style="width:100%;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg)">
+    <div class="modal-note" style="margin-top:4px">
+      After the screen is unlocked, a waiting desktop job is held for this long so the desktop can
+      settle. It applies even when automatic unlocking is off. 0 starts the job at once.
+    </div>
+    <label style="display:block;margin:14px 0 4px;font-size:13px">
+      <input type="checkbox" id="unlock-enabled"> Unlock this machine when it is locked
+    </label>
+    <label style="display:block;margin:10px 0 4px;font-size:13px">Windows account</label>
+    <input id="unlock-username" style="width:100%;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg)">
+    <label style="display:block;margin:10px 0 4px;font-size:13px">Secret that holds its password</label>
+    <input id="unlock-secret" style="width:100%;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg)">
+    <div style="display:flex;gap:12px;margin-top:10px">
+      <div style="flex:1">
+        <label style="display:block;margin-bottom:4px;font-size:13px">Wait limit (seconds)</label>
+        <input id="unlock-wait" type="number" min="30" max="900" style="width:100%;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg)">
+      </div>
+      <div style="flex:1">
+        <label style="display:block;margin-bottom:4px;font-size:13px">Failed unlocks allowed</label>
+        <input id="unlock-max" type="number" min="1" max="5" style="width:100%;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg)">
+      </div>
+    </div>
+    <div id="unlock-status" class="modal-note" style="margin-top:12px"></div>
+    <div id="unlock-history" style="font-size:12px;margin-top:8px;max-height:130px;overflow:auto"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" id="unlock-reset" style="display:none">Reset failures</button>
+      <button class="btn btn-secondary" id="unlock-dismiss">Close</button>
+      <button class="btn btn-primary"   id="unlock-save">Save</button>
     </div>
   </div>
 </div>

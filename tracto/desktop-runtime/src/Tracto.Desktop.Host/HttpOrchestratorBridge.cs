@@ -11,6 +11,8 @@ using Tracto.Contract.Orchestrator;
 using Tracto.Desktop.Protocol;
 using static Tracto.Contract.Models.ReconcileDisposition;
 
+using Microsoft.Extensions.Logging;
+
 namespace Tracto.Desktop.Host;
 
 /// <summary>
@@ -23,6 +25,9 @@ internal sealed class HttpOrchestratorBridge : IOrchestratorServer, IRunSecretSo
     private readonly string _runtimeType;
     private readonly string? _interactiveSessionId;
     private readonly string? _workerId;
+    private readonly Tracto.Desktop.Session.ISessionStateProvider? _sessionState;
+    private readonly Microsoft.Extensions.Logging.ILogger? _log;
+    private string _lastReportedState = "";
     private readonly ConcurrentDictionary<string, (string RunId, string AttemptId)> _leaseCache = new();
 
     // Params the Orchestrator queued the run with, and outputs the run produced, keyed by leaseId.
@@ -39,8 +44,12 @@ internal sealed class HttpOrchestratorBridge : IOrchestratorServer, IRunSecretSo
 
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
-    public HttpOrchestratorBridge(HttpClient http, string runtimeType, string? interactiveSessionId, string? workerId = null)
+    public HttpOrchestratorBridge(HttpClient http, string runtimeType, string? interactiveSessionId, string? workerId = null,
+        Tracto.Desktop.Session.ISessionStateProvider? sessionState = null,
+        Microsoft.Extensions.Logging.ILogger? log = null)
     {
+        _sessionState = sessionState;
+        _log = log;
         _http = http;
         _runtimeType = runtimeType;
         _interactiveSessionId = interactiveSessionId;
@@ -121,6 +130,25 @@ internal sealed class HttpOrchestratorBridge : IOrchestratorServer, IRunSecretSo
             : RegistrationResult.Refused("EMPTY_RESPONSE", "Orchestrator returned no body");
     }
 
+    /// <summary>
+    /// The state of this machine's session, sent with every pull so the Orchestrator knows whether
+    /// desktop work can be handed over: interactive, locked, disconnected or non-interactive.
+    /// Empty when it cannot be read, which the Orchestrator treats as unknown.
+    /// </summary>
+    private string CurrentSessionState()
+    {
+        if (_sessionState is null) return string.Empty;
+        string state;
+        try { state = _sessionState.GetCurrentState().ToString().ToLowerInvariant(); }
+        catch (Exception ex) { _log?.LogWarning("Session state could not be read: {Message}", ex.Message); return string.Empty; }
+        if (state != _lastReportedState)
+        {
+            _log?.LogInformation("Session state reported to the Orchestrator: {State} (was {Was})", state, _lastReportedState.Length == 0 ? "none" : _lastReportedState);
+            _lastReportedState = state;
+        }
+        return state;
+    }
+
     // ── Job pull ──────────────────────────────────────────────────────────────
 
     public async Task<PullJobResponse> PullJobAsync(PullJobRequest req, CancellationToken ct = default)
@@ -130,7 +158,8 @@ internal sealed class HttpOrchestratorBridge : IOrchestratorServer, IRunSecretSo
             workerId             = req.WorkerId,
             runtimeType          = _runtimeType,
             capabilityNames      = Array.Empty<string>(),
-            interactiveSessionId = _interactiveSessionId
+            interactiveSessionId = _interactiveSessionId,
+            sessionState         = CurrentSessionState()
         };
 
         var resp = await _http.PostAsJsonAsync("/jobs/pull", body, JsonOpts, ct);

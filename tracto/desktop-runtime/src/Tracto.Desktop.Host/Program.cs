@@ -56,11 +56,16 @@ var host = Host.CreateDefaultBuilder(args)
             client.Timeout = TimeSpan.FromSeconds(60);
         });
 
+        // ── Session state: locked, unlocked, disconnected ─────────────────────
+        services.AddSingleton<Tracto.Desktop.Session.ISessionStateProvider, Tracto.Desktop.Session.WindowsSessionStateProvider>();
+
         // ── Orchestrator bridge ───────────────────────────────────────────────
         services.AddSingleton<HttpOrchestratorBridge>(sp =>
         {
             var http = sp.GetRequiredService<IHttpClientFactory>().CreateClient("orchestrator");
-            return new HttpOrchestratorBridge(http, "desktop", sessionId, workerId);
+            return new HttpOrchestratorBridge(http, "desktop", sessionId, workerId,
+                sp.GetRequiredService<Tracto.Desktop.Session.ISessionStateProvider>(),
+                sp.GetRequiredService<ILogger<HttpOrchestratorBridge>>());
         });
 
         // ── Desktop infrastructure ────────────────────────────────────────────
@@ -117,19 +122,48 @@ internal sealed class DesktopRuntimeWorker : BackgroundService
     private readonly HostConfig              _cfg;
     private readonly RunLogSink              _logSink;
     private readonly ILogger<DesktopRuntimeWorker> _log;
+    private readonly Tracto.Desktop.Session.ISessionStateProvider _session;
 
     public DesktopRuntimeWorker(
         HttpOrchestratorBridge orch,
         ScriptExecutionEngine engine,
         HostConfig cfg,
         RunLogSink logSink,
+        Tracto.Desktop.Session.ISessionStateProvider session,
         ILogger<DesktopRuntimeWorker> log)
     {
+        _session = session;
         _orch    = orch;
         _engine  = engine;
         _cfg     = cfg;
         _logSink = logSink;
         _log     = log;
+    }
+
+    private const int MaxLockedWaitSeconds = 120;
+
+    /// <summary>
+    /// True when the session can take keys. When it is locked, waits up to two minutes for it to be
+    /// unlocked (the lease is kept alive by the heartbeat), logging what it sees.
+    /// </summary>
+    private async Task<bool> WaitForUsableSessionAsync(string runId, CancellationToken ct)
+    {
+        var state = _session.GetCurrentState();
+        _log.LogInformation("Run {RunId}: session state before the first step is {State}", runId, state);
+        if (state != Tracto.Desktop.Session.SessionState.Locked) return true;
+
+        _log.LogWarning("Run {RunId}: the screen is locked, waiting up to {Seconds} s for it to be unlocked", runId, MaxLockedWaitSeconds);
+        for (var i = 0; i < MaxLockedWaitSeconds; i++)
+        {
+            await Task.Delay(1_000, ct);
+            if (_session.GetCurrentState() != Tracto.Desktop.Session.SessionState.Locked)
+            {
+                _log.LogInformation("Run {RunId}: the screen was unlocked after {Seconds} s, starting", runId, i + 1);
+                await Task.Delay(1_500, ct);   // let the desktop settle after the unlock
+                return true;
+            }
+        }
+        return false;
     }
 
     protected override async Task ExecuteAsync(CancellationToken ct)
@@ -198,7 +232,17 @@ internal sealed class DesktopRuntimeWorker : BackgroundService
                 var outputs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 try
                 {
-                    (runState, steps) = await _engine.RunAsync(job, _orch.GetParams(job.LeaseId), outputs, jobCts.Token);
+                    // Keys cannot reach a locked screen. Check again right before the first step, wait a
+                    // while for the screen to be unlocked, and stop with a clear message if it is not.
+                    if (!await WaitForUsableSessionAsync(job.RunId, jobCts.Token))
+                    {
+                        _log.LogError("Run {RunId}: the screen stayed locked, so the steps were not started", job.RunId);
+                        (runState, steps) = (RunState.Failed, []);
+                    }
+                    else
+                    {
+                        (runState, steps) = await _engine.RunAsync(job, _orch.GetParams(job.LeaseId), outputs, jobCts.Token);
+                    }
                 }
                 catch (OperationCanceledException)
                 {

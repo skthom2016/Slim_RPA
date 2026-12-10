@@ -260,7 +260,7 @@ async function loadWorkers() {
     const tbody = document.getElementById('workers-body');
 
     if (!workers || workers.length === 0) {
-        tbody.innerHTML = `<tr class="empty-row"><td colspan="7">No workers registered</td></tr>`;
+        tbody.innerHTML = `<tr class="empty-row"><td colspan="8">No workers registered</td></tr>`;
         return;
     }
 
@@ -274,16 +274,107 @@ async function loadWorkers() {
             <td>${esc(w.runtimeType)}</td>
             <td>${badge(w.state)}</td>
             <td>${onlineIcon}</td>
+            <td>${sessionCell(w)}</td>
             <td>${fmtDate(w.lastHeartbeatAt)}</td>
             <td>${fmtDate(w.registeredAt)}</td>
             <td>
+                ${w.runtimeType === 'desktop'
+                    ? `<button class="btn btn-sm btn-secondary" onclick="openUnlock('${esc(w.workerId)}')">Unlock…</button>`
+                    : ''}
                 ${w.isOnline
                     ? `<button class="btn btn-sm btn-danger" onclick="markOffline('${esc(w.workerId)}')">Mark Offline</button>`
-                    : '—'}
+                    : ''}
             </td>
         </tr>`;
     }).join('');
 }
+
+// A desktop worker reports whether its machine session is usable. A locked screen cannot take
+// keys, so desktop work waits for it. Browser and terminal workers do not depend on it.
+function sessionCell(w) {
+    const s = (w.sessionState || '').toLowerCase();
+    if (!s) return '—';
+    const label = { interactive: 'Unlocked', locked: 'Locked', disconnected: 'Disconnected',
+                    noninteractive: 'No desktop' }[s] || s;
+    const cls = s === 'interactive' ? 'b-AVAILABLE' : s === 'locked' ? 'b-FAILED' : 'b-UNKNOWN';
+    const when = w.sessionReportedAt ? ` title="Reported ${esc(fmtDate(w.sessionReportedAt))}"` : '';
+    return `<span class="badge ${cls}"${when}>${esc(label)}</span>`;
+}
+
+// ── Unlock machine ────────────────────────────────────────────────────────────
+let unlockWorker = null;
+
+async function openUnlock(workerId) {
+    unlockWorker = workerId;
+    document.getElementById('unlock-worker-label').textContent = workerId;
+    try {
+        const [s, hist] = await Promise.all([
+            api(`/admin/unlock/workers/${encodeURIComponent(workerId)}`),
+            api(`/admin/unlock/requests?workerId=${encodeURIComponent(workerId)}`),
+        ]);
+        fillUnlock(s, hist);
+    } catch (e) {
+        toast('Could not load the unlock settings: ' + e.message, true);
+        return;
+    }
+    document.getElementById('unlock-overlay').classList.add('visible');
+}
+
+function fillUnlock(s, hist) {
+    document.getElementById('unlock-enabled').checked = !!s.enabled;
+    document.getElementById('unlock-username').value  = s.username || '';
+    document.getElementById('unlock-secret').value    = s.secret || '';
+    document.getElementById('unlock-wait').value      = s.waitSeconds;
+    document.getElementById('unlock-max').value       = s.maxFailures;
+    document.getElementById('unlock-settle').value    = s.settleSeconds;
+    const st = document.getElementById('unlock-status');
+    st.textContent = s.blocked
+        ? `Unlocking is stopped after ${s.failures} failed attempts. Check the account and password, then reset.`
+        : `Failed unlocks so far: ${s.failures} of ${s.maxFailures}.`;
+    document.getElementById('unlock-reset').style.display = (s.blocked || s.failures > 0) ? '' : 'none';
+    document.getElementById('unlock-history').innerHTML = (hist || []).slice(0, 8).map(r =>
+        `<div>${esc(fmtDate(r.createdAt))} — ${esc(r.state)}${r.error ? ' — ' + esc(r.error) : ''}</div>`).join('')
+        || '<div>No unlock requests yet.</div>';
+}
+
+function closeUnlock() { document.getElementById('unlock-overlay').classList.remove('visible'); }
+document.getElementById('unlock-dismiss').addEventListener('click', closeUnlock);
+document.getElementById('unlock-overlay').addEventListener('click', e => {
+    if (e.target === document.getElementById('unlock-overlay')) closeUnlock();
+});
+
+document.getElementById('unlock-save').addEventListener('click', async () => {
+    try {
+        const s = await api(`/admin/unlock/workers/${encodeURIComponent(unlockWorker)}`, {
+            method: 'PUT',
+            body: JSON.stringify({
+                enabled:     document.getElementById('unlock-enabled').checked,
+                username:    document.getElementById('unlock-username').value,
+                secret:      document.getElementById('unlock-secret').value,
+                waitSeconds: parseInt(document.getElementById('unlock-wait').value, 10) || 0,
+                maxFailures: parseInt(document.getElementById('unlock-max').value, 10) || 0,
+                // 0 is a real value (no wait), so only a blank box is left out
+                settleSeconds: Number.isNaN(parseInt(document.getElementById('unlock-settle').value, 10))
+                    ? undefined : parseInt(document.getElementById('unlock-settle').value, 10),
+            }),
+        });
+        toast('Unlock settings saved');
+        fillUnlock(s, []);
+        closeUnlock();
+    } catch (e) {
+        toast(e.status === 403 ? 'This needs the permission "Unlock machines"' : 'Error: ' + e.message, true);
+    }
+});
+
+document.getElementById('unlock-reset').addEventListener('click', async () => {
+    try {
+        await api(`/admin/unlock/workers/${encodeURIComponent(unlockWorker)}/reset`, { method: 'POST', body: '{}' });
+        toast('Failures reset');
+        openUnlock(unlockWorker);
+    } catch (e) {
+        toast(e.status === 403 ? 'This needs the permission "Unlock machines"' : 'Error: ' + e.message, true);
+    }
+});
 
 async function markOffline(workerId) {
     if (!confirm(`Mark "${workerId}" as offline?`)) return;

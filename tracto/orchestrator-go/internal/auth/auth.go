@@ -39,13 +39,14 @@ const (
 	PermGroups   = "credentials.groups"
 	PermSettings = "settings.edit"
 	PermUsers    = "users.manage"
+	PermUnlock   = "workers.unlock"
 )
 
 var rolePermissions = map[string][]string{
 	RoleViewer:          {PermView},
 	RoleOperator:        {PermView, PermReveal},
-	RoleCredentialAdmin: {PermView, PermReveal, PermEdit, PermGroups, PermSettings},
-	RoleAdministrator:   {PermView, PermReveal, PermEdit, PermGroups, PermSettings, PermUsers},
+	RoleCredentialAdmin: {PermView, PermReveal, PermEdit, PermGroups, PermSettings, PermUnlock},
+	RoleAdministrator:   {PermView, PermReveal, PermEdit, PermGroups, PermSettings, PermUsers, PermUnlock},
 }
 
 // Roles lists the valid roles.

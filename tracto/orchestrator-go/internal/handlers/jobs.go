@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -175,8 +176,44 @@ func (h *JobHandler) PullJob(w http.ResponseWriter, r *http.Request) {
 		RuntimeType          string   `json:"runtimeType"`
 		CapabilityNames      []string `json:"capabilityNames"`
 		InteractiveSessionId *string  `json:"interactiveSessionId"`
+		SessionState         string   `json:"sessionState"`
 	}
 	if !decodeJSON(w, r, &req) {
+		return
+	}
+
+	// A pull is a sign of life: it is what the worker list shows as the last heartbeat, and what
+	// restart recovery measures a worker's absence against.
+	h.db.Exec(`UPDATE WorkerRecords SET LastHeartbeatAt=$1 WHERE WorkerId=$2`, time.Now().UTC(), req.WorkerId)
+
+	// Record the state of the worker's machine session. Desktop work is not handed to a worker
+	// whose session is locked: keys sent to a locked screen go nowhere, and the run would still
+	// report success. The job stays queued and the worker asks again on its next pull.
+	sessionState := strings.ToLower(strings.TrimSpace(req.SessionState))
+	if sessionState != "" {
+		recordSessionState(h.db, req.WorkerId, sessionState, "pull")
+		noteWorkerSession(h.db, req.WorkerId, req.RuntimeType, sessionState, "pull")
+	}
+	byService := strings.EqualFold(req.RuntimeType, "desktop") && serviceSaysLocked(h.db, req.WorkerId)
+	if (sessionState == "locked" || byService) && strings.EqualFold(req.RuntimeType, "desktop") {
+		var waiting int
+		h.db.QueryRow(`SELECT COUNT(*) FROM RunRecords WHERE State='Queued' AND RuntimeType IN ('','desktop')`).Scan(&waiting)
+		if waiting > 0 {
+			log.Printf("[session] HOLD worker=%s pull=%q service-says-locked=%v: %d desktop run(s) waiting, none handed out", req.WorkerId, sessionState, byService, waiting)
+		}
+		respond(w, http.StatusOK, map[string]string{"result": "NoPendingJob"})
+		return
+	}
+
+	// After an unlock the desktop needs a moment to settle: hold until no locked report has been
+	// seen for the worker's wait after unlock.
+	if strings.EqualFold(req.RuntimeType, "desktop") && stillSettling(h.db, req.WorkerId) {
+		var waiting int
+		h.db.QueryRow(`SELECT COUNT(*) FROM RunRecords WHERE State='Queued' AND RuntimeType IN ('','desktop')`).Scan(&waiting)
+		if waiting > 0 {
+			log.Printf("[session] SETTLE worker=%s: unlocked a moment ago, %d desktop run(s) still waiting", req.WorkerId, waiting)
+		}
+		respond(w, http.StatusOK, map[string]string{"result": "NoPendingJob"})
 		return
 	}
 
@@ -282,6 +319,10 @@ func (h *JobHandler) PullJob(w http.ResponseWriter, r *http.Request) {
 	// Update run: adopt new AttemptId as fence, record worker
 	x.exec(`UPDATE RunRecords SET AttemptId=$1, WorkerId=$2, OfferExpiresAt=$3, UpdatedAt=$4 WHERE Id=$5`,
 		newAttemptID, req.WorkerId, expiresAt, now, runID)
+
+	if strings.EqualFold(req.RuntimeType, "desktop") {
+		log.Printf("[session] OFFER run=%s to worker=%s, the worker reported session=%q", runID, req.WorkerId, sessionState)
+	}
 
 	// Journal: LEASE_OFFERED
 	jID := uuid.NewString()
