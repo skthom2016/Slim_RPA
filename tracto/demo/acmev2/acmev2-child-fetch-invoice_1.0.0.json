@@ -1,0 +1,32 @@
+{
+  "id": "acmev2-child-fetch-invoice",
+  "name": "ACME v2 Child: Fetch One Invoice",
+  "version": "1.0.0",
+  "params": { "invoiceId": "494559" },
+  "segments": [
+    {
+      "name": "Search one invoice on ACME and read it",
+      "runtime": "browser",
+      "mode": "headed",
+      "profile": "default",
+      "steps": [
+        { "stepNumber": 1, "action": "navigate", "description": "Open the invoice search page",
+          "parameters": { "url": "https://acme-test.uipath.com/invoices/search" } },
+        { "stepNumber": 2, "action": "wait", "description": "Wait for the invoice number box",
+          "parameters": { "css": "#invoiceNumber", "timeoutMs": "15000" } },
+        { "stepNumber": 3, "action": "fill", "description": "Type the invoice number from the row",
+          "parameters": { "css": "#invoiceNumber", "value": "${param.invoiceId}" } },
+        { "stepNumber": 4, "action": "click", "description": "Search",
+          "parameters": { "role": "button", "name": "Search" } },
+        { "stepNumber": 5, "action": "wait", "description": "Wait for the Invoice Item cell of the result row; fails when the invoice is not found",
+          "parameters": { "css": "table.table td:nth-child(3)", "timeoutMs": "15000" } },
+        { "stepNumber": 6, "action": "getText", "description": "Read Invoice Item",
+          "parameters": { "css": "table.table td:nth-child(3)", "storeAs": "invItem" } },
+        { "stepNumber": 7, "action": "getText", "description": "Read Total",
+          "parameters": { "css": "table.table td:nth-child(4)", "storeAs": "invTotal" } },
+        { "stepNumber": 8, "action": "getText", "description": "Read Date",
+          "parameters": { "css": "table.table td:nth-child(5)", "storeAs": "invDate" } }
+      ]
+    }
+  ]
+}

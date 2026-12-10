@@ -240,7 +240,7 @@ tbody tr:hover td { background: #fafbff; }
 .btn-sm { padding: 3px 10px; font-size: 12px; }
 
 /* ── Form controls ────────────────────────────────────────────────────────── */
-select, input[type="text"], input[type="number"] {
+select, input[type="text"], input[type="number"], input[type="time"], input[type="datetime-local"] {
     padding: 7px 10px;
     border: 1px solid var(--border);
     border-radius: 6px;
@@ -523,6 +523,21 @@ code {
 .sched-when { font-weight: 600; white-space: nowrap; }
 .sched-sub  { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
 .sched-cron { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.sched-desc { min-width: 200px; }
+.form-row input[type="time"],
+.form-row input[type="datetime-local"] { width: 100%; box-sizing: border-box; }
+.inline-fields { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.form-row .inline-fields select { width: auto; flex: 1; }
+.form-row .inline-fields input[type="number"] { width: 70px; flex: none; }
+.day-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.form-row label.day-pick {
+    display: flex; align-items: center; gap: 5px; margin: 0; padding: 5px 10px;
+    border: 1px solid var(--border); border-radius: 6px; font-weight: 500; font-size: 13px; cursor: pointer;
+}
+.form-row label.day-pick:has(input:checked) { border-color: var(--accent); background: #eef4ff; }
+.sched-summary-row { padding: 10px 12px; border-radius: 6px; background: #f6f8fb; border: 1px solid var(--border); }
+.sched-summary { font-weight: 600; font-size: 13px; }
+.sched-summary-row .sched-sub { white-space: normal; margin-top: 4px; }
 
 
 /* ── Sign-in, secrets pages ───────────────────────────────────────────────── */

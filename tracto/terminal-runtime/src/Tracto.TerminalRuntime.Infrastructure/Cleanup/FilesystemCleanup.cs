@@ -15,7 +15,7 @@ namespace Tracto.TerminalRuntime.Infrastructure.Cleanup;
 ///   <item>Approved result files and diagnostics (files NOT in <see cref="TempFileRegistry.OwnedFiles"/>)
 ///         are never touched.</item>
 ///   <item>Path traversal: each candidate path is fully resolved with
-///         <see cref="Path.GetFullPath"/> before the root-prefix check so that
+///         <see cref="Path.GetFullPath(string)"/> before the root-prefix check so that
 ///         <c>../</c> sequences cannot escape the approved roots.</item>
 /// </list>
 /// </summary>

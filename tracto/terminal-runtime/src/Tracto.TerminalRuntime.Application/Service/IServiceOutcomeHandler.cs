@@ -3,7 +3,7 @@ using Tracto.TerminalRuntime.Application.Common;
 namespace Tracto.TerminalRuntime.Application.Service;
 
 /// <summary>
-/// Maps a <see cref="ServiceInvokeResult"/> to the appropriate CEC v1.0.1 run state
+/// Maps a <see cref="Tracto.TerminalRuntime.Domain.Service.ServiceInvokeResult"/> to the appropriate CEC v1.0.1 run state
 /// and records the transition in the run journal.
 ///
 /// Each of the five service outcomes must be handled exactly once:

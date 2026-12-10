@@ -516,9 +516,208 @@ function relTime(iso) {
     return 'in ' + Math.round(hrs / 24) + ' days';
 }
 
-// What a schedule's timetable looks like in a list: its cron expression, or "Once" and the time.
+// ── Schedule timetables in plain words ────────────────────────────────────────
+// The form offers Once, Every few minutes, Hourly, Daily, Weekly, Monthly, Yearly and Advanced.
+// Every choice but Once and Advanced is turned into a five-field cron expression (all the
+// orchestrator stores), and a stored expression is read back into the choices when it is one the
+// form writes. Anything else stays as it is, under Advanced.
+const SCHED_DAY_NAMES   = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const SCHED_MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
+                           'August', 'September', 'October', 'November', 'December'];
+const SCHED_MONTH_DAYS  = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const SCHED_EVERY_MIN   = [1, 2, 5, 10, 15, 20, 30];
+const SCHED_EVERY_HOUR  = [1, 2, 3, 4, 6, 8, 12];
+
+function pad2(n) { return String(n).padStart(2, '0'); }
+function ordinal(n) {
+    const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
+function joinWords(list) {
+    return list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+}
+
+// A builder is { kind, every, minute, hour, weekdays, days, day, month }; fields a kind does not
+// use are ignored. Returns the cron expression, or throws a message for the form.
+function buildCron(b) {
+    const okTime = Number.isInteger(b.hour) && b.hour >= 0 && b.hour <= 23 &&
+                   Number.isInteger(b.minute) && b.minute >= 0 && b.minute <= 59;
+    switch (b.kind) {
+    case 'minutes':
+        return b.every === 1 ? '* * * * *' : `*/${b.every} * * * *`;
+    case 'hourly':
+        if (!(Number.isInteger(b.minute) && b.minute >= 0 && b.minute <= 59)) throw 'The minute must be a whole number from 0 to 59.';
+        return `${b.minute} ${b.every === 1 ? '*' : '*/' + b.every} * * *`;
+    case 'daily':
+        if (!okTime) throw 'Choose the time to run.';
+        return `${b.minute} ${b.hour} * * ${b.weekdays ? '1-5' : '*'}`;
+    case 'weekly':
+        if (!okTime) throw 'Choose the time to run.';
+        if (!b.days.length) throw 'Tick at least one day.';
+        return `${b.minute} ${b.hour} * * ${[...b.days].sort((x, y) => x - y).join(',')}`;
+    case 'monthly':
+        if (!okTime) throw 'Choose the time to run.';
+        return `${b.minute} ${b.hour} ${b.day} * *`;
+    case 'yearly':
+        if (!okTime) throw 'Choose the time to run.';
+        if (b.day > SCHED_MONTH_DAYS[b.month - 1])
+            throw `${SCHED_MONTH_NAMES[b.month - 1]} has no ${ordinal(b.day)}.`;
+        return `${b.minute} ${b.hour} ${b.day} ${b.month} *`;
+    }
+    throw 'Choose how often the schedule runs.';
+}
+
+// The builder for a cron expression the form writes, or null for any other expression.
+function cronToBuilder(expr) {
+    const f = String(expr || '').split(' ');
+    if (f.length !== 5) return null;
+    const [mi, h, dom, mon, dow] = f;
+    const num = s => /^\d+$/.test(s), step = s => /^\*\/\d+$/.test(s);
+    let b = null;
+    if (h === '*' && dom === '*' && mon === '*' && dow === '*') {
+        if (mi === '*')          b = { kind: 'minutes', every: 1 };
+        else if (step(mi))       b = { kind: 'minutes', every: +mi.slice(2) };
+        else if (num(mi))        b = { kind: 'hourly', every: 1, minute: +mi };
+    } else if (num(mi) && step(h) && dom === '*' && mon === '*' && dow === '*') {
+        b = { kind: 'hourly', every: +h.slice(2), minute: +mi };
+    } else if (num(mi) && num(h) && dom === '*' && mon === '*') {
+        if (dow === '*')        b = { kind: 'daily', minute: +mi, hour: +h, weekdays: false };
+        else if (dow === '1-5') b = { kind: 'daily', minute: +mi, hour: +h, weekdays: true };
+        else if (/^[0-6](,[0-6])*$/.test(dow))
+            b = { kind: 'weekly', minute: +mi, hour: +h, days: dow.split(',').map(Number) };
+    } else if (num(mi) && num(h) && num(dom) && dow === '*') {
+        if (mon === '*')        b = { kind: 'monthly', minute: +mi, hour: +h, day: +dom };
+        else if (num(mon))      b = { kind: 'yearly',  minute: +mi, hour: +h, day: +dom, month: +mon };
+    }
+    if (!b) return null;
+    if (b.kind === 'minutes' && !SCHED_EVERY_MIN.includes(b.every))  return null;
+    if (b.kind === 'hourly'  && !SCHED_EVERY_HOUR.includes(b.every)) return null;
+    if ('day' in b && (b.day < 1 || b.day > 31))       return null;
+    if ('month' in b && (b.month < 1 || b.month > 12)) return null;
+    try { return buildCron(b) === expr ? b : null; } catch { return null; }
+}
+
+// One line in plain words for a builder.
+function describeBuilder(b) {
+    const at = () => ` at ${pad2(b.hour)}:${pad2(b.minute)}`;
+    switch (b.kind) {
+    case 'minutes': return b.every === 1 ? 'Every minute' : `Every ${b.every} minutes`;
+    case 'hourly': {
+        const past = b.minute === 0 ? 'on the hour' : `at ${b.minute} minute${b.minute === 1 ? '' : 's'} past the hour`;
+        return (b.every === 1 ? 'Every hour, ' : `Every ${b.every} hours, `) + past;
+    }
+    case 'daily':  return (b.weekdays ? 'Monday to Friday' : 'Every day') + at();
+    case 'weekly': {
+        const order = [1, 2, 3, 4, 5, 6, 0].filter(d => b.days.includes(d));
+        return 'Every ' + joinWords(order.map(d => SCHED_DAY_NAMES[d])) + at();
+    }
+    case 'monthly': return `On the ${ordinal(b.day)} of every month` + at();
+    case 'yearly':  return `Every year on ${b.day} ${SCHED_MONTH_NAMES[b.month - 1]}` + at();
+    }
+    return '';
+}
+
+function describeOnce(at) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(at || '');
+    if (!m) return 'Once';
+    return `Once, on ${+m[3]} ${SCHED_MONTH_NAMES[+m[2] - 1].slice(0, 3)} ${m[1]} at ${m[4]}:${m[5]}`;
+}
+
+// What a schedule's timetable looks like in a list, in plain words. An expression the form does
+// not write is shown as it is.
 function scheduleWhen(s) {
-    return s.runOnceAt ? 'Once, ' + s.runOnceAt.replace('T', ' ') : s.cronExpression;
+    if (s.runOnceAt) return describeOnce(s.runOnceAt);
+    const b = cronToBuilder(s.cronExpression);
+    return b ? describeBuilder(b) : 'Cron: ' + s.cronExpression;
+}
+
+// ── Next run times, for the preview under the form ────────────────────────────
+// Times are wall-clock times in the schedule's time zone, the way the orchestrator reads them.
+const SCHED_CRON_NAMES = {
+    month: ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'],
+    dow:   ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'],
+};
+const SCHED_DESCRIPTORS = {
+    '@yearly': '0 0 1 1 *', '@annually': '0 0 1 1 *', '@monthly': '0 0 1 * *',
+    '@weekly': '0 0 * * 0', '@daily': '0 0 * * *', '@midnight': '0 0 * * *', '@hourly': '0 * * * *',
+};
+
+function cronField(text, lo, hi, names, nameBase) {
+    const set = new Set();
+    let star = false;
+    const val = s => {
+        const i = names ? names.indexOf(s.toLowerCase()) : -1;
+        if (i >= 0) return i + nameBase;
+        if (!/^\d+$/.test(s)) throw new Error('bad');
+        return +s;
+    };
+    for (const part of text.split(',')) {
+        const [rng, stepText] = part.split('/');
+        const step = stepText === undefined ? 1 : +stepText;
+        if (!(Number.isInteger(step) && step >= 1)) throw new Error('bad');
+        let a, b;
+        if (rng === '*' || rng === '?') { a = lo; b = hi; if (step === 1) star = true; }
+        else {
+            const [x, y] = rng.split('-');
+            a = val(x);
+            b = y === undefined ? (stepText === undefined ? a : hi) : val(y);
+        }
+        if (a < lo || b > hi || a > b) throw new Error('bad');
+        for (let i = a; i <= b; i += step) set.add(i);
+    }
+    return { set, star };
+}
+
+// The next `count` run times of a cron expression, as Date objects whose UTC fields hold the
+// wall-clock time in `zone`. Returns null when the expression or the zone cannot be read here.
+function nextCronRuns(expr, zone, count) {
+    let text = String(expr || '').trim();
+    text = SCHED_DESCRIPTORS[text.toLowerCase()] || text;
+    const f = text.split(/\s+/);
+    if (f.length !== 5) return null;
+    let mi, h, dom, mon, dow;
+    try {
+        mi  = cronField(f[0], 0, 59);
+        h   = cronField(f[1], 0, 23);
+        dom = cronField(f[2], 1, 31);
+        mon = cronField(f[3], 1, 12, SCHED_CRON_NAMES.month, 1);
+        dow = cronField(f[4], 0, 6,  SCHED_CRON_NAMES.dow, 0);
+    } catch { return null; }
+    const now = wallNow(zone);
+    if (!now) return null;
+    const hours = [...h.set].sort((a, b) => a - b), mins = [...mi.set].sort((a, b) => a - b);
+    const out = [];
+    const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    for (let i = 0; i < 366 * 5 && out.length < count; i++, day.setUTCDate(day.getUTCDate() + 1)) {
+        if (!mon.set.has(day.getUTCMonth() + 1)) continue;
+        const d1 = dom.set.has(day.getUTCDate()), d2 = dow.set.has(day.getUTCDay());
+        if (!((dom.star || dow.star) ? d1 && d2 : d1 || d2)) continue;
+        for (const hh of hours) {
+            for (const mm of mins) {
+                const t = new Date(day.getTime() + (hh * 60 + mm) * 60000);
+                if (t > now) { out.push(t); if (out.length >= count) return out; }
+            }
+        }
+    }
+    return out;
+}
+
+// The current wall-clock time in a time zone, in the UTC fields of a Date; null for an unknown zone.
+function wallNow(zone) {
+    try {
+        const parts = {};
+        new Intl.DateTimeFormat('en-US', {
+            timeZone: zone || 'UTC', hourCycle: 'h23', year: 'numeric', month: 'numeric',
+            day: 'numeric', hour: 'numeric', minute: 'numeric',
+        }).formatToParts(new Date()).forEach(p => { parts[p.type] = p.value; });
+        return new Date(Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute));
+    } catch { return null; }
+}
+
+function fmtWall(t) {
+    return `${SCHED_DAY_NAMES[t.getUTCDay()].slice(0, 3)} ${t.getUTCDate()} ` +
+           `${SCHED_MONTH_NAMES[t.getUTCMonth()].slice(0, 3)} ${t.getUTCFullYear()}, ` +
+           `${pad2(t.getUTCHours())}:${pad2(t.getUTCMinutes())}`;
 }
 
 async function loadSchedules() {
@@ -560,7 +759,7 @@ async function loadSchedules() {
             <td>${next}</td>
             <td>${esc(s.artifactId)}</td>
             <td><code>${esc(s.version)}</code></td>
-            <td class="sched-cron">${esc(scheduleWhen(s))}</td>
+            <td class="sched-desc" title="${esc(s.cronExpression || s.runOnceAt || '')}">${esc(scheduleWhen(s))}</td>
             <td>${esc(s.timeZone)}</td>
             <td style="white-space:nowrap">${status}</td>
             <td>${last}</td>
@@ -588,7 +787,7 @@ async function loadCompletedSchedules() {
     }
     tbody.innerHTML = data.items.map(r => {
         const sched = r.scheduleExists
-            ? `<span class="sched-cron">${esc(scheduleWhen(r))}</span> <span class="sched-sub">${esc(r.timeZone)}</span>`
+            ? `<span title="${esc(r.cronExpression || r.runOnceAt || '')}">${esc(scheduleWhen(r))}</span> <span class="sched-sub">${esc(r.timeZone)}</span>`
             : `<span class="sched-sub">schedule deleted</span>`;
         return `
         <tr>
@@ -645,9 +844,11 @@ async function openScheduleModal(scheduleId, preset) {
         artSel.innerHTML = `<option value="${esc(s.artifactId)}">${esc(label)}</option>`;
         artSel.disabled  = true;               // a schedule's script cannot be changed, only its version
         fillVersionOptions(s.artifactId, s.version);
-        document.getElementById('sched-kind').value    = s.runOnceAt ? 'once' : 'repeat';
+        setScheduleBuilder(s.runOnceAt ? null : cronToBuilder(s.cronExpression));
+        if (s.runOnceAt) document.getElementById('sched-kind').value = 'once';
+        else if (!cronToBuilder(s.cronExpression)) document.getElementById('sched-kind').value = 'cron';
         document.getElementById('sched-once').value    = s.runOnceAt || '';
-        document.getElementById('sched-cron').value    = s.cronExpression;
+        document.getElementById('sched-cron').value    = s.cronExpression || '';
         document.getElementById('sched-zone').value    = s.timeZone;
         document.getElementById('sched-overlap').value = s.overlapPolicy;
         document.getElementById('sched-grace').value   = s.graceSeconds;
@@ -665,7 +866,7 @@ async function openScheduleModal(scheduleId, preset) {
         artSel.disabled = false;
         if (preset && ids.includes(preset.artifactId)) artSel.value = preset.artifactId;
         fillVersionOptions(artSel.value, preset && artSel.value === preset.artifactId ? preset.version : null);
-        document.getElementById('sched-kind').value    = 'repeat';
+        setScheduleBuilder(null);
         document.getElementById('sched-once').value    = '';
         document.getElementById('sched-cron').value    = '';
         document.getElementById('sched-zone').value    = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -675,15 +876,125 @@ async function openScheduleModal(scheduleId, preset) {
         document.getElementById('sched-params').value  = '';
     }
     document.getElementById('sched-error').textContent = '';
+    _schedPrevKind = document.getElementById('sched-kind').value;
     showScheduleKind();
     document.getElementById('sched-overlay').classList.add('visible');
-    document.getElementById(document.getElementById('sched-kind').value === 'once' ? 'sched-once' : 'sched-cron').focus();
+    document.getElementById('sched-kind').focus();
 }
 
+let _schedPrevKind = null;   // the choice before the last change, to fill Advanced from it
+
+function fillScheduleSelects() {
+    const day = document.getElementById('sched-day');
+    if (day.children.length) return;
+    day.innerHTML = Array.from({ length: 31 }, (_, i) =>
+        `<option value="${i + 1}">${ordinal(i + 1)}</option>`).join('');
+    document.getElementById('sched-month').innerHTML = SCHED_MONTH_NAMES.map((m, i) =>
+        `<option value="${i + 1}">${m}</option>`).join('');
+}
+
+// Puts a builder's values in the form; null sets the defaults (Daily at 09:00).
+function setScheduleBuilder(b) {
+    fillScheduleSelects();
+    const d = { kind: 'daily', every: 1, minute: 0, hour: 9, weekdays: false, days: [1], day: 1, month: 1, ...(b || {}) };
+    document.getElementById('sched-kind').value = d.kind;
+    document.getElementById('sched-min-every').value  = String(d.kind === 'minutes' ? d.every : 15);
+    document.getElementById('sched-hour-every').value = String(d.kind === 'hourly' ? d.every : 1);
+    document.getElementById('sched-hour-minute').value = d.minute;
+    document.getElementById('sched-daily-days').value = d.weekdays ? 'weekdays' : 'all';
+    document.querySelectorAll('#sched-week-days input').forEach(c => { c.checked = d.days.includes(+c.value); });
+    document.getElementById('sched-day').value   = String(d.day);
+    document.getElementById('sched-month').value = String(d.month);
+    document.getElementById('sched-time').value  = `${pad2(d.hour)}:${pad2(d.minute)}`;
+}
+
+// The builder the form shows now (for every kind but Once and Advanced).
+function readScheduleBuilder(kind) {
+    const time = /^(\d{1,2}):(\d{2})/.exec(document.getElementById('sched-time').value);
+    const b = {
+        kind,
+        hour:   time ? +time[1] : NaN,
+        minute: time ? +time[2] : NaN,
+        day:    +document.getElementById('sched-day').value,
+        month:  +document.getElementById('sched-month').value,
+        weekdays: document.getElementById('sched-daily-days').value === 'weekdays',
+        days: [...document.querySelectorAll('#sched-week-days input:checked')].map(c => +c.value),
+    };
+    if (kind === 'minutes') b.every = +document.getElementById('sched-min-every').value;
+    if (kind === 'hourly') {
+        b.every  = +document.getElementById('sched-hour-every').value;
+        const m  = document.getElementById('sched-hour-minute').value.trim();
+        b.minute = /^\d+$/.test(m) ? +m : NaN;
+    }
+    return b;
+}
+
+// The cron expression the form stands for, or throws a message. Not called for Once.
+function scheduleCronFromForm() {
+    const kind = document.getElementById('sched-kind').value;
+    if (kind === 'cron') {
+        const expr = document.getElementById('sched-cron').value.trim();
+        if (!expr) throw 'Enter a cron expression.';
+        return expr;
+    }
+    return buildCron(readScheduleBuilder(kind));
+}
+
+const SCHED_ROWS = {
+    once:    ['once'],
+    minutes: ['min'],
+    hourly:  ['hour'],
+    daily:   ['daily', 'time'],
+    weekly:  ['week', 'time'],
+    monthly: ['day', 'time'],
+    yearly:  ['month', 'day', 'time'],
+    cron:    ['cron'],
+};
+
 function showScheduleKind() {
-    const once = document.getElementById('sched-kind').value === 'once';
-    document.getElementById('sched-once-row').style.display = once ? '' : 'none';
-    document.getElementById('sched-cron-row').style.display = once ? 'none' : '';
+    const kind = document.getElementById('sched-kind').value;
+    // Switching to Advanced starts from the expression of the choices made so far.
+    if (kind === 'cron' && _schedPrevKind && !['cron', 'once'].includes(_schedPrevKind)) {
+        try { document.getElementById('sched-cron').value = buildCron(readScheduleBuilder(_schedPrevKind)); } catch { /* keep */ }
+    }
+    _schedPrevKind = kind;
+    const shown = SCHED_ROWS[kind] || [];
+    ['once', 'min', 'hour', 'daily', 'week', 'month', 'day', 'time', 'cron'].forEach(r => {
+        document.getElementById(`sched-${r}-row`).style.display = shown.includes(r) ? '' : 'none';
+    });
+    updateSchedulePreview();
+}
+
+// The summary line and the next run times under the form.
+function updateSchedulePreview() {
+    const kind    = document.getElementById('sched-kind').value;
+    const zone    = document.getElementById('sched-zone').value.trim() || 'UTC';
+    const summary = document.getElementById('sched-summary');
+    const preview = document.getElementById('sched-preview');
+    const dayHint = document.getElementById('sched-day-hint');
+
+    const day = +document.getElementById('sched-day').value, month = +document.getElementById('sched-month').value;
+    dayHint.textContent =
+        kind === 'monthly' && day > 28 ? `Months without a ${ordinal(day)} are skipped.` :
+        kind === 'yearly' && month === 2 && day === 29 ? 'Runs only in leap years.' : '';
+
+    if (kind === 'once') {
+        const at = document.getElementById('sched-once').value;
+        summary.textContent = at ? describeOnce(at) + ` (${zone}), then switches itself off` : 'Choose the date and time to run.';
+        preview.textContent = '';
+        return;
+    }
+    let expr;
+    try { expr = scheduleCronFromForm(); }
+    catch (msg) { summary.textContent = String(msg); preview.textContent = ''; return; }
+
+    const b = kind === 'cron' ? cronToBuilder(expr) : readScheduleBuilder(kind);
+    summary.textContent = (b ? describeBuilder(b) : 'Cron: ' + expr) + ` (${zone})`;
+    const runs = nextCronRuns(expr, zone, 5);
+    preview.textContent =
+        runs === null ? (kind === 'cron' ? 'The next run times cannot be shown for this expression; the orchestrator checks it on save.' : '') :
+        runs.length   ? 'Next runs: ' + runs.map(fmtWall).join('  ·  ') :
+                        'This timetable has no run in the next five years.';
 }
 
 function closeScheduleModal() {
@@ -713,8 +1024,13 @@ async function saveSchedule() {
     }
 
     const once = document.getElementById('sched-kind').value === 'once';
+    let cronExpression = '';
+    if (!once) {
+        try { cronExpression = scheduleCronFromForm(); }
+        catch (msg) { err.textContent = String(msg); return; }
+    }
     const form = {
-        cronExpression: once ? '' : document.getElementById('sched-cron').value.trim(),
+        cronExpression,
         runOnceAt:      once ? document.getElementById('sched-once').value.slice(0, 16) : '',
         timeZone:       document.getElementById('sched-zone').value.trim(),
         version:        document.getElementById('sched-version').value,
@@ -723,8 +1039,7 @@ async function saveSchedule() {
         enabled:        document.getElementById('sched-enabled').checked,
         params,
     };
-    if (!once && !form.cronExpression) { err.textContent = 'Enter a cron expression.'; return; }
-    if (once && !form.runOnceAt)       { err.textContent = 'Choose the date and time to run.'; return; }
+    if (once && !form.runOnceAt)      { err.textContent = 'Choose the date and time to run.'; return; }
     if (!form.timeZone)       { err.textContent = 'Enter a time zone, for example Asia/Kolkata.'; return; }
     if (Number.isNaN(form.graceSeconds)) { err.textContent = 'Grace must be a number of seconds.'; return; }
 
@@ -867,6 +1182,13 @@ document.getElementById('btn-sched-refresh').addEventListener('click', loadSched
 document.getElementById('btn-sched-new').addEventListener('click', () => openScheduleModal(null));
 document.getElementById('sched-save').addEventListener('click', saveSchedule);
 document.getElementById('sched-kind').addEventListener('change', showScheduleKind);
+['sched-once', 'sched-min-every', 'sched-hour-every', 'sched-hour-minute', 'sched-daily-days',
+ 'sched-month', 'sched-day', 'sched-time', 'sched-cron', 'sched-zone'].forEach(id => {
+    const el = document.getElementById(id);
+    el.addEventListener('input', updateSchedulePreview);
+    el.addEventListener('change', updateSchedulePreview);
+});
+document.getElementById('sched-week-days').addEventListener('change', updateSchedulePreview);
 document.getElementById('sched-dismiss').addEventListener('click', closeScheduleModal);
 document.getElementById('sched-overlay').addEventListener('click', e => {
     if (e.target === document.getElementById('sched-overlay')) closeScheduleModal();

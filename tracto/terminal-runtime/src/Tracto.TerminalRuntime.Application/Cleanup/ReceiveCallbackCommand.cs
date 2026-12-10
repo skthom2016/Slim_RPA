@@ -27,34 +27,29 @@ namespace Tracto.TerminalRuntime.Application.Cleanup;
 ///         HANDED_OFF is confirmed.</item>
 /// </list>
 /// </summary>
+/// <param name="CallbackId">Idempotency key for this specific callback delivery.</param>
+/// <param name="CallbackHmac">
+/// HMAC-SHA256 (or equivalent) credential supplied by the remote service.
+/// Verified by <see cref="ICallbackAuthenticator"/> as the very first guard.
+/// The raw value is never logged or persisted (CEC invariant #4).
+/// </param>
+/// <param name="SourceRunId">RunId of the source run (the HANDED_OFF run).</param>
+/// <param name="ContinuationMappingRef">
+/// The continuation mapping reference embedded in the source run.
+/// Used to look up the static scriptRef for Run B.
+/// </param>
+/// <param name="DynamicScriptRefFromCallback">
+/// If the callback payload contains a scriptRef, it is captured here so
+/// the handler can detect and refuse dynamic scriptRef injection.
+/// Null when the callback carries no scriptRef (the normal case).
+/// </param>
+/// <param name="ServicePayload">Opaque payload from the remote service (safe for logging after redaction).</param>
 public sealed record ReceiveCallbackCommand(
-    /// <summary>Idempotency key for this specific callback delivery.</summary>
     string CallbackId,
-
-    /// <summary>
-    /// HMAC-SHA256 (or equivalent) credential supplied by the remote service.
-    /// Verified by <see cref="ICallbackAuthenticator"/> as the very first guard.
-    /// The raw value is never logged or persisted (CEC invariant #4).
-    /// </summary>
     string CallbackHmac,
-
-    /// <summary>RunId of the source run (the HANDED_OFF run).</summary>
     string SourceRunId,
-
-    /// <summary>
-    /// The continuation mapping reference embedded in the source run.
-    /// Used to look up the static scriptRef for Run B.
-    /// </summary>
     string ContinuationMappingRef,
-
-    /// <summary>
-    /// If the callback payload contains a scriptRef, it is captured here so
-    /// the handler can detect and refuse dynamic scriptRef injection.
-    /// Null when the callback carries no scriptRef (the normal case).
-    /// </summary>
     string? DynamicScriptRefFromCallback,
-
-    /// <summary>Opaque payload from the remote service (safe for logging after redaction).</summary>
     string? ServicePayload);
 
 // ---------------------------------------------------------------------------
@@ -62,16 +57,12 @@ public sealed record ReceiveCallbackCommand(
 // ---------------------------------------------------------------------------
 
 /// <summary>Outcome of processing an inbound service callback.</summary>
+/// <param name="ContinuationRunCreated">Whether a continuation run (Run B) was created.</param>
+/// <param name="ContinuationRunId">Identifier of the continuation run, or null when none was created.</param>
+/// <param name="ContinuationScriptRef">The scriptRef used for the continuation run (from static mapping).</param>
 public sealed record ReceiveCallbackResult(
-    /// <summary>Whether a continuation run (Run B) was created.</summary>
     bool ContinuationRunCreated,
-
-    /// <summary>
-    /// Identifier of the continuation run, or null when none was created.
-    /// </summary>
     string? ContinuationRunId,
-
-    /// <summary>The scriptRef used for the continuation run (from static mapping).</summary>
     string? ContinuationScriptRef);
 
 // ---------------------------------------------------------------------------

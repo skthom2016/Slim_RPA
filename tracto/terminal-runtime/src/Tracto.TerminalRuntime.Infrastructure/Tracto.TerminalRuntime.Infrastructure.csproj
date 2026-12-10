@@ -9,9 +9,6 @@
     <PackageReference Include="Microsoft.Extensions.Options" Version="9.0.4" />
     <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="9.0.4" />
     <PackageReference Include="Microsoft.Extensions.Logging" Version="9.0.4" />
-    <PackageReference Include="System.Text.Json" Version="9.0.4" />
-    <!-- TER-US-002: WindowsIdentity.GetCurrent() for identity verification -->
-    <PackageReference Include="System.Security.Principal.Windows" Version="4.7.0" />
   </ItemGroup>
 
   <PropertyGroup>
