@@ -371,6 +371,10 @@ code {
     display: flex;
     flex-direction: column;
     gap: 14px;
+    /* A tall dialog never runs off the screen: it stops short of the edges and scrolls inside. */
+    max-width: 94vw;
+    max-height: 88vh;
+    overflow-y: auto;
 }
 .modal-title { font-size: 16px; font-weight: 600; }
 .modal-desc  { font-size: 13px; color: var(--text-muted); word-break: break-all; }
@@ -636,3 +640,8 @@ tr.group-row:hover { background: #f9fafb; }
 .script-item-meta { margin-top: 2px; font-size: 12px; color: #6b7280; font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
 .script-item-none { padding: 10px 12px; color: #6b7280; font-size: 13px; }
 .group-card { overflow: visible; }
+
+/* Unlock dialog: tighter spacing so the form fits better, the buttons stay in view. */
+#unlock-overlay .modal { width: 520px; gap: 10px; padding: 22px 24px; }
+#unlock-overlay .modal-note { margin-top: 0; }
+#unlock-overlay .modal-actions { position: sticky; bottom: -22px; background: #fff; padding: 12px 0 4px; }
