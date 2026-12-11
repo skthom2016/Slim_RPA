@@ -23,5 +23,6 @@ builder.Services.AddSingleton<ICredentialSink, CredentialPipe>();
 builder.Services.AddSingleton<IOrchestratorClient>(sp => new HttpOrchestratorClient(new HttpClient(), sp.GetRequiredService<AgentOptions>()));
 builder.Services.AddHostedService<UnlockWorker>();
 builder.Logging.SetMinimumLevel(LogLevel.Information);
+builder.Logging.AddProvider(new FileLogProvider(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Tracto", "unlock-agent.log")));
 
 await builder.Build().RunAsync();

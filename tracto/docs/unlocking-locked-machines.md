@@ -216,25 +216,158 @@ Changing these needs the permission "Unlock machines" (Administrator and Credent
 4. On the Workers tab, open **Unlock...** for that worker, give it the account and the secret, and
    turn it on.
 
-`.\uninstall.ps1` removes both. If sign-in ever fails because of the extension, start Windows in safe
-mode and run it, or delete the registry key
-`HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Providers\{C0A9B6F2-5D34-4E71-8A21-7F3D9E4B1C58}`.
+### Removing it, and recovery if sign-in breaks
 
-### Still to prove on a virtual machine
+Before registering the sign-in extension on a PC, make a restore point, keep a second administrator
+account on the PC, and write these steps down somewhere that does not depend on the PC. If the drive
+is encrypted with BitLocker, have the recovery key ready, because the safe mode route below can ask
+for it.
 
-- That the lock screen loads the extension while the screen is locked, so credentials can arrive
-  without anyone touching the keyboard. If Windows only loads it after the lock screen picture is
-  dismissed, one extra step is needed before the unlock.
-- That the packed sign-in is accepted for a local account and for a domain account.
-- That the unlock works after the screen saver lock, a timeout lock and Win+L.
+**Normal mode.** From an administrator PowerShell in the `unlock-agent` folder:
+
+```powershell
+.\uninstall.ps1
+```
+
+It stops and removes the service, removes the extension's registry entries, and deletes the installed
+files. It is safe to run more than once. The extension stops being offered the next time the lock
+screen starts.
+
+**If the unlock screen does not let you in.** The extension only adds one option to the unlock screen.
+First try **Sign-in options** and use the normal password or PIN. If that does not work:
+
+1. On the sign-in screen, hold **Shift**, click the power icon and choose **Restart**.
+2. Choose **Troubleshoot**, **Advanced options**, **Startup Settings**, **Restart**.
+3. Press **6** for safe mode with command prompt. Sign-in extensions are not loaded in safe mode.
+4. Sign in with the second administrator account. In the command prompt that opens, delete the registry
+   entries directly (services do not run in safe mode, so do not rely on the script):
+
+```
+reg delete "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Providers\{C0A9B6F2-5D34-4E71-8A21-7F3D9E4B1C58}" /f
+reg delete "HKLM\SOFTWARE\Classes\CLSID\{C0A9B6F2-5D34-4E71-8A21-7F3D9E4B1C58}" /f
+shutdown /r /t 0
+```
+
+The restart returns to a normal lock screen without the extension. Run `.\uninstall.ps1` afterwards to
+remove the service and the files as well.
+
+### One locked session at a time
+
+The unlock service looks at the session on the screen, and the sign-in extension can only unlock the
+session on the screen. So the account whose password is stored (the robot account) must be the one
+signed in on the screen when it locks, with its desktop runtime running in that session. If another
+person's account is switched to the screen, the robot's session is in the background, the desktop
+runtime reports it as locked, jobs are held, and no unlock is possible until the robot's session is on
+the screen again.
+
+## Which PCs it works on
+
+The unlock has been proven on one PC: Windows 11 Home, 64-bit Intel/AMD, a local robot account with a
+password, the screen locked with Win+L, with the display on and with it off. Everything else below is
+what is expected, not what has been seen.
+
+### What a PC must have
+
+| Needed | Why |
+|---|---|
+| Windows 10 or Windows 11, 64-bit (x64) | The service reads the session lock flag, and the sign-in extension is built for 64-bit Windows. |
+| A robot account that signs in with a **password** | The extension hands a password to Windows. A PIN, a fingerprint or a face cannot be used. |
+| Password sign-in allowed for that account (see "Settings to check") | If Windows only offers Windows Hello or a smart card, the password path is not available. |
+| The robot account is the session on the screen when it locks | The unlock only reaches the session on the screen. |
+| The Desktop runtime running inside the robot account's session | It types into that session's desktop. |
+| The PC never sleeps or hibernates while jobs may arrive | A sleeping PC runs nothing, including the service. Switching only the display off is fine. |
+| The .NET 10 runtime installed | The service needs it. |
+| The Visual C++ runtime, unless the extension is built to carry its own | The extension uses it. |
+| A path from the PC to the Orchestrator, outbound only | The service and the worker poll it. Use https on any network that is not a private test network. |
+| Administrator rights once, to install | The service and the extension are installed system-wide. |
+
+### Settings to check on each PC
+
+- **Sign-in options.** In Windows 11, Settings, Accounts, Sign-in options: turn off "For improved
+  security, only allow Windows Hello sign-in for Microsoft accounts". The robot account may have a PIN
+  as well, as long as the password is still accepted on the lock screen. A local account is the
+  simplest choice; a Microsoft account works only if its password sign-in is allowed.
+- **Group Policy** (Pro, Enterprise, Education and domain PCs), under Computer Configuration, Administrative
+  Templates, System, Logon: "Exclude credential providers" must not list the Tracto extension, and no
+  policy may remove the password option for the robot account (for example one that requires Windows
+  Hello or a smart card for sign-in).
+- **Smart card required.** The robot account must not be set to "Smart card is required for interactive
+  logon".
+- **Fast user switching.** It may be on or off, but the robot's session must be the one on the screen.
+  Keep other people's accounts signed out on the PC, or sign out of them first.
+- **Power plan.** Sleep and hibernate set to never while plugged in. Display timeout may stay.
+- **Application control.** If the PC uses Windows Defender Application Control, AppLocker, Smart App
+  Control or an endpoint security product that blocks unsigned code, allow the extension and the
+  service. Sign both files with the company's code-signing certificate so the allowance is a rule on
+  the signer and not on a file.
+- **Domain PCs.** Write the account as `DOMAIN\name`. The PC must reach a domain controller, or hold
+  cached credentials for the account, when it unlocks. Some domains limit where an account may sign
+  in: the robot account must be allowed on that PC.
+
+### PCs it does not support
+
+- **Windows 7, 8, and 32-bit Windows.** The lock flag works differently, or the build does not apply.
+- **Windows on ARM.** The extension is built for x64. LogonUI on an ARM PC is an ARM process and cannot
+  load it; an ARM build of the extension would be needed.
+- **PCs that only allow Windows Hello, fingerprint, face, security keys or smart cards to sign in**, with
+  no password option for the robot account. The extension has nothing to hand Windows.
+- **PCs where policy blocks the extension** (the sign-in provider is excluded, or unsigned code may not
+  load into the lock screen) until the policy allows it.
+- **A PC that is asleep, hibernating, or has its lid closed with no external display** and a plan that
+  sleeps on lid close. Nothing runs.
+- **A PC on which a person uses the screen as another user** while jobs are due. The robot's session
+  is in the background and cannot be unlocked.
+- **Remote Desktop sessions as the lock target.** Not tried. A disconnected Remote Desktop session is
+  reported as disconnected, and jobs wait for it to be reconnected.
+
+### What to test before saying a kind of PC is supported
+
+Run each of these on one PC of each kind (Home, Pro, domain-joined, laptop, Windows 10, Windows 11)
+before the unlock is relied on there. Each step names what to watch.
+
+1. Install the service and the extension. The service log and the extension log appear in
+   `C:\ProgramData\Tracto`.
+2. Lock with Win+L and check the worker shows the session as locked in the Orchestrator within a few
+   seconds.
+3. Schedule a desktop job for a minute or two ahead. It must be held while locked, the unlock request must
+   go Open, Sent, Succeeded, and the job must run after the wait after unlock.
+4. Repeat with the display off, and with a lock caused by the screen saver or the sign-in timeout and
+   not Win+L.
+5. Repeat after a restart, with the robot signed in and the Desktop runtime started again.
+6. Give a wrong password once. The request must fail with a message, the failure count must go up, and
+   after the allowed number of failures the attempts must stop until the count is reset. Then correct
+   the password, reset the count, and check the unlock works again.
+7. Stop the service while locked. The job must keep waiting and then fail with a clear message after the
+   wait limit, not run.
+8. On a domain PC, repeat steps 3 and 5 with a domain account, once with the domain controller
+   reachable and once with the PC off the network.
+9. Uninstall with `uninstall.ps1` and confirm the lock screen is back to normal.
+
+A kind of PC is supported when every step has passed on it. A step that fails is noted here with the
+setting that fixed it.
+
+### Proven, and still to prove
+
+Proven on a Windows 11 Home PC with a local robot account:
+
+- Windows loads the extension on the lock screen at the moment the screen locks, and asks it to serve
+  the sign-in type (not only the unlock type) when more than one user is signed in. The extension
+  serves both.
+- The sign-in with a local account is accepted, with the display on and with it off, after Win+L.
+- A job waits while the screen is locked, the unlock request goes through, and the job runs.
+
+Still to prove:
+
+- A domain account, with and without the domain controller reachable.
+- A lock caused by the screen saver or the sign-in timeout, and the unlock after a restart.
+- Other kinds of PC and Windows versions, using the test list above.
 
 ## Order of work
 
 1. **Lock status.** Done.
 2. **Orchestrator side.** Done.
-3. **Unlock service and sign-in extension.** Built; the extension is to be proven on a virtual machine.
-4. **Installer and documentation.** Scripts and this document are written; the scripts are to be run
-   on the virtual machine as part of the same test.
+3. **Unlock service and sign-in extension.** Done, and proven on one PC (see above).
+4. **Installer and documentation.** Done; the other kinds of PC are tested with the list above.
 
 ## Optional method, not recommended: the service types the password into the lock screen
 

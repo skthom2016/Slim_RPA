@@ -34,6 +34,7 @@ public sealed class UnlockWorker(
                 try
                 {
                     var state = probe.GetState();
+                    if (state != lastState) log.LogInformation("Session state is now {State} (was {Was})", state, lastState.Length == 0 ? "unknown" : lastState);
                     if (state != "locked")
                     {
                         key?.Dispose();
@@ -81,11 +82,16 @@ public sealed class UnlockWorker(
         {
             creds = ReadCredentials(key.Open(request.Encrypted, request.Id));
             log.LogInformation("Unlock request {Id}: signing in as {User}", request.Id, creds.Username);
+            log.LogInformation("Unlock request {Id}: waiting up to {Seconds} s for the sign-in extension to connect to the pipe", request.Id, _o.DeliverSeconds);
 
             if (!await sink.DeliverAsync(request.Id, creds, TimeSpan.FromSeconds(_o.DeliverSeconds), ct).ConfigureAwait(false))
                 error = "the sign-in extension did not take the credentials in time";
-            else if (!await WaitForUnlockAsync(ct).ConfigureAwait(false))
-                error = "the sign-in was handed over but the screen stayed locked";
+            else
+            {
+                log.LogInformation("Unlock request {Id}: credentials handed to the extension, waiting up to {Seconds} s for the screen to unlock", request.Id, _o.UnlockSeconds);
+                if (!await WaitForUnlockAsync(ct).ConfigureAwait(false))
+                    error = "the sign-in was handed over but the screen stayed locked";
+            }
         }
         catch (SealedReplyException ex) { error = ex.Message; }
         catch (JsonException) { error = "the unlock request could not be read"; }

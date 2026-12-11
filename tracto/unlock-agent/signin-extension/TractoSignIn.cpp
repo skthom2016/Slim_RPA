@@ -20,6 +20,8 @@
 #include <ntsecapi.h>
 #include <sddl.h>
 #include <shlwapi.h>
+#include <stdarg.h>
+#include <stdio.h>
 #include <string>
 #include <vector>
 #undef WIN32_NO_STATUS
@@ -34,6 +36,30 @@ static const DWORD kArmedMs = 60000;
 static LONG g_dllRefs = 0;
 
 // â”€â”€ helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+// A short diagnostic line in C:\ProgramData\Tracto\signin.log: what happened, never a user name or a
+// password. The log stops growing at 256 KB.
+static void Log(const char* fmt, ...)
+{
+    char msg[300];
+    va_list ap; va_start(ap, fmt);
+    _vsnprintf_s(msg, sizeof(msg), _TRUNCATE, fmt, ap);
+    va_end(ap);
+    CreateDirectoryW(L"C:\\ProgramData\\Tracto", nullptr);
+    HANDLE f = CreateFileW(L"C:\\ProgramData\\Tracto\\signin.log", FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                           nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return;
+    LARGE_INTEGER size;
+    if (GetFileSizeEx(f, &size) && size.QuadPart < 256 * 1024)
+    {
+        SYSTEMTIME t; GetLocalTime(&t);
+        char line[400];
+        int n = _snprintf_s(line, sizeof(line), _TRUNCATE, "%02d:%02d:%02d.%03d pid=%lu %s\r\n",
+                            t.wHour, t.wMinute, t.wSecond, t.wMilliseconds, GetCurrentProcessId(), msg);
+        DWORD w; if (n > 0) WriteFile(f, line, (DWORD)n, &w, nullptr);
+    }
+    CloseHandle(f);
+}
 
 static void Wipe(std::wstring& s) { if (!s.empty()) SecureZeroMemory(&s[0], s.size() * sizeof(wchar_t)); s.clear(); }
 static void Wipe(std::string& s)  { if (!s.empty()) SecureZeroMemory(&s[0], s.size()); s.clear(); }
@@ -140,7 +166,7 @@ class CProvider;
 class CCredential : public ICredentialProviderCredential
 {
 public:
-    CCredential() : m_refs(1), m_armed(false), m_events(nullptr), m_armedAt(0) { InitializeCriticalSection(&m_cs); }
+    CCredential(bool unlockScenario) : m_refs(1), m_armed(false), m_events(nullptr), m_armedAt(0), m_unlock(unlockScenario) { InitializeCriticalSection(&m_cs); }
     ~CCredential() { Clear(); DeleteCriticalSection(&m_cs); }
 
     // IUnknown
@@ -202,20 +228,22 @@ public:
         if (ok) { user = m_user; password = m_password; }
         Wipe(m_user); Wipe(m_password); m_armed = false;   // handed over once
         LeaveCriticalSection(&m_cs);
+        Log("GetSerialization armed=%d", (int)ok);
         if (!ok) return S_OK;
 
-        HRESULT hr = Pack(user, password, pcpcs);
+        HRESULT hr = Pack(user, password, pcpcs, m_unlock);
         Wipe(user); Wipe(password);
+        Log("packed hr=0x%08lx", (unsigned long)hr);
         if (FAILED(hr)) return hr;
         *pcpgsr = CPGSR_RETURN_CREDENTIAL_FINISHED;
         return S_OK;
     }
-    IFACEMETHODIMP ReportResult(NTSTATUS, NTSTATUS, PWSTR* ppszStatus, CREDENTIAL_PROVIDER_STATUS_ICON* pIcon) override
-    { *ppszStatus = nullptr; *pIcon = CPSI_NONE; Clear(); return S_OK; }
+    IFACEMETHODIMP ReportResult(NTSTATUS st, NTSTATUS sub, PWSTR* ppszStatus, CREDENTIAL_PROVIDER_STATUS_ICON* pIcon) override
+    { Log("ReportResult status=0x%08lx substatus=0x%08lx", (unsigned long)st, (unsigned long)sub); *ppszStatus = nullptr; *pIcon = CPSI_NONE; Clear(); return S_OK; }
 
 private:
     // Builds a KERB_INTERACTIVE_UNLOCK_LOGON in the packed form LogonUI hands to LSA.
-    static HRESULT Pack(const std::wstring& userIn, const std::wstring& password, CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION* pcpcs)
+    static HRESULT Pack(const std::wstring& userIn, const std::wstring& password, CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION* pcpcs, bool unlock)
     {
         std::wstring domain, user = userIn;
         size_t slash = user.find(L'\\');
@@ -226,21 +254,24 @@ private:
             if (!GetComputerNameW(name, &n)) return HRESULT_FROM_WIN32(GetLastError());
             domain = name;   // a local account: the machine is its domain
         }
-        size_t cb = sizeof(KERB_INTERACTIVE_UNLOCK_LOGON) + (domain.size() + user.size() + password.size()) * sizeof(wchar_t);
+        // The lock screen takes the unlock form of the structure; a plain sign-in screen the logon form.
+        size_t head = unlock ? sizeof(KERB_INTERACTIVE_UNLOCK_LOGON) : sizeof(KERB_INTERACTIVE_LOGON);
+        size_t cb = head + (domain.size() + user.size() + password.size()) * sizeof(wchar_t);
         BYTE* buf = (BYTE*)CoTaskMemAlloc(cb);
         if (!buf) return E_OUTOFMEMORY;
         ZeroMemory(buf, cb);
         auto* kiul = reinterpret_cast<KERB_INTERACTIVE_UNLOCK_LOGON*>(buf);
-        BYTE* cur = buf + sizeof(KERB_INTERACTIVE_UNLOCK_LOGON);
+        KERB_INTERACTIVE_LOGON* logon = unlock ? &kiul->Logon : reinterpret_cast<KERB_INTERACTIVE_LOGON*>(buf);
+        BYTE* cur = buf + head;
         auto put = [&](UNICODE_STRING& us, const std::wstring& s) {
             us.Length = us.MaximumLength = (USHORT)(s.size() * sizeof(wchar_t));
             us.Buffer = (PWSTR)(ULONG_PTR)(cur - buf);        // packed: an offset from the start
             memcpy(cur, s.data(), us.Length); cur += us.Length;
         };
-        kiul->Logon.MessageType = KerbWorkstationUnlockLogon;
-        put(kiul->Logon.LogonDomainName, domain);
-        put(kiul->Logon.UserName, user);
-        put(kiul->Logon.Password, password);
+        logon->MessageType = unlock ? KerbWorkstationUnlockLogon : KerbInteractiveLogon;
+        put(logon->LogonDomainName, domain);
+        put(logon->UserName, user);
+        put(logon->Password, password);
 
         HANDLE lsa = nullptr;
         NTSTATUS st = LsaConnectUntrusted(&lsa);
@@ -262,6 +293,7 @@ private:
     CRITICAL_SECTION m_cs;
     bool m_armed;
     DWORD m_armedAt;
+    bool m_unlock;   // the lock screen (unlock) or a plain sign-in screen
     std::wstring m_user, m_password;
     ICredentialProviderCredentialEvents* m_events;
 };
@@ -286,15 +318,21 @@ public:
     // Only the unlock scenario is served.
     IFACEMETHODIMP SetUsageScenario(CREDENTIAL_PROVIDER_USAGE_SCENARIO cpus, DWORD) override
     {
-        if (cpus != CPUS_UNLOCK_WORKSTATION) return E_NOTIMPL;
+        Log("SetUsageScenario %d (unlock is %d)", (int)cpus, (int)CPUS_UNLOCK_WORKSTATION);
+        // Windows calls this with CPUS_LOGON on the lock screen of a PC that has more than one
+        // signed-in user, and with CPUS_UNLOCK_WORKSTATION otherwise. Both are served; nothing is
+        // shown in either until the service has handed over credentials. Other scenarios
+        // (change password, credential UI) are not served.
+        if (cpus != CPUS_UNLOCK_WORKSTATION && cpus != CPUS_LOGON) return E_NOTIMPL;
         m_unlock = true;
-        if (!m_cred) m_cred = new (std::nothrow) CCredential();
+        if (!m_cred) m_cred = new (std::nothrow) CCredential(cpus == CPUS_UNLOCK_WORKSTATION);
         return m_cred ? S_OK : E_OUTOFMEMORY;
     }
     IFACEMETHODIMP SetSerialization(const CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION*) override { return E_NOTIMPL; }
 
     IFACEMETHODIMP Advise(ICredentialProviderEvents* pcpe, UINT_PTR ctx) override
     {
+        Log("Advise (unlock=%d)", (int)m_unlock);
         if (!m_unlock) return E_NOTIMPL;
         if (m_events) m_events->Release();
         m_events = pcpe; if (pcpe) pcpe->AddRef();
@@ -324,8 +362,9 @@ public:
     // When credentials have arrived the tile is the default and signs in by itself.
     IFACEMETHODIMP GetCredentialCount(DWORD* pdwCount, DWORD* pdwDefault, BOOL* pbAutoLogonWithDefault) override
     {
-        *pdwCount = m_cred ? 1 : 0;
         bool armed = m_cred && m_cred->Armed();
+        *pdwCount = armed ? 1 : 0;   // no tile at all until credentials have arrived
+        Log("GetCredentialCount count=%lu armed=%d", (unsigned long)*pdwCount, (int)armed);
         *pdwDefault = armed ? 0 : CREDENTIAL_PROVIDER_NO_DEFAULT;
         *pbAutoLogonWithDefault = armed ? TRUE : FALSE;
         return S_OK;
@@ -358,11 +397,20 @@ private:
     static DWORD WINAPI PipeLoop(LPVOID p)
     {
         CProvider* self = static_cast<CProvider*>(p);
+        DWORD lastErr = 0;
+        Log("pipe loop started");
         while (WaitForSingleObject(self->m_stop, 0) == WAIT_TIMEOUT)
         {
             HANDLE pipe = CreateFileW(kPipeName, GENERIC_READ, 0, nullptr, OPEN_EXISTING,
                                       SECURITY_SQOS_PRESENT | SECURITY_ANONYMOUS, nullptr);
-            if (pipe == INVALID_HANDLE_VALUE) { WaitForSingleObject(self->m_stop, 700); continue; }
+            if (pipe == INVALID_HANDLE_VALUE)
+            {
+                DWORD err = GetLastError();
+                if (err != lastErr) { Log("pipe not available, error %lu", (unsigned long)err); lastErr = err; }
+                WaitForSingleObject(self->m_stop, 700); continue;
+            }
+            Log("pipe connected");
+            lastErr = 0;
             self->ReadOne(pipe);
             CloseHandle(pipe);
         }
@@ -379,17 +427,19 @@ private:
 
     void ReadOne(HANDLE pipe)
     {
-        if (!PipeServerIsSystem(pipe)) { WaitForSingleObject(m_stop, 3000); return; }   // not the service: ignore
+        if (!PipeServerIsSystem(pipe)) { Log("the pipe server is not SYSTEM, ignored"); WaitForSingleObject(m_stop, 3000); return; }   // not the service: ignore
         DWORD len = 0;
-        if (!ReadExact(pipe, &len, 4) || len == 0 || len > 8192) return;
+        if (!ReadExact(pipe, &len, 4) || len == 0 || len > 8192) { Log("bad message length"); return; }
         std::string json(len, '\0');
         if (!ReadExact(pipe, &json[0], len)) { Wipe(json); return; }
         std::wstring user, password;
         bool ok = JsonString(json, "username", user) && JsonString(json, "password", password);
         Wipe(json);
+        Log("message read, parsed ok=%d", (int)ok);
         if (ok && m_cred)
         {
             m_cred->Arm(user, password);
+            Log("armed, asking LogonUI to sign in (events=%d)", (int)(m_events != nullptr));
             if (m_events) m_events->CredentialsChanged(m_ctx);   // LogonUI asks again and signs in by itself
         }
         Wipe(user); Wipe(password);
@@ -437,6 +487,7 @@ private:
 STDAPI DllGetClassObject(REFCLSID rclsid, REFIID riid, void** ppv)
 {
     *ppv = nullptr;
+    Log("DllGetClassObject");
     if (rclsid != CLSID_TractoSignIn) return CLASS_E_CLASSNOTAVAILABLE;
     CFactory* f = new (std::nothrow) CFactory();
     if (!f) return E_OUTOFMEMORY;
