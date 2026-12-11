@@ -1,8 +1,8 @@
 # Scheduled runs
 
-Created: 2026-11-13 | Last updated: 2026-12-07
+Created: 2026-11-13 | Last updated: 2026-12-11
 
-The Orchestrator starts a published script on a cron schedule, or once at a set date and time. A loop inside the Orchestrator (`internal/scheduler`) looks every 15 seconds for enabled schedules whose `nextRunAt` has passed and queues the script through the same code `POST /jobs` uses. The run is tagged `triggerType: Schedule`.
+The Orchestrator starts a published script on a cron schedule, or once at a set date and time. A loop inside the Orchestrator (`internal/scheduler`) looks every 5 seconds for enabled schedules whose `nextRunAt` has passed and queues the script through the same code `POST /jobs` uses. The run is tagged `triggerType: Schedule`.
 
 A queued run still needs a worker of the script's runtime to be running, and a desktop worker needs an unlocked, logged-in session. The scheduler only queues.
 
