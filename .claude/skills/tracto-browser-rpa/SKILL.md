@@ -74,7 +74,8 @@ rejects a bad script before a browser opens. Where something was run on a live w
 
 - Top level: `id`, `name`, `version`, optional `params`, `segments`. **No top-level
   `targetRuntime` and no top-level `steps`.** The runtime is named inside each segment.
-- A browser segment takes `runtime`, `steps`, optional `name`, and two of its own:
+- A browser segment takes `runtime`, `steps`, optional `name`, optional `when` (the segment runs only
+  when its condition holds; see the desktop skill, `references/loops-and-conditions.md`), and two of its own:
   **`mode`** (`headed` or `headless`, overriding the host's own setting) and **`profile`**
   (a signed-in browser folder; see `references/credentials.md`). Neither is valid on a desktop
   segment.
@@ -169,7 +170,7 @@ choice for a search or any public page and lets several runs go at once.
 ## Core rules
 
 1. **Straight line only.** Steps run in order; the first failure stops the run and the segments
-   after it never start. No loops, conditions or error handlers in a browser segment (desktop segments have `if` / `else`).
+   after it never start. No loops or error handlers in a browser segment. It may branch with `if` / `elseif` / `else` / `endif`, usually on the `exists` probe: `{ "action": "exists", "parameters": { "role": "button", "name": "Accept", "waitMs": "2000", "storeAs": "banner" } }` stores `found` (`true`/`false`) and `count`, and never fails when the element is missing. Rules and examples: the desktop skill, `references/loops-and-conditions.md`, "Inside a segment".
    **To repeat for each row, write a small child script for one item** (the item arrives as
    `${param.<name>}`, the results leave as `storeAs`), and let a main job start a sheet-service
    batch that runs the child once per row. **A decision is made outside the script,** by choosing

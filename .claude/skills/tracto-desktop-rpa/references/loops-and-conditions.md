@@ -160,9 +160,9 @@ What can be reused: `tracto/sheet-service/internal/process/orch.go` is the Orche
 
 Two kinds of decision, in two places.
 
-### Inside a desktop segment: `if` / `else` / `endif`
+### Inside a segment: `if` / `elseif` / `else` / `endif`
 
-For a choice about what is on this PC now. A probe stores what it sees, and `if` compares it:
+The same blocks work in desktop, browser and terminal segments. For a choice about what is on this PC or page now, or about a value already read. A probe stores what it sees, and `if` compares it:
 
 ```json
 { "stepNumber": 10, "action": "window.exists", "parameters": { "window": "Confirm Save As", "waitMs": "2000", "storeAs": "replace" } },
@@ -175,11 +175,46 @@ For a choice about what is on this PC now. A probe stores what it sees, and `if`
 
 - `left` and `right` may hold any `${...}` that is set by then: a probe's `found`, an earlier output, `${param.role}`. A name that is **not set fails the step** instead of being compared as text. `${env:...}` and `${secret:...}` may not be used in a condition.
 - Operators: `equals`, `notEquals`, `contains`, `startsWith`, `endsWith` (`ignoreCase: "true"` to ignore case), `isEmpty`, `notEmpty` (no `right`), `gt`, `gte`, `lt`, `lte` (both sides must be numbers).
-- `else` is optional. Blocks nest. There is no `and` or `or`: nest two `if`s.
+- **`elseif`** takes the same parameters as `if` and is checked only when every `if` and `elseif` above it in the same block did not hold. `else` is optional and comes last. Blocks nest. One chain needs one `endif`:
+
+  ```json
+  { "stepNumber": 2, "action": "if",     "parameters": { "left": "${role.value}", "op": "equals", "right": "Manager" } },
+  { "stepNumber": 4, "action": "elseif", "parameters": { "left": "${role.value}", "op": "equals", "right": "Developer" } },
+  { "stepNumber": 6, "action": "else" },
+  { "stepNumber": 8, "action": "endif" }
+  ```
+
+- **Several conditions in one `if`, `elseif` or `when`:** add `left2` / `op2` / `right2`, `left3` ... up to `left9`. `match` combines them: `all` (the default, AND) or `any` (OR). `ignoreCase` applies to all of them.
+
+  ```json
+  { "action": "if", "parameters": { "match": "any",
+      "left": "${role.value}", "op": "equals", "right": "Manager",
+      "left2": "${role.value}", "op2": "equals", "right2": "Lead" } }
+  ```
+
+  A mistake in a later condition names it (`op2`, `left3`).
 - The engine pairs every `if`, `else` and `endif` before the first step; a script whose blocks do not match fails at once.
 - A value stored by a step inside a branch that did not run is not set; an `if` that reads it later fails, and other steps type the `${...}` literally. Store it on both branches, or read it only inside the branch.
-- Desktop segments only. Browser and terminal segments do not have it.
+- **Probes per runtime.** Desktop: `window.exists`, `file.exists`. Browser: `exists` (the element as any browser step names it, `waitMs` 0 to 300000; outputs `found`, `count`). Terminal: any `shell.run` output (`${x.value}`, `${x.exitCode}` with `okExitCodes` so a non-zero code does not fail the step), for example `Test-Path` stores `True`/`False`.
+- The run log shows each decision, for example `if 'true' equals 'true' is true: running its steps`. Steps in a branch that is not taken are neither run nor reported.
 - Full example: `tracto/demo/if-else/notepad-save-or-replace_1.0.0.json`. **Verified** on Windows 11: the first run found no file, saw no Replace dialog and ran the `else` steps; the second run saw **Confirm Save As**, ran the `if` steps (Alt+Y) and replaced the file. Both `SUCCEEDED`.
+
+### Which segments run: `when` on a segment
+
+For a choice between whole stages of one flow, often in different runtimes (a manager gets files and one email, a developer another email). Give each stage its own segment and a `when`. The Orchestrator checks it just before it would queue that segment: when it holds the segment runs, otherwise the segment is `SKIPPED` and the next one is checked. The run only moves forward; there are no jumps.
+
+```json
+{ "name": "Manager: send the manager email", "runtime": "browser",
+  "when": { "left": "${param.role.value}", "op": "equals", "right": "Manager", "ignoreCase": "true" },
+  "steps": [ ... ] }
+```
+
+- Same keys and operators as `if`, including `left2` ... `left9` and `match`. Any runtime.
+- It reads **`${param.<name>}` only**: the job's params and the outputs of earlier segments. A name that is not set **fails the run**, naming it. A bad `op` is refused at publish time.
+- A skipped segment produces no outputs; a later segment that reads them must have the same condition, or check with `if`.
+- When the last segments are all skipped, the run ends `SUCCEEDED`. `GET /jobs/{runId}` lists a skipped segment as `SKIPPED`; the journal has `SEGMENT_SKIPPED` with the values compared, and `SEGMENT_CONDITION_MET` for one that ran.
+- Several conditions: `left2` / `op2` / `right2` with `match` `all` or `any`. A catch-all "any other role" segment is `match: all` with `notEquals` for each named role.
+- **Verified** with `tracto/demo/role-flow/` (read the role from Excel; manager: files and manager email; developer: developer email; any other role: both skipped), all three roles `SUCCEEDED` with the expected segments skipped.
 
 ### Which job or child runs: in Go
 

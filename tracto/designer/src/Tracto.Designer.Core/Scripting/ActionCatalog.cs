@@ -42,6 +42,7 @@ public static class ActionCatalog
 
     /// <summary>Block markers of a desktop segment. The engine pairs them before the first step.</summary>
     public const string IfAction = "if";
+    public const string ElseIfAction = "elseif";
     public const string ElseAction = "else";
     public const string EndIfAction = "endif";
 
@@ -57,6 +58,33 @@ public static class ActionCatalog
 
     /// <summary>The parameter that exposes a step's outputs to later steps and segments.</summary>
     public const string StoreAs = "storeAs";
+
+    /// <summary>Most conditions one if, elseif or segment when may hold: left … left9.</summary>
+    public const int MaxConditions = 9;
+
+    /// <summary>The parameter names of condition <paramref name="n"/> (1 = left/op/right, 2 = left2/op2/right2 ...).</summary>
+    public static (string Left, string Op, string Right) ConditionNames(int n) =>
+        n == 1 ? ("left", "op", "right") : ($"left{n}", $"op{n}", $"right{n}");
+
+    /// <summary>Every parameter an if or elseif may carry besides left and op.</summary>
+    public static readonly string[] ConditionOptional =
+    [
+        "right", "ignoreCase", "match",
+        .. Enumerable.Range(2, MaxConditions - 1).SelectMany(n => new[] { $"left{n}", $"op{n}", $"right{n}" }),
+    ];
+
+    /// <summary>Whether <paramref name="action"/> is one of the block markers.</summary>
+    public static bool IsMarker(string? action) =>
+        action?.Trim().ToLowerInvariant() is IfAction or ElseIfAction or ElseAction or EndIfAction;
+
+    /// <summary>if / elseif / else / endif, the same in every runtime.</summary>
+    private static IEnumerable<ActionDefinition> Markers(string runtime) =>
+    [
+        new(IfAction,     runtime, ["left", "op"], ConditionOptional, []),
+        new(ElseIfAction, runtime, ["left", "op"], ConditionOptional, []),
+        new(ElseAction,   runtime, [], [], []),
+        new(EndIfAction,  runtime, [], [], []),
+    ];
 
     private static ActionDefinition Desktop(string name, string[] required, string[] optional, string[] outputs) =>
         new(name, "desktop", required, optional, outputs);
@@ -95,10 +123,7 @@ public static class ActionCatalog
         Desktop("clipboard.get", [],              [], ["text", "firstLine"]),
         Desktop("window.wait",   ["window"],      ["timeoutMs", "activate"], ["windowTitle", "waitedMs"]),
         Desktop("window.exists", ["window"],      ["waitMs"], ["found", "title"]),
-        Desktop("file.exists",   ["path"],        ["waitMs"], ["found", "sizeBytes"]),
-        Desktop(IfAction,        ["left", "op"],  ["right", "ignoreCase"], []),
-        Desktop(ElseAction,      [],              [], []),
-        Desktop(EndIfAction,     [],              [], []),
+        Desktop("file.exists",   ["path"],        ["type", "waitMs"], ["found", "kind", "sizeBytes"]),
         Desktop("http.get",      ["url"],         ["timeoutMs"], ["statusCode", "body", "json"]),
         Desktop("http.post",     ["url"],         ["body", "contentType", "timeoutMs"], ["statusCode", "body", "json"]),
 
@@ -125,6 +150,8 @@ public static class ActionCatalog
         // Reads every element the target matches, joined; the one action where several
         // matches are the point rather than an error.
         Browser("getTexts", [], ["limit", "separator", "timeoutMs"], ["value"]),
+        // Whether the target is on the page; never fails when it is not, so an if can act on it.
+        Browser("exists",   [], ["waitMs"], ["value", "found", "count"]),
         // Without an element, download only waits for a download already under way, which a
         // previous step's click may have started before the wait began; scripts give the element.
         Browser("download", [], ["folder", "expectedFileName", "contentType", "maxSizeBytes", "stampName", "timeoutMs"],
@@ -137,6 +164,8 @@ public static class ActionCatalog
         new(TerminalAction, "terminal", [],
             ["command", "shell", "workingDir", "args", "env", "okExitCodes", "timeoutMs", "commandRef"],
             ["value", "exitCode", "stdout", "stderr", "firstLine", "lineCount"]),
+
+        .. Markers("desktop"), .. Markers("browser"), .. Markers("terminal"),
     ];
 
     /// <summary>The terminal runtime's one action.</summary>

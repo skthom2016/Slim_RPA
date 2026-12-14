@@ -26,6 +26,9 @@ public static class StepTranslator
     /// <summary>Reads the text of every element a target matches, joined into one value.</summary>
     public const string GetTextsAction = "browser.element.getTexts";
 
+    /// <summary>Stores whether a target is on the page (found true/false, count); never fails when it is not.</summary>
+    public const string ExistsAction = "browser.element.exists";
+
     private const int MaxDelayMs = 60_000;
 
     /// <summary>Runtime action names, advertised to the Orchestrator at registration.</summary>
@@ -49,6 +52,7 @@ public static class StepTranslator
         "browser.element.getAttr",
         "browser.element.getValue",
         GetTextsAction,
+        ExistsAction,
         DownloadAction,
         UploadAction,
         DelayAction
@@ -101,6 +105,8 @@ public static class StepTranslator
         ["getValue"]         = "browser.element.getValue",
         ["browser.getValue"] = "browser.element.getValue",
         ["getTexts"]         = GetTextsAction,
+        ["exists"]           = ExistsAction,
+        ["browser.exists"]   = ExistsAction,
         ["browser.getTexts"] = GetTextsAction,
         ["download"]         = DownloadAction,
         ["browser.download"] = DownloadAction,
@@ -171,6 +177,16 @@ public static class StepTranslator
             if (!int.TryParse(t, out var tms) || tms <= 0)
                 throw new ScriptValidationException($"{stepId}: timeoutMs must be a positive integer.");
             timeout = TimeSpan.FromMilliseconds(tms);
+        }
+
+        if (action == ExistsAction)
+        {
+            if (selector is null)
+                throw new ScriptValidationException($"{stepId}: exists needs a target. Give one of role (+name), label, placeholder, testId, text, css, xpath.");
+            var waitMs = 0;
+            if (Get(p, "waitMs") is { } w && (!int.TryParse(w, out waitMs) || waitMs < 0 || waitMs > 300_000))
+                throw new ScriptValidationException($"{stepId}: waitMs must be a whole number from 0 to 300000.");
+            return new TranslatedStep(stepId, action, null, null, storeAs, selector, Timeout: TimeSpan.FromMilliseconds(waitMs));
         }
 
         if (action == GetTextsAction)

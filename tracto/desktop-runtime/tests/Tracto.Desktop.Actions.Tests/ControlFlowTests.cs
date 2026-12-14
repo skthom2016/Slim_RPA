@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Tracto.Desktop.Actions;
-using Tracto.Desktop.Actions.Flow;
+using Tracto.Flow;
 using Tracto.Desktop.Actions.Handlers;
 using Xunit;
 
@@ -107,6 +107,7 @@ public class ProbeHandlerTests
             r.Success.Should().BeTrue();
             r.Outputs!["found"].Should().Be("true");
             r.Outputs["sizeBytes"].Should().Be("3");
+            r.Outputs["kind"].Should().Be("file");
         }
         finally { File.Delete(path); }
     }
@@ -121,11 +122,64 @@ public class ProbeHandlerTests
     }
 
     [Fact]
-    public async Task A_folder_is_not_a_file()
+    public async Task A_folder_is_found_and_reported_as_a_folder()
     {
         var r = await new FileExistsHandler(NullLogger<FileExistsHandler>.Instance)
             .ExecuteAsync(Context(new() { ["path"] = Path.GetTempPath() }));
-        r.Outputs!["found"].Should().Be("false");
+        r.Success.Should().BeTrue();
+        r.Outputs!["found"].Should().Be("true");
+        r.Outputs["kind"].Should().Be("folder");
+        r.Outputs["sizeBytes"].Should().Be("");
+    }
+
+    [Theory]
+    [InlineData("file", "false")]
+    [InlineData("folder", "true")]
+    [InlineData("FOLDER", "true")]
+    public async Task Type_limits_what_counts_for_a_folder(string type, string found)
+    {
+        var r = await new FileExistsHandler(NullLogger<FileExistsHandler>.Instance)
+            .ExecuteAsync(Context(new() { ["path"] = Path.GetTempPath(), ["type"] = type }));
+        r.Outputs!["found"].Should().Be(found);
+    }
+
+    [Fact]
+    public async Task Type_folder_does_not_count_a_file()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            var r = await new FileExistsHandler(NullLogger<FileExistsHandler>.Instance)
+                .ExecuteAsync(Context(new() { ["path"] = path, ["type"] = "folder" }));
+            r.Outputs!["found"].Should().Be("false");
+            r.Outputs["kind"].Should().Be("");
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public async Task An_unknown_type_fails_the_step()
+    {
+        var r = await new FileExistsHandler(NullLogger<FileExistsHandler>.Instance)
+            .ExecuteAsync(Context(new() { ["path"] = Path.GetTempPath(), ["type"] = "dir" }));
+        r.Success.Should().BeFalse();
+        r.ErrorCategory.Should().Be("CONFIGURATION");
+    }
+
+    [Fact]
+    public async Task A_folder_created_while_waiting_is_found()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "tracto-probe-" + Guid.NewGuid());
+        var creator = Task.Run(async () => { await Task.Delay(300); Directory.CreateDirectory(dir); });
+        try
+        {
+            var r = await new FileExistsHandler(NullLogger<FileExistsHandler>.Instance)
+                .ExecuteAsync(Context(new() { ["path"] = dir, ["waitMs"] = "5000" }));
+            await creator;
+            r.Outputs!["found"].Should().Be("true");
+            r.Outputs["kind"].Should().Be("folder");
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir); }
     }
 
     [Fact]

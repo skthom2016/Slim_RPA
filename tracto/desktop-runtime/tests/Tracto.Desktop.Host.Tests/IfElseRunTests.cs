@@ -199,4 +199,91 @@ public sealed class IfElseRunTests
         r.State.Should().Be(RunState.Failed);
         r.Steps.Single().ErrorDetail.Should().Contain("'op' is 'is'");
     }
+
+    private static string ElseIf(string left, string op, string right) =>
+        Step("elseif", $"\"left\":\"{left}\",\"op\":\"{op}\",\"right\":\"{right}\"");
+
+    private static string[] RoleChain() =>
+    [
+        If("${param.role}", "equals", "Manager"),
+        Type("manager"),
+        ElseIf("${param.role}", "equals", "Developer"),
+        Type("developer"),
+        ElseIf("${param.role}", "equals", "Tester"),
+        Type("tester"),
+        Step("else"),
+        Type("other"),
+        Step("endif"),
+        Type("common"),
+    ];
+
+    [Theory]
+    [InlineData("Manager", "manager")]
+    [InlineData("Developer", "developer")]
+    [InlineData("Tester", "tester")]
+    [InlineData("Intern", "other")]
+    public async Task An_elseif_chain_runs_exactly_one_branch(string role, string branch)
+    {
+        var r = await Run(new() { ["role"] = role }, RoleChain());
+        r.State.Should().Be(RunState.Succeeded);
+        r.Ran.Should().Equal(branch, "common");
+    }
+
+    [Fact]
+    public async Task An_elseif_chain_without_else_runs_nothing_when_no_branch_holds()
+    {
+        var r = await Run(new() { ["role"] = "Intern" },
+            If("${param.role}", "equals", "Manager"), Type("manager"),
+            ElseIf("${param.role}", "equals", "Developer"), Type("developer"),
+            Step("endif"), Type("common"));
+        r.Ran.Should().Equal("common");
+    }
+
+    [Fact]
+    public async Task An_elseif_inside_a_taken_branch_belongs_to_the_inner_block()
+    {
+        var r = await Run(new() { ["role"] = "Manager", ["region"] = "EU" },
+            If("${param.role}", "equals", "Manager"),
+            If("${param.region}", "equals", "US"), Type("us"),
+            ElseIf("${param.region}", "equals", "EU"), Type("eu"),
+            Step("endif"),
+            ElseIf("${param.role}", "equals", "Developer"), Type("developer"),
+            Step("endif"));
+        r.Ran.Should().Equal("eu");
+    }
+
+    [Theory]
+    [InlineData("all", "Manager", "US", true)]
+    [InlineData("all", "Manager", "EU", false)]
+    [InlineData("any", "Staff", "US", true)]
+    [InlineData("any", "Staff", "EU", false)]
+    public async Task Several_conditions_combine_with_match(string match, string role, string region, bool holds)
+    {
+        var r = await Run(new() { ["role"] = role, ["region"] = region },
+            Step("if", "\"match\":\"" + match + "\",\"left\":\"${param.role}\",\"op\":\"equals\",\"right\":\"Manager\"," +
+                       "\"left2\":\"${param.region}\",\"op2\":\"equals\",\"right2\":\"US\""),
+            Type("yes"), Step("else"), Type("no"), Step("endif"));
+        r.Ran.Should().Equal(holds ? "yes" : "no");
+    }
+
+    [Fact]
+    public async Task A_bad_second_condition_fails_and_is_named()
+    {
+        var r = await Run(new() { ["role"] = "Manager" },
+            Step("if", "\"left\":\"${param.role}\",\"op\":\"equals\",\"right\":\"Manager\",\"left2\":\"x\",\"op2\":\"is\",\"right2\":\"y\""),
+            Type("yes"), Step("endif"));
+        r.State.Should().Be(RunState.Failed);
+        r.Steps.Last().ErrorDetail.Should().Contain("op2");
+    }
+
+    [Fact]
+    public async Task An_elseif_after_else_fails_before_the_first_step()
+    {
+        var r = await Run(new() { ["role"] = "Manager" },
+            Type("first"),
+            If("${param.role}", "equals", "Manager"), Step("else"),
+            ElseIf("${param.role}", "equals", "Developer"), Step("endif"));
+        r.State.Should().Be(RunState.Failed);
+        r.Ran.Should().BeEmpty();
+    }
 }

@@ -210,6 +210,7 @@ tbody tr:hover td { background: #fafbff; }
 .b-LEASED    { background: #eff6ff; color: #1e40af; }
 .b-AVAILABLE { background: #d1fae5; color: #065f46; }
 .b-OFFLINE   { background: #f3f4f6; color: #374151; }
+.b-SKIPPED   { background: #f8fafc; color: #64748b; border: 1px dashed #cbd5e1; }
 .b-default   { background: #f3f4f6; color: #374151; }
 
 /* ── Buttons ──────────────────────────────────────────────────────────────── */

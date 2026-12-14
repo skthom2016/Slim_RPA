@@ -284,6 +284,22 @@
         "count"
       ]
     },
+    "exists": {
+      "canonical": "browser.element.exists",
+      "aliases": [
+        "browser.exists"
+      ],
+      "element": "required",
+      "required": [],
+      "optional": [
+        "waitMs"
+      ],
+      "outputs": [
+        "value",
+        "found",
+        "count"
+      ]
+    },
     "download": {
       "canonical": "browser.file.download",
       "aliases": [

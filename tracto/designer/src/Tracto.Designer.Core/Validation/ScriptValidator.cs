@@ -50,38 +50,54 @@ public sealed class ScriptValidator : IScriptValidator
     }
 
     /// <summary>
-    /// if / else / endif must pair up, or the desktop runtime refuses the run before its first
-    /// step. Other runtimes do not have them.
+    /// A segment's "when" is checked by the Orchestrator before the segment is queued. It takes the
+    /// keys of an if step and reads only <c>${param.name}</c> values (job parameters and earlier
+    /// segments' outputs).
+    /// </summary>
+    private static void ValidateWhen(Dictionary<string, string?> when, string label, List<ValidationError> errors)
+    {
+        var known = new HashSet<string>(ActionCatalog.ConditionOptional) { "left", "op" };
+        foreach (var key in when.Keys)
+            if (!known.Contains(key))
+                errors.Add(new("VAL-050", Error, $"{label}: when has an unknown field '{key}' (left, op, right, left2 ... right9, match, ignoreCase)."));
+        foreach (var (_, message) in StepRules.ConditionProblems(when))
+            errors.Add(new("VAL-050", Error, $"{label}: when: {message}"));
+        foreach (var value in when.Values)
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(value ?? "", @"\$\{([^}]+)\}"))
+                if (!m.Groups[1].Value.Trim().StartsWith("param.", StringComparison.Ordinal))
+                    errors.Add(new("VAL-050", Error, $"{label}: when reads {m.Value}; a segment condition reads ${{param.<name>}} only."));
+    }
+
+    /// <summary>
+    /// if / elseif / else / endif must pair up, or the runtime refuses the run before its first
+    /// step. Every runtime has them.
     /// </summary>
     private static void ValidateBlocks(string? runtime, IList<ScriptStep> steps, string prefix, List<ValidationError> errors)
     {
-        var desktop = string.IsNullOrWhiteSpace(runtime) || runtime.Equals("desktop", StringComparison.OrdinalIgnoreCase);
-        var open = new Stack<(int Step, bool HasElse)>();
+        var open = new Stack<(int Step, int ElseStep)>();
         foreach (var step in steps)
         {
             var action = (step.Action ?? "").Trim().ToLowerInvariant();
-            if (action is not (ActionCatalog.IfAction or ActionCatalog.ElseAction or ActionCatalog.EndIfAction)) continue;
-            if (!desktop)
-            {
-                errors.Add(new("VAL-045", Error, $"{prefix}Step {step.StepNumber}: '{action}' works in a desktop segment only.", step.StepNumber));
-                continue;
-            }
+            if (!ActionCatalog.IsMarker(action)) continue;
+            void Add(string message) => errors.Add(new("VAL-045", Error, $"{prefix}Step {step.StepNumber}: {message}", step.StepNumber));
             switch (action)
             {
                 case ActionCatalog.IfAction:
-                    open.Push((step.StepNumber, false));
+                    open.Push((step.StepNumber, 0));
                     break;
-                case ActionCatalog.ElseAction when open.Count == 0:
-                    errors.Add(new("VAL-045", Error, $"{prefix}Step {step.StepNumber}: 'else' has no 'if' before it.", step.StepNumber));
+                case ActionCatalog.ElseIfAction or ActionCatalog.ElseAction when open.Count == 0:
+                    Add($"'{action}' has no 'if' before it.");
+                    break;
+                case ActionCatalog.ElseIfAction when open.Peek().ElseStep > 0:
+                    Add($"'elseif' comes after the 'else' at step {open.Peek().ElseStep}; it must come before it.");
                     break;
                 case ActionCatalog.ElseAction:
                     var top = open.Pop();
-                    if (top.HasElse)
-                        errors.Add(new("VAL-045", Error, $"{prefix}Step {step.StepNumber}: a second 'else' for the 'if' at step {top.Step}.", step.StepNumber));
-                    open.Push((top.Step, true));
+                    if (top.ElseStep > 0) Add($"a second 'else' for the 'if' at step {top.Step}.");
+                    open.Push((top.Step, top.ElseStep > 0 ? top.ElseStep : step.StepNumber));
                     break;
                 case ActionCatalog.EndIfAction when open.Count == 0:
-                    errors.Add(new("VAL-045", Error, $"{prefix}Step {step.StepNumber}: 'endif' has no 'if' before it.", step.StepNumber));
+                    Add("'endif' has no 'if' before it.");
                     break;
                 case ActionCatalog.EndIfAction:
                     open.Pop();
@@ -131,6 +147,8 @@ public sealed class ScriptValidator : IScriptValidator
                     errors.Add(new("VAL-026", Error,
                         $"{label}: profile must be 1 to 64 characters of letters, digits, dash, underscore or dot."));
             }
+
+            if (seg.When is not null) ValidateWhen(seg.When, label, errors);
 
             ValidateSteps(seg.Steps, label + ": ", errors);
             ValidateBlocks(seg.Runtime, seg.Steps, label + ": ", errors);

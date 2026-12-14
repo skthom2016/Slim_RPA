@@ -139,6 +139,7 @@ public sealed class ScriptEditorViewModel : INotifyPropertyChanged
             if (ReferenceEquals(step, wasSelected)) _selectedRow = row;
         }
         _selectedRow?.Refresh();
+        ApplyBlockLayout();
 
         OnPropertyChanged(nameof(StepRows));
         OnPropertyChanged(nameof(SelectedRow));
@@ -156,8 +157,16 @@ public sealed class ScriptEditorViewModel : INotifyPropertyChanged
     /// lists are refreshed: rebuilding the rows would pull the ground out from under whichever
     /// box the author is typing in.
     /// </summary>
+    /// <summary>Indents the rows inside each if block and words each marker's condition.</summary>
+    private void ApplyBlockLayout()
+    {
+        var lines = BlockLayout.Describe([.. StepRows.Select(r => r.Step)]);
+        for (var i = 0; i < StepRows.Count; i++) StepRows[i].ApplyBlock(lines[i]);
+    }
+
     private void OnRowDataChanged()
     {
+        ApplyBlockLayout();
         foreach (var row in StepRows.Where(r => r.IsExpanded)) row.RefreshAvailableData();
         OnPropertyChanged(nameof(AvailableData));
         OnPropertyChanged(nameof(HasAvailableData));
@@ -194,6 +203,9 @@ public sealed class ScriptEditorViewModel : INotifyPropertyChanged
             UpdateCommandStates();
         }
     }
+
+    /// <summary>The operators a segment's condition offers; the empty first entry means it always runs.</summary>
+    public IReadOnlyList<string> WhenOperatorOptions { get; } = ["", .. ActionCatalog.ConditionOperators];
 
     public bool HasScript => _script is not null;
     public bool IsSegmented => _script?.IsSegmented ?? false;

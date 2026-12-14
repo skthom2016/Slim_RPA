@@ -143,6 +143,34 @@
                                   SelectedItem="{Binding SelectedSegment.Runtime}"/>
                     </StackPanel>
                 </StackPanel>
+
+                <!-- When this segment runs: checked by the Orchestrator before the segment is queued -->
+                <StackPanel Margin="0,10,0,0" Visibility="{Binding IsSegmented, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel Orientation="Horizontal">
+                        <StackPanel Width="220">
+                            <TextBlock Text="Runs when (value)" Style="{StaticResource FieldLabel}"/>
+                            <TextBox AutomationProperties.AutomationId="SegmentWhenLeft"
+                                     ToolTip="A ${param.name} value, for example ${param.role.value}"
+                                     Text="{Binding SelectedSegment.WhenLeft, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Width="130" Margin="12,0,0,0">
+                            <TextBlock Text="Check" Style="{StaticResource FieldLabel}"/>
+                            <ComboBox AutomationProperties.AutomationId="SegmentWhenOp"
+                                      ItemsSource="{Binding WhenOperatorOptions}"
+                                      SelectedItem="{Binding SelectedSegment.WhenOp}"
+                                      ToolTip="Leave empty for a segment that always runs"/>
+                        </StackPanel>
+                        <StackPanel Width="180" Margin="12,0,0,0">
+                            <TextBlock Text="Compared with" Style="{StaticResource FieldLabel}"/>
+                            <TextBox AutomationProperties.AutomationId="SegmentWhenRight"
+                                     Text="{Binding SelectedSegment.WhenRight, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <CheckBox Margin="12,18,0,0" Content="Any case"
+                                  IsChecked="{Binding SelectedSegment.WhenIgnoreCase}"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding SelectedSegment.WhenSummary}" Style="{StaticResource CaptionText}"
+                               Margin="0,4,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
             </StackPanel>
 
             <!-- Browser segments: how it runs later, and how it is recorded now -->
@@ -237,7 +265,26 @@
                     <DataTemplate>
                         <StackPanel>
 
-                            <!-- The row itself: number, description, action, and its buttons -->
+                            <!-- The row itself: number, description, action, and its buttons.
+                                 Rows inside an if block are indented; if / elseif / else / endif rows
+                                 are tinted and show their condition in words. -->
+                            <Border Margin="{Binding Indent}" Padding="2,1" CornerRadius="4">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Setter Property="BorderThickness" Value="0"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsMarker}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource AccentSubtleBrush}"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding HasBlockError}" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource DangerSubtleBrush}"/>
+                                                <Setter Property="BorderBrush" Value="{StaticResource DangerBrush}"/>
+                                                <Setter Property="BorderThickness" Value="1"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="30"/>
@@ -254,7 +301,8 @@
                                 </Border>
 
                                 <!-- Reading: plain text, so a stray click cannot change it -->
-                                <TextBlock Grid.Column="1" Text="{Binding Description}" Padding="4,0"
+                                <TextBlock Grid.Column="1" Text="{Binding DisplayText}" Padding="4,0"
+                                           ToolTip="{Binding BlockError}"
                                            VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                            Visibility="{Binding IsShowingDescription, Converter={StaticResource BoolToVisibility}}"/>
 
@@ -307,6 +355,7 @@
                                     </Button.Style>
                                 </Button>
                             </Grid>
+                            </Border>
 
                             <!-- ══ This step's details, right under this step ══ -->
                             <Border Margin="30,8,0,6" Padding="12"

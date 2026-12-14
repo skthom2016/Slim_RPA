@@ -30,7 +30,7 @@ public static class StepRules
         CheckStoreAs(definition, step, issues);
         CheckNumbers(runtime, step, issues);
         if (definition.Name == ActionCatalog.TerminalAction) CheckTerminal(step, issues);
-        if (definition.Name == ActionCatalog.IfAction) CheckCondition(step, issues);
+        if (definition.Name is ActionCatalog.IfAction or ActionCatalog.ElseIfAction) CheckCondition(step, issues);
         return issues;
     }
 
@@ -59,21 +59,40 @@ public static class StepRules
 
     private static void CheckCondition(ScriptStep step, List<StepIssue> issues)
     {
-        string Value(string name) => step.Parameters.TryGetValue(name, out var v) ? v ?? "" : "";
+        foreach (var (rule, message) in ConditionProblems(step.Parameters))
+            issues.Add(new(rule, true, message));
+    }
 
-        var op = Value("op").Trim();
-        if (op.Length > 0 && !ActionCatalog.ConditionOperators.Contains(op))
-            issues.Add(new("VAL-046", true,
-                $"'op' must be one of {string.Join(", ", ActionCatalog.ConditionOperators)}."));
-        if (op is not ("isEmpty" or "notEmpty") && !step.Parameters.ContainsKey("right"))
-            issues.Add(new("VAL-047", true, $"'if' with '{op}' needs a 'right' value to compare with."));
-        foreach (var name in new[] { "left", "right" })
-            if (Value(name).Contains("${env:", StringComparison.OrdinalIgnoreCase) ||
-                Value(name).Contains("${secret:", StringComparison.OrdinalIgnoreCase))
-                issues.Add(new("VAL-048", true, $"a condition may not read a variable or secret ('{name}')."));
+    /// <summary>
+    /// What is wrong with a set of conditions: an if or elseif step's parameters, or a segment's
+    /// when. Each problem comes with its rule id.
+    /// </summary>
+    public static IEnumerable<(string Rule, string Message)> ConditionProblems(IReadOnlyDictionary<string, string?> p)
+    {
+        string Value(string name) => p.TryGetValue(name, out var v) ? v ?? "" : "";
+        var match = Value("match").Trim();
+        if (match.Length > 0 && match is not ("all" or "any"))
+            yield return ("VAL-049", "'match' must be all or any.");
         var ignoreCase = Value("ignoreCase").Trim();
         if (ignoreCase.Length > 0 && !bool.TryParse(ignoreCase, out _))
-            issues.Add(new("VAL-049", true, "'ignoreCase' must be true or false."));
+            yield return ("VAL-049", "'ignoreCase' must be true or false.");
+
+        for (var n = 1; n <= ActionCatalog.MaxConditions; n++)
+        {
+            var (l, o, r) = ActionCatalog.ConditionNames(n);
+            if (n > 1 && !p.ContainsKey(l) && !p.ContainsKey(o) && !p.ContainsKey(r)) continue;
+            var op = Value(o).Trim();
+            if (!ActionCatalog.ConditionOperators.Contains(op))
+                yield return ("VAL-046", $"'{o}' must be one of {string.Join(", ", ActionCatalog.ConditionOperators)}.");
+            if (Value(l).Trim().Length == 0)
+                yield return ("VAL-047", $"'{l}' is required.");
+            if (op is not ("isEmpty" or "notEmpty") && Value(r).Length == 0)
+                yield return ("VAL-047", $"'{r}' is needed to compare with when '{o}' is '{op}'.");
+            foreach (var name in new[] { l, r })
+                if (Value(name).Contains("${env:", StringComparison.OrdinalIgnoreCase) ||
+                    Value(name).Contains("${secret:", StringComparison.OrdinalIgnoreCase))
+                    yield return ("VAL-048", $"a condition may not read a variable or secret ('{name}').");
+        }
     }
 
     private static void CheckRequired(ActionDefinition definition, ScriptStep step, List<StepIssue> issues)

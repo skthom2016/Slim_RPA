@@ -17,4 +17,7 @@
     <ProjectReference Include="..\Tracto.Desktop.Input\Tracto.Desktop.Input.csproj" />
     <ProjectReference Include="..\..\..\..\contract\src\Tracto.Contract.Models\Tracto.Contract.Models.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\shared\flow\ControlFlow.cs" Link="Flow\ControlFlow.cs" />
+  </ItemGroup>
 </Project>

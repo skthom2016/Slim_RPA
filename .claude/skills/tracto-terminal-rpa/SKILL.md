@@ -107,7 +107,8 @@ segments. Each segment goes to a worker of its runtime, in order; a step's `stor
 later segments as `${param.x.value}`, `${param.x.firstLine}`, `${param.x.exitCode}`, and a terminal
 step reads a browser or desktop output the same way. Write the desktop and browser segments with
 the `tracto-desktop-rpa` and `tracto-browser-rpa` skills. A terminal segment has `runtime`,
-`steps` and an optional `name`; `mode` and `profile` belong to browser segments only.
+`steps`, an optional `name` and an optional `when` (the segment runs only when its condition holds;
+see the desktop skill, `references/loops-and-conditions.md`); `mode` and `profile` belong to browser segments only.
 
 A child job run once per sheet row (sheet-service `/process/start` from a main job) may contain
 terminal segments; the outputs the batch writes back are named `storeAs.field`
@@ -120,7 +121,7 @@ Every runtime in the flow needs a worker running. Without a terminal worker the 
 
 ## Loops and conditions: a main job calls an API, the API runs the child
 
-A terminal script is a straight line: no loop, no `if`, no retry (`if` / `else` exists in desktop segments only).
+A terminal script has no loop and no retry. It may branch with `if` / `elseif` / `else` / `endif` on a command's output or exit code (store it, then compare `${x.value}` or `${x.exitCode}`; give `okExitCodes` so the code you branch on does not fail the step). See the desktop skill, `references/loops-and-conditions.md`, "Inside a segment".
 **Repeating for each item** (rows of a sheet, files in a folder, records from an API) and **choosing
 between two actions** (if this value, run that) are done outside the script:
 

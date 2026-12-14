@@ -237,27 +237,30 @@ Stores whether a window whose title contains `window` is open. Never fails becau
 ---
 
 ## `file.exists`
-Stores whether a file is at `path` (`%VARIABLES%` expanded). A folder is not a file. Never fails because the file is missing.
+Stores whether a file or folder is at `path` (`%VARIABLES%` expanded). Never fails because the path is missing.
 
 | Parameter | Required | Description |
 |-----------|----------|-------------|
-| `path` | ✅ | Full path of the file |
+| `path` | ✅ | Full path of the file or folder |
+| `type` | ❌ | What counts: `any` (default), `file` or `folder` |
 | `waitMs` | ❌ | Keep looking this long before answering `false`. Default `0`, at most `300000` |
 | `storeAs` | ❌ | Variable namespace prefix for outputs |
 
-**Outputs:** `found` (`"true"` or `"false"`), `sizeBytes` (or empty).
+**Outputs:** `found` (`"true"` or `"false"`), `kind` (`file`, `folder` or empty), `sizeBytes` (a file's size; empty for a folder).
 
 ---
 
-## `if`, `else`, `endif`
-Block markers in a desktop segment. The steps after `if`, up to its `else` or `endif`, run only when `left` `op` `right` holds; the steps between `else` and `endif` run otherwise. Blocks nest; `else` is optional. The engine pairs the markers before the first step and fails the run if they do not match.
+## `if`, `elseif`, `else`, `endif`
+Block markers in desktop, browser and terminal segments. The steps after `if`, up to its next `elseif`, `else` or `endif`, run only when its condition holds. An `elseif` is checked only when every `if` and `elseif` above it in the same block did not hold. The steps between `else` and `endif` run when none held. Blocks nest; `elseif` and `else` are optional, `else` comes last. Every runtime pairs the markers before the first step and fails the run if they do not match.
 
-| Parameter (`if`) | Required | Description |
+| Parameter (`if`, `elseif`) | Required | Description |
 |-----------|----------|-------------|
 | `left` | ✅ | Value to test, usually a `${...}` |
 | `op` | ✅ | `equals`, `notEquals`, `contains`, `startsWith`, `endsWith`, `isEmpty`, `notEmpty`, `gt`, `gte`, `lt`, `lte` |
 | `right` | ❌ | Value to compare with; not used by `isEmpty` and `notEmpty` |
-| `ignoreCase` | ❌ | `"true"` compares text without case. Default `"false"` |
+| `ignoreCase` | ❌ | `"true"` compares text without case, for every condition. Default `"false"` |
+| `left2` … `left9`, `op2` … `op9`, `right2` … `right9` | ❌ | More conditions, numbered from 2 |
+| `match` | ❌ | `all` (default: every condition must hold) or `any` (one is enough) |
 
 A `${...}` that is not set fails the step (`CONFIGURATION`); `${env:...}` and `${secret:...}` are refused. `gt`, `gte`, `lt` and `lte` fail the step when a side is not a number. Steps in the branch not taken are neither run nor reported.
 
@@ -267,6 +270,18 @@ A `${...}` that is not set fails the step (`CONFIGURATION`); `${env:...}` and `$
 { "action": "key",   "parameters": { "key": "%y", "window": "Confirm Save As" } },
 { "action": "else" },
 { "action": "delay", "parameters": { "ms": "200" } },
+{ "action": "endif" }
+```
+
+What to branch on in each runtime: desktop `window.exists` and `file.exists`; browser `exists` (below); terminal any `shell.run` output, such as `${x.value}` or `${x.exitCode}` (list the code in `okExitCodes` so it does not fail the step).
+
+## Browser `exists`
+Whether an element is on the page. Takes the element as any browser step names it (`role` + `name`, `label`, `css`, ...) and `waitMs` (0 to 300000, default 0): it waits up to that long for the element to appear. It never fails when the element is missing. Outputs `found` (`true`/`false`), `count` (visible matches) and `value` (same as `found`). Full name `browser.element.exists`.
+
+```json
+{ "action": "exists", "parameters": { "role": "button", "name": "Accept", "waitMs": "2000", "storeAs": "banner" } },
+{ "action": "if",     "parameters": { "left": "${banner.found}", "op": "equals", "right": "true" } },
+{ "action": "click",  "parameters": { "role": "button", "name": "Accept" } },
 { "action": "endif" }
 ```
 

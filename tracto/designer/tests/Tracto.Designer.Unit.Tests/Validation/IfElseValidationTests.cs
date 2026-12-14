@@ -60,11 +60,43 @@ public class IfElseValidationTests
     public void IsEmpty_needs_no_right()
         => V.Validate(Desktop(If(op: "isEmpty", right: null), Marker("endif"))).IsValid.Should().BeTrue();
 
-    [Fact]
-    public void Blocks_are_refused_in_a_browser_script()
+    [Theory]
+    [InlineData("browser")]
+    [InlineData("terminal")]
+    public void Blocks_are_valid_in_every_runtime(string runtime)
     {
-        var s = Desktop(If(), Marker("endif"));
-        s.TargetRuntime = "browser";
-        V.Validate(s).Errors.Should().Contain(e => e.RuleId == "VAL-045" && e.Message.Contains("desktop segment only"));
+        var s = Desktop(If(), Marker("else"), Marker("endif"));
+        s.TargetRuntime = runtime;
+        V.Validate(s).Errors.Should().NotContain(e => e.RuleId == "VAL-045");
+    }
+
+    [Fact]
+    public void An_elseif_chain_is_valid()
+        => V.Validate(Desktop(If(), Delay(), ("elseif", If().Item2), Delay(), Marker("else"), Delay(), Marker("endif")))
+            .IsValid.Should().BeTrue();
+
+    [Fact]
+    public void An_elseif_after_else_is_an_error()
+        => V.Validate(Desktop(If(), Marker("else"), ("elseif", If().Item2), Marker("endif"))).Errors
+            .Should().Contain(e => e.RuleId == "VAL-045" && e.Message.Contains("after the 'else'"));
+
+    [Fact]
+    public void Several_conditions_are_checked_one_by_one()
+    {
+        var p = If().Item2;
+        p["match"] = "any";
+        p["left2"] = "y";
+        p["op2"] = "is";
+        p["right2"] = "z";
+        V.Validate(Desktop(("if", p), Marker("endif"))).Errors
+            .Should().Contain(e => e.RuleId == "VAL-046" && e.Message.Contains("op2"));
+    }
+
+    [Fact]
+    public void Match_must_be_all_or_any()
+    {
+        var p = If().Item2;
+        p["match"] = "either";
+        V.Validate(Desktop(("if", p), Marker("endif"))).Errors.Should().Contain(e => e.RuleId == "VAL-049");
     }
 }

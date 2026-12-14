@@ -58,6 +58,10 @@ public sealed class JsonScriptSerializer : IScriptSerializer
                     seg.Mode = modeEl.GetString()?.ToLowerInvariant() ?? "";
                 if (segEl.TryGetProperty("profile", out var profileEl) && profileEl.ValueKind == JsonValueKind.String)
                     seg.Profile = profileEl.GetString() ?? "";
+                if (segEl.TryGetProperty("when", out var whenEl) && whenEl.ValueKind == JsonValueKind.Object)
+                    seg.When = whenEl.EnumerateObject().ToDictionary(
+                        p => p.Name,
+                        p => p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : p.Value.GetRawText());
                 if (segEl.TryGetProperty("steps", out var segSteps) && segSteps.ValueKind == JsonValueKind.Array)
                     foreach (var stepEl in segSteps.EnumerateArray())
                         seg.Steps.Add(ReadStep(stepEl));

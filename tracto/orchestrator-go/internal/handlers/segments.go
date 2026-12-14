@@ -28,11 +28,12 @@ import (
 // settings: they override the browser host's own configuration for this segment. Profile names a
 // browser profile folder on the worker, so sites signed into earlier stay signed in.
 type Segment struct {
-	Name    string          `json:"name"`
-	Runtime string          `json:"runtime"`
-	Mode    string          `json:"mode,omitempty"`
-	Profile string          `json:"profile,omitempty"`
-	Steps   json.RawMessage `json:"steps"`
+	Name    string            `json:"name"`
+	Runtime string            `json:"runtime"`
+	Mode    string            `json:"mode,omitempty"`
+	Profile string            `json:"profile,omitempty"`
+	When    SegmentCondition `json:"when,omitempty"`
+	Steps   json.RawMessage   `json:"steps"`
 }
 
 type segmentedScript struct {
@@ -46,7 +47,7 @@ type segmentedScript struct {
 const segmentedRuntime = "segmented"
 
 var segmentRuntimes = map[string]bool{"desktop": true, "browser": true, "terminal": true}
-var segmentFields = map[string]bool{"name": true, "runtime": true, "mode": true, "profile": true, "steps": true}
+var segmentFields = map[string]bool{"name": true, "runtime": true, "mode": true, "profile": true, "steps": true, "when": true}
 
 // A profile name becomes a folder name on the worker, so it is kept to safe characters.
 var profileNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
@@ -83,7 +84,7 @@ func parseSegmentedScript(raw []byte) (*segmentedScript, error) {
 	for i, raw := range doc.Segments {
 		for k := range raw {
 			if !segmentFields[k] {
-				return nil, fmt.Errorf("segment %d: unknown field %q (allowed: name, runtime, mode, steps)", i+1, k)
+				return nil, fmt.Errorf("segment %d: unknown field %q (allowed: name, runtime, mode, profile, when, steps)", i+1, k)
 			}
 		}
 	}
@@ -146,6 +147,11 @@ func parseSegmentedScript(raw []byte) (*segmentedScript, error) {
 		}
 		if s.Name == "" {
 			s.Name = fmt.Sprintf("Segment %d", i+1)
+		}
+		if s.When != nil {
+			if err := s.When.check(); err != nil {
+				return nil, fmt.Errorf("segment %d: %v", i+1, err)
+			}
 		}
 	}
 
@@ -246,8 +252,8 @@ func startSegmentedRun(db *sql.DB, s *segmentedScript, req runSpec) (string, err
 		return "", err
 	}
 
-	if err := queueSegment(db, runID, s, 0, params); err != nil {
-		finishParent(db, runID, "Failed", "segment 1 could not be queued: "+err.Error())
+	if err := queueFrom(db, runID, s, 0, params); err != nil {
+		finishParent(db, runID, "Failed", "the first segment could not be queued: "+err.Error())
 		return "", err
 	}
 	return runID, nil
@@ -363,19 +369,16 @@ func advanceSegments(db *sql.DB, runID, terminalState string) {
 		map[string]any{"segment": idx + 1, "name": s.Segments[idx].Name, "runId": runID})
 
 	next := idx + 1
-	if next >= len(s.Segments) {
-		finishParent(db, parentID.String, "Succeeded", "")
-		return
-	}
 
 	// The next segment sees the parent params plus every output collected so far; a later
-	// segment's output wins when names repeat.
+	// segment's output wins when names repeat. Segments whose condition does not hold are skipped;
+	// when none is left the parent succeeds.
 	params := map[string]string{}
 	if paramsJSON.Valid {
 		json.Unmarshal([]byte(paramsJSON.String), &params)
 	}
 	maps.Copy(params, loadOutputs(db, parentID.String))
-	if err := queueSegment(db, parentID.String, s, next, params); err != nil {
+	if err := queueFrom(db, parentID.String, s, next, params); err != nil {
 		finishParent(db, parentID.String, "Failed", fmt.Sprintf("segment %d could not be queued: %v", next+1, err))
 	}
 }
@@ -439,8 +442,13 @@ func segmentStatuses(db *sql.DB, parentID, artifactID, version string) []segment
 		return nil
 	}
 	list := make([]segmentStatus, len(s.Segments))
+	skipped := skippedSegments(db, parentID)
 	for i, seg := range s.Segments {
-		list[i] = segmentStatus{Index: i, Name: seg.Name, Runtime: seg.Runtime, State: "PENDING", Outputs: map[string]string{}}
+		state := "PENDING"
+		if skipped[i] {
+			state = "SKIPPED"
+		}
+		list[i] = segmentStatus{Index: i, Name: seg.Name, Runtime: seg.Runtime, State: state, Outputs: map[string]string{}}
 	}
 	rows, err := db.Query(`SELECT Id,SegmentIndex,State FROM RunRecords WHERE ParentRunId=$1 ORDER BY CreatedAt`, parentID)
 	if err != nil {

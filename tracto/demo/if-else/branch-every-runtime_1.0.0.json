@@ -1,0 +1,73 @@
+{
+  "id": "branch-every-runtime",
+  "name": "Branch In Every Runtime",
+  "version": "1.0.0",
+  "params": { "role": "Lead", "folder": "C:\\Windows" },
+  "segments": [
+    {
+      "name": "Terminal: pick a branch from a command's exit code",
+      "runtime": "terminal",
+      "steps": [
+        { "stepNumber": 1, "action": "shell.run", "description": "Exit 0 when the folder is there, 3 when it is not",
+          "parameters": { "command": "if (Test-Path -LiteralPath '${param.folder}') { Write-Output there; exit 0 } else { Write-Output missing; exit 3 }",
+                          "okExitCodes": "0,3", "storeAs": "probe" } },
+        { "stepNumber": 2, "action": "if", "description": "The folder is there",
+          "parameters": { "left": "${probe.exitCode}", "op": "equals", "right": "0" } },
+        { "stepNumber": 3, "action": "shell.run", "parameters": { "command": "Write-Output folder-there", "storeAs": "terminalBranch" } },
+        { "stepNumber": 4, "action": "elseif", "description": "The folder is missing",
+          "parameters": { "left": "${probe.exitCode}", "op": "equals", "right": "3" } },
+        { "stepNumber": 5, "action": "shell.run", "parameters": { "command": "Write-Output folder-missing", "storeAs": "terminalBranch" } },
+        { "stepNumber": 6, "action": "else" },
+        { "stepNumber": 7, "action": "shell.run", "parameters": { "command": "Write-Output unexpected", "storeAs": "terminalBranch" } },
+        { "stepNumber": 8, "action": "endif" }
+      ]
+    },
+    {
+      "name": "Browser: act only on what is on the page",
+      "runtime": "browser",
+      "mode": "headless",
+      "steps": [
+        { "stepNumber": 1, "action": "navigate", "parameters": { "url": "https://example.com" } },
+        { "stepNumber": 2, "action": "exists", "description": "The page text",
+          "parameters": { "css": "p", "waitMs": "3000", "storeAs": "heading" } },
+        { "stepNumber": 3, "action": "exists", "description": "A cookie banner this page does not have",
+          "parameters": { "css": "#cookie-banner", "storeAs": "banner" } },
+        { "stepNumber": 4, "action": "if", "description": "Banner shown",
+          "parameters": { "left": "${banner.found}", "op": "equals", "right": "true" } },
+        { "stepNumber": 5, "action": "getText", "parameters": { "css": "#cookie-banner", "storeAs": "browserBranch" } },
+        { "stepNumber": 6, "action": "elseif", "description": "No banner, and the page text is there",
+          "parameters": { "left": "${heading.found}", "op": "equals", "right": "true",
+                          "left2": "${heading.count}", "op2": "gte", "right2": "1" } },
+        { "stepNumber": 7, "action": "getText", "parameters": { "css": "p >> nth=0", "storeAs": "browserBranch" } },
+        { "stepNumber": 8, "action": "endif" }
+      ]
+    },
+    {
+      "name": "Desktop: pick by role, several names per branch",
+      "runtime": "desktop",
+      "steps": [
+        { "stepNumber": 1, "action": "if", "description": "A manager or a lead",
+          "parameters": { "match": "any", "ignoreCase": "true",
+                          "left": "${param.role}", "op": "equals", "right": "Manager",
+                          "left2": "${param.role}", "op2": "equals", "right2": "Lead" } },
+        { "stepNumber": 2, "action": "file.exists", "parameters": { "path": "C:\\Windows\\win.ini", "storeAs": "desktopLeadBranch" } },
+        { "stepNumber": 3, "action": "elseif", "description": "A developer",
+          "parameters": { "left": "${param.role}", "op": "equals", "right": "Developer", "ignoreCase": "true" } },
+        { "stepNumber": 4, "action": "file.exists", "parameters": { "path": "C:\\Windows\\win.ini", "storeAs": "desktopDeveloperBranch" } },
+        { "stepNumber": 5, "action": "else" },
+        { "stepNumber": 6, "action": "file.exists", "parameters": { "path": "C:\\Windows\\win.ini", "storeAs": "desktopOtherBranch" } },
+        { "stepNumber": 7, "action": "endif" }
+      ]
+    },
+    {
+      "name": "Only for a developer",
+      "runtime": "terminal",
+      "when": { "match": "any", "ignoreCase": "true",
+                "left": "${param.role}", "op": "equals", "right": "Developer",
+                "left2": "${param.role}", "op2": "equals", "right2": "Engineer" },
+      "steps": [
+        { "stepNumber": 1, "action": "shell.run", "parameters": { "command": "Write-Output developer-segment", "storeAs": "developerSegment" } }
+      ]
+    }
+  ]
+}

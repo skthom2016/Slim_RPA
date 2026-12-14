@@ -41,7 +41,7 @@ function badge(state) {
         QUEUED: 'b-QUEUED', RUNNING: 'b-RUNNING', SUCCEEDED: 'b-SUCCEEDED',
         FAILED: 'b-FAILED', CANCELLED: 'b-CANCELLED', TIMEDOUT: 'b-TIMEDOUT',
         UNKNOWN: 'b-UNKNOWN', CREATED: 'b-CREATED', LEASED: 'b-LEASED',
-        AVAILABLE: 'b-AVAILABLE', OFFLINE: 'b-OFFLINE',
+        AVAILABLE: 'b-AVAILABLE', OFFLINE: 'b-OFFLINE', SKIPPED: 'b-SKIPPED',
     }[state] || 'b-default';
     return `<span class="badge ${cls}">${state}</span>`;
 }
@@ -427,6 +427,15 @@ function renderRunLogs(logs) {
     }).join('') + `</div>`;
 }
 
+// A segmented run's segments in order, with SKIPPED for those whose condition did not hold.
+function renderSegments(segments) {
+    if (!Array.isArray(segments) || segments.length === 0) return '';
+    return `<h3 class="logs-heading">Segments</h3>
+        <table><thead><tr><th>#</th><th>Segment</th><th>Runtime</th><th>State</th></tr></thead><tbody>` +
+        segments.map(s => `<tr><td>${s.index + 1}</td><td>${esc(s.name)}</td><td>${esc(s.runtime)}</td><td>${badge(esc(s.state))}</td></tr>`).join('') +
+        `</tbody></table>`;
+}
+
 function renderTimeline(events) {
     if (!events || events.length === 0) {
         return `<div class="notice notice-warning">
@@ -462,10 +471,11 @@ async function loadLogs(runId) {
     container.innerHTML = `<div class="notice notice-info">Loading…</div>`;
 
     // Both are fetched together: a run that failed has a reason in one and a shape in the other.
-    const [logs, events] = await Promise.all([
+    const [logs, events, job] = await Promise.all([
         api(`/admin/logs/${encodeURIComponent(runId)}` + (level ? `?level=${encodeURIComponent(level)}` : ''))
             .catch(e => ({ error: e.message })),
         api(`/admin/telemetry/${encodeURIComponent(runId)}`).catch(e => ({ error: e.message })),
+        api(`/jobs/${encodeURIComponent(runId)}`).catch(() => null),
     ]);
 
     if (logs.error && events.error) {
@@ -478,6 +488,7 @@ async function loadLogs(runId) {
         : renderRunLogs(logs.logs);
 
     container.innerHTML = `
+        ${renderSegments(job && job.segments)}
         <h3 class="logs-heading">What the runtimes reported</h3>
         ${logSection}
         <h3 class="logs-heading">Run lifecycle</h3>

@@ -18,4 +18,7 @@
     <ProjectReference Include="..\Tracto.TerminalRuntime.Application\Tracto.TerminalRuntime.Application.csproj" />
     <ProjectReference Include="..\Tracto.TerminalRuntime.Infrastructure\Tracto.TerminalRuntime.Infrastructure.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\..\..\shared\flow\ControlFlow.cs" Link="Flow\ControlFlow.cs" />
+  </ItemGroup>
 </Project>

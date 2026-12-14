@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Tracto.Flow;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -89,6 +90,7 @@ public sealed partial class TerminalRunEngine(
         // ── 2. Parse and check every step before anything runs ───────────────
         FlatScript script;
         List<(FlatStep Flat, string StepId, Dictionary<string, string?> Parameters)> plan;
+        BlockPlan blocks;
         try
         {
             script = FlatScript.Parse(raw);
@@ -99,11 +101,19 @@ public sealed partial class TerminalRunEngine(
                 throw new ScriptValidationException("Script has no steps.");
 
             plan = [];
+            try
+            {
+                blocks = ControlFlow.Plan(script.Steps.Select(s => (s.StepNumber, s.Action ?? string.Empty)).ToList());
+            }
+            catch (ControlFlowException ex)
+            {
+                throw new ScriptValidationException(ex.Message);
+            }
             foreach (var flat in script.Steps)
             {
                 var stepId = $"step.{flat.StepNumber}";
                 var parameters = new Dictionary<string, string?>(flat.Parameters, StringComparer.OrdinalIgnoreCase);
-                CheckStep(stepId, flat.Action, parameters);
+                if (!ControlFlow.IsMarker(flat.Action)) CheckStep(stepId, flat.Action, parameters);
                 plan.Add((flat, stepId, parameters));
             }
         }
@@ -167,10 +177,39 @@ public sealed partial class TerminalRunEngine(
 
         try
         {
-            foreach (var (flat, stepId, parameters) in plan)
+            var blockRunner = new BlockRunner(blocks);
+            for (var position = 0; position < plan.Count; position++)
             {
+                var (flat, stepId, parameters) = plan[position];
                 ct.ThrowIfCancellationRequested();
                 SeedBuiltIns(vars);
+
+                if (ControlFlow.IsMarker(flat.Action))
+                {
+                    var markerWatch = Stopwatch.StartNew();
+                    try
+                    {
+                        var move = blockRunner.Move(position, () =>
+                        {
+                            var view = vars.ToDictionary(kv => kv.Key, kv => (object?)kv.Value, StringComparer.OrdinalIgnoreCase);
+                            return Condition.EvaluateAll(n => parameters.TryGetValue(n, out var v) ? v ?? string.Empty : string.Empty, view);
+                        });
+                        steps.Add(new StepOutcome(stepId, flat.Action.Trim().ToLowerInvariant(), true, markerWatch.ElapsedMilliseconds, null));
+                        log.LogInformation("[{StepId}] {Log}", stepId, SecretMask.Apply(move.Log));
+                        position = move.Next;
+                        continue;
+                    }
+                    catch (ControlFlowException ex)
+                    {
+                        var detail = SecretMask.Apply(ex.Message);
+                        steps.Add(new StepOutcome(stepId, flat.Action.Trim().ToLowerInvariant(), false, markerWatch.ElapsedMilliseconds, "VALIDATION: " + detail));
+                        terminal = "Failed";
+                        category = "VALIDATION";
+                        message = $"{stepId} ({flat.Action}) failed: {detail}";
+                        log.LogError("[{StepId}] FAILED VALIDATION: {Message}", stepId, detail);
+                        break;
+                    }
+                }
                 var sw = Stopwatch.StartNew();
                 log.LogInformation("[{StepId}] {Action}  {Description}", stepId, flat.Action, flat.Description ?? string.Empty);
 

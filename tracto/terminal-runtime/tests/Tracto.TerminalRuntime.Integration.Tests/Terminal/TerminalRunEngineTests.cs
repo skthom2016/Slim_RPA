@@ -241,6 +241,73 @@ public sealed class TerminalRunEngineTests : IDisposable
         string TerminalState, string? ErrorCategory, string? Message,
         IReadOnlyDictionary<string, string> Outputs, FakeOrchestrator Fake);
 
+    private static string Marker(int n, string action, params (string Key, string Value)[] parameters) =>
+        JsonSerializer.Serialize(new
+        {
+            stepNumber = n,
+            action,
+            parameters = parameters.ToDictionary(p => p.Key, p => p.Value),
+        });
+
+    [Theory]
+    [InlineData("C:\\Windows", "dir")]
+    [InlineData("C:\\no\\such\\folder", "missing")]
+    public async Task A_command_output_picks_the_branch(string path, string expected)
+    {
+        var r = await Run(
+            Step(1, ("command", $"Test-Path -LiteralPath '{path}'"), ("storeAs", "probe")),
+            Marker(2, "if", ("left", "${probe}"), ("op", "equals"), ("right", "true"), ("ignoreCase", "true")),
+            Step(3, ("command", "Write-Output dir"), ("storeAs", "branch")),
+            Marker(4, "else"),
+            Step(5, ("command", "Write-Output missing"), ("storeAs", "branch")),
+            Marker(6, "endif"));
+
+        r.TerminalState.Should().Be("Succeeded", r.Message);
+        r.Outputs["branch"].Should().Be(expected);
+    }
+
+    [Theory]
+    [InlineData("0", "zero")]
+    [InlineData("1", "one")]
+    [InlineData("2", "other")]
+    public async Task An_exit_code_chain_runs_one_branch(string code, string expected)
+    {
+        var r = await Run(
+            Step(1, ("command", "exit " + code), ("okExitCodes", "0,1,2"), ("storeAs", "x")),
+            Marker(2, "if", ("left", "${x.exitCode}"), ("op", "equals"), ("right", "0")),
+            Step(3, ("command", "Write-Output zero"), ("storeAs", "branch")),
+            Marker(4, "elseif", ("left", "${x.exitCode}"), ("op", "equals"), ("right", "1")),
+            Step(5, ("command", "Write-Output one"), ("storeAs", "branch")),
+            Marker(6, "else"),
+            Step(7, ("command", "Write-Output other"), ("storeAs", "branch")),
+            Marker(8, "endif"));
+
+        r.TerminalState.Should().Be("Succeeded", r.Message);
+        r.Outputs["branch"].Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task Unpaired_blocks_run_nothing()
+    {
+        var r = await Run(
+            Step(1, ("command", "Write-Output first"), ("storeAs", "first")),
+            Marker(2, "if", ("left", "a"), ("op", "equals"), ("right", "a")));
+        r.TerminalState.Should().Be("Failed");
+        r.Message.Should().Contain("endif");
+        r.Outputs.Should().NotContainKey("first");
+    }
+
+    [Fact]
+    public async Task A_condition_on_a_value_that_is_not_set_fails()
+    {
+        var r = await Run(
+            Marker(1, "if", ("left", "${nothing.value}"), ("op", "equals"), ("right", "x")),
+            Step(2, ("command", "Write-Output x")),
+            Marker(3, "endif"));
+        r.TerminalState.Should().Be("Failed");
+        r.Message.Should().Contain("nothing.value");
+    }
+
     private static string Step(int n, params (string Key, string Value)[] parameters) =>
         JsonSerializer.Serialize(new
         {

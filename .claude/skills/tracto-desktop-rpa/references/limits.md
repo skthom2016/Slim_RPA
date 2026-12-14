@@ -20,7 +20,7 @@ Tell the developer plainly when a request hits one of these. Do not invent an ac
 |---|---|---|
 | Create / copy / move / delete / rename files and folders | Run dialog + `cmd /c` (recipe 4) or Explorer keystrokes (recipe 5). No result or error is visible to the script. | `file.copy`, `file.move`, `file.delete`, `file.mkdir`, `file.exists` that return success and fail on error |
 | Read a file's text | `file.read` (text, first line, line count; recipe 14) | |
-| Check whether a file exists, or read its size | `file.exists` (stores `found` and `sizeBytes`) | `file.info` |
+| Check whether a file or folder exists, or read a file's size | `file.exists` (stores `found`, `kind` and `sizeBytes`) | `file.info` |
 | Write a file with given content | Notepad: `notepad.type` + `file.saveAs` (recipe 3) | `file.write` |
 | Read the clipboard | `clipboard.get` after a keyboard copy (recipe 14) | |
 | Set the clipboard directly | `notepad.type` sets it as a side effect | `clipboard.set` |

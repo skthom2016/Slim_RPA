@@ -1,6 +1,6 @@
 # Terminal Runtime
 
-Created: 2026-12-07 | Last updated: 2026-12-07
+Created: 2026-12-07 | Last updated: 2026-12-14
 
 The terminal worker runs the `terminal` segments of a script: commands in Windows PowerShell,
 PowerShell 7, cmd or bash in WSL. It works like the browser and desktop workers: it registers with
@@ -58,6 +58,21 @@ step 5 runs nothing.
   { "stepNumber": 1, "action": "shell.run", "parameters": { "command": "docker ps --format '{{.Names}}'", "storeAs": "containers" } },
   { "stepNumber": 2, "action": "shell.run", "parameters": { "shell": "cmd", "command": "dir /b", "workingDir": "C:\\Reports", "storeAs": "files" } }
 ] }
+```
+
+### Choosing steps: `if` / `elseif` / `else` / `endif`
+
+A terminal segment may branch on a command's output or exit code, with the same block markers as
+desktop and browser segments (`docs/action-catalog.md`). List the exit codes you branch on in
+`okExitCodes`, or a non-zero code fails the step before the `if` is reached.
+
+```json
+{ "stepNumber": 1, "action": "shell.run", "parameters": { "command": "Test-Path -LiteralPath C:\\Reports", "storeAs": "probe" } },
+{ "stepNumber": 2, "action": "if",        "parameters": { "left": "${probe.value}", "op": "equals", "right": "true", "ignoreCase": "true" } },
+{ "stepNumber": 3, "action": "shell.run", "parameters": { "command": "Get-ChildItem C:\\Reports", "storeAs": "files" } },
+{ "stepNumber": 4, "action": "else" },
+{ "stepNumber": 5, "action": "shell.run", "parameters": { "command": "New-Item -ItemType Directory C:\\Reports" } },
+{ "stepNumber": 6, "action": "endif" }
 ```
 
 ## Variables and secrets

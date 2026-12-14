@@ -22,4 +22,7 @@
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\..\..\shared\flow\ControlFlow.cs" Link="Flow\ControlFlow.cs" />
+  </ItemGroup>
 </Project>

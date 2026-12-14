@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Tracto.Flow;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -78,6 +79,7 @@ public sealed partial class BrowserRunEngine(
         // ── 2. Parse and validate before any browser side effect ─────────────
         FlatScript script;
         List<(FlatStep Flat, string StepId)> plan;
+        BlockPlan blocks;
         try
         {
             script = FlatScript.Parse(raw);
@@ -90,9 +92,18 @@ public sealed partial class BrowserRunEngine(
                 throw new ScriptValidationException("Script has no steps.");
 
             plan = [];
+            try
+            {
+                blocks = ControlFlow.Plan(script.Steps.Select(s => (s.StepNumber, s.Action ?? string.Empty)).ToList());
+            }
+            catch (ControlFlowException ex)
+            {
+                throw new ScriptValidationException(ex.Message);
+            }
             foreach (var flat in script.Steps)
             {
                 var stepId = $"step.{flat.StepNumber}";
+                if (ControlFlow.IsMarker(flat.Action)) { plan.Add((flat, stepId)); continue; }
                 StepTranslator.Translate(stepId, flat.Action, flat.Parameters, options.AllowCss, DownloadFolder);
                 ResolveSecrets(stepId, flat.Parameters, validateOnly: true);
                 plan.Add((flat, stepId));
@@ -248,10 +259,29 @@ public sealed partial class BrowserRunEngine(
 
         try
         {
-            foreach (var (flat, stepId) in plan)
+            var blockRunner = new BlockRunner(blocks);
+            for (var position = 0; position < plan.Count; position++)
             {
+                var (flat, stepId) = plan[position];
                 ct.ThrowIfCancellationRequested();
                 SeedBuiltIns(vars);
+
+                if (ControlFlow.IsMarker(flat.Action))
+                {
+                    var markerWatch = Stopwatch.StartNew();
+                    var move = RunMarker(flat, stepId, position, blockRunner, vars, out var markerError);
+                    steps.Add(new StepOutcome(stepId, flat.Action.Trim().ToLowerInvariant(), markerError is null, markerWatch.ElapsedMilliseconds, markerError));
+                    if (markerError is not null)
+                    {
+                        terminal = "Failed";
+                        category = "VALIDATION";
+                        message  = $"{stepId} ({flat.Action}) failed: {markerError}";
+                        _log.LogError("[{StepId}] FAILED VALIDATION: {Message}", stepId, markerError);
+                        break;
+                    }
+                    position = move;
+                    continue;
+                }
 
                 // Variable references become stand-ins first, so that expanding the
                 // other variables (and ${secret:...}) never touches the real values.
@@ -272,6 +302,10 @@ public sealed partial class BrowserRunEngine(
                 {
                     await Task.Delay(ms, ct).ConfigureAwait(false);
                     result = new ActionResult { Succeeded = true };
+                }
+                else if (translated.Action == StepTranslator.ExistsAction)
+                {
+                    result = await ExistsAsync(page, translated, listStrategy, ct).ConfigureAwait(false);
                 }
                 else if (translated.Action == StepTranslator.GetTextsAction)
                 {
@@ -353,6 +387,67 @@ public sealed partial class BrowserRunEngine(
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Runs an if / elseif / else / endif marker and returns the position the loop continues
+    /// from (it then moves one on). A condition that cannot be checked sets <paramref name="error"/>.
+    /// </summary>
+    private int RunMarker(FlatStep step, string stepId, int position, BlockRunner blocks,
+        Dictionary<string, string> vars, out string? error)
+    {
+        error = null;
+        var p = step.Parameters;
+        try
+        {
+            var move = blocks.Move(position, () =>
+            {
+                var view = vars.ToDictionary(kv => kv.Key, kv => (object?)kv.Value, StringComparer.OrdinalIgnoreCase);
+                return Condition.EvaluateAll(n => p.TryGetValue(n, out var v) ? v ?? string.Empty : string.Empty, view);
+            });
+            _log.LogInformation("[{StepId}] {Log}", stepId, SecretMask.Apply(move.Log));
+            return move.Next;
+        }
+        catch (ControlFlowException ex)
+        {
+            error = SecretMask.Apply(ex.Message);
+            return position;
+        }
+    }
+
+    /// <summary>
+    /// <c>exists</c>: whether the target is on the page and visible, looking for up to
+    /// <c>waitMs</c>. Outputs <c>found</c> (true/false) and <c>count</c>; never fails because the
+    /// target is missing, so an <c>if</c> can act on the answer.
+    /// </summary>
+    public static async Task<ActionResult> ExistsAsync(
+        IPage page, TranslatedStep step, SelectorStrategy strategy, CancellationToken ct)
+    {
+        var deadline = DateTime.UtcNow + (step.Timeout ?? TimeSpan.Zero);
+        var visible = 0;
+        while (true)
+        {
+            // A missing element is a count of 0, not an error; anything Playwright does throw (a
+            // selector it cannot parse, a closed page) fails the step instead of reading as "not found".
+            var locator = await strategy.ResolveAsync(page, step.ListSelector!, ct).ConfigureAwait(false);
+            var count = await locator.CountAsync().ConfigureAwait(false);
+            visible = 0;
+            for (var i = 0; i < Math.Min(count, 50); i++)
+                if (await locator.Nth(i).IsVisibleAsync().ConfigureAwait(false)) visible++;
+            if (visible > 0 || DateTime.UtcNow >= deadline) break;
+            await Task.Delay(200, ct).ConfigureAwait(false);
+        }
+        return new ActionResult
+        {
+            Succeeded = true,
+            Evidence = new Dictionary<string, object?>
+            {
+                ["value"] = visible > 0 ? "true" : "false",
+                ["found"] = visible > 0 ? "true" : "false",
+                ["count"] = visible.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            }
+        };
+    }
+
 
     /// <summary>Where <c>download</c> saves when a step names no folder: the first file root.</summary>
     private string? DownloadFolder => options.FileRootList.FirstOrDefault();

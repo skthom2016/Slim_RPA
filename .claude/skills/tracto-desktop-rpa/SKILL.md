@@ -92,7 +92,9 @@ it on a Windows 11 machine. Where something was not verified, it says so.
   **There is no top-level `targetRuntime` and no top-level `steps`.** The runtime is named
   inside each segment.
 - A segment has `runtime` (`desktop`, `browser` or `terminal`, lower case), `steps`, an optional
-  `name`, and — **browser segments only** — optional `mode` and `profile`. No other fields.
+  `name`, an optional `when` (any runtime: the segment runs only when its condition holds, see
+  `references/loops-and-conditions.md`, "Which segments run"), and — **browser segments only** —
+  optional `mode` and `profile`. No other fields.
 - `id`: lowercase letters, digits and hyphens, not starting or ending with a hyphen.
   `version`: `1.0.0` style.
 - Each step has `stepNumber` (1, 2, 3, no gaps, **restarting at 1 in every segment**), `action`,
@@ -287,7 +289,7 @@ with the files checked on disk afterwards. Templates for each are in `references
 
 ## Core rules (the runtime behaves exactly like this)
 
-1. **Steps run in order, with `if` / `else` / `endif` the only branch.** The first failed step
+1. **Steps run in order, with `if` / `elseif` / `else` / `endif` the only branch (the same in browser and terminal segments).** The first failed step
    stops the run, and the segments after it never start. A desktop segment may branch on what
    it sees: a probe (`window.exists`, `file.exists`) or any earlier output stores a value, and
    `if` compares it (`references/actions.md`, "if, else, endif"). Use it for things on this PC

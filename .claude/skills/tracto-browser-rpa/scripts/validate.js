@@ -18,7 +18,91 @@ const META = JSON.parse(fs.readFileSync(path.join(__dirname, 'actions.json'), 'u
 const ACTIONS = META.actions;
 const BUILTINS = new Set(['now.iso', 'now.local', 'now.date', 'now.time', 'now.stamp']);
 const RUNTIMES = ['desktop', 'browser', 'terminal'];
-const SEGMENT_FIELDS = ['name', 'runtime', 'mode', 'profile', 'steps'];
+const SEGMENT_FIELDS = ['name', 'runtime', 'mode', 'profile', 'when', 'steps'];
+// A segment's "when" is checked by the Orchestrator just before it would queue the segment;
+// the segment is skipped when it does not hold. It reads ${param.name} values only: the job's
+// params and the outputs of earlier segments (not this segment's own, which do not exist yet).
+const MARKERS = ['if', 'elseif', 'else', 'endif'];
+const CONDITION_OPS = ['equals', 'notEquals', 'contains', 'startsWith', 'endsWith', 'isEmpty', 'notEmpty', 'gt', 'gte', 'lt', 'lte'];
+function checkWhen(when, where, report, refCheck) {
+  if (when === undefined) return;
+  const w = `${where}: "when"`;
+  if (when === null || typeof when !== 'object' || Array.isArray(when)) { report.error(`${w} must be an object with left, op and right`); return; }
+  checkConditionSet(when, w, report, (value, part) => {
+    for (const m of value.matchAll(/\$\{([^}]+)\}/g)) {
+      const ref = m[1].trim();
+      if (!ref.startsWith('param.')) report.error(`${w}.${part} reads "${m[0]}"; a segment condition reads \${param.<name>} only (a value that is not set fails the run)`);
+      else if (refCheck) refCheck(ref, `${w}.${part}`);
+    }
+  });
+}
+
+function checkBlocks(steps, ctx) {
+  // Every runtime pairs if / elseif / else / endif before the first step and refuses the run when they do not match.
+  const open = [];
+  steps.forEach((step, i) => {
+    const a = step && typeof step.action === 'string' ? step.action.toLowerCase() : '';
+    const where = `${ctx.label()}step ${i + 1}`;
+    const top = open[open.length - 1];
+    if (a === 'if') open.push({ at: i + 1, elseAt: 0 });
+    else if (a === 'elseif') {
+      if (!top) ctx.report.error(`${where}: 'elseif' has no 'if' before it`);
+      else if (top.elseAt) ctx.report.error(`${where}: 'elseif' comes after the 'else' at step ${top.elseAt}; it must come before it`);
+    } else if (a === 'else') {
+      if (!top) ctx.report.error(`${where}: 'else' has no 'if' before it`);
+      else if (top.elseAt) ctx.report.error(`${where}: a second 'else' for the 'if' at step ${top.at}`);
+      else top.elseAt = i + 1;
+    } else if (a === 'endif') {
+      if (!top) ctx.report.error(`${where}: 'endif' has no 'if' before it`);
+      else open.pop();
+    }
+  });
+  for (const o of open) ctx.report.error(`${ctx.label()}step ${o.at}: 'if' has no 'endif'`);
+}
+
+// Conditions of an if / elseif step or a segment's "when": left, op, right, then left2/op2/right2
+// ... up to 9, combined by match (all, the default, or any); ignoreCase applies to all of them.
+const MAX_CONDITIONS = 9;
+const conditionNames = n => n === 1 ? ['left', 'op', 'right'] : [`left${n}`, `op${n}`, `right${n}`];
+const CONDITION_KEYS = ['match', 'ignoreCase', ...Array.from({ length: MAX_CONDITIONS }, (_, i) => conditionNames(i + 1)).flat()];
+
+function checkConditionSet(p, w, report, refCheck) {
+  for (const k of Object.keys(p)) if (!CONDITION_KEYS.includes(k)) report.error(`${w}: unknown field "${k}" (left, op, right, left2 ... right9, match, ignoreCase)`);
+  for (const [k, v] of Object.entries(p)) if (typeof v !== 'string') report.error(`${w}: "${k}" must be a string`);
+  if (p.match !== undefined && !['all', 'any'].includes(p.match)) report.error(`${w}: "match" must be "all" or "any"`);
+  if (p.ignoreCase !== undefined && !/^(true|false)$/.test(p.ignoreCase)) report.error(`${w}: "ignoreCase" must be "true" or "false"`);
+  for (let n = 1; n <= MAX_CONDITIONS; n++) {
+    const [l, o, r] = conditionNames(n);
+    if (n > 1 && p[l] === undefined && p[o] === undefined && p[r] === undefined) continue;
+    const op = typeof p[o] === 'string' ? p[o].trim() : '';
+    if (!op) report.error(`${w}: "${o}" is required (${CONDITION_OPS.join(', ')})`);
+    else if (!CONDITION_OPS.includes(op)) report.error(`${w}: "${o}" is "${op}"; it must be one of ${CONDITION_OPS.join(', ')}`);
+    if (typeof p[l] !== 'string' || !p[l].trim()) report.error(`${w}: "${l}" is required`);
+    if (op && !['isEmpty', 'notEmpty'].includes(op) && (typeof p[r] !== 'string' || p[r] === '')) report.error(`${w}: "${r}" is required for ${op}`);
+    for (const k of [l, r]) {
+      if (typeof p[k] !== 'string') continue;
+      if (/\$\{(env|secret):/i.test(p[k])) report.error(`${w}: "${k}" reads a variable or secret; a condition may not`);
+      else refCheck(p[k], k);
+      if (['gt', 'gte', 'lt', 'lte'].includes(op) && !p[k].includes('${') && !/^\s*-?\d+(\.\d+)?\s*$/.test(p[k]))
+        report.error(`${w}: "${k}" is "${p[k]}", which is not a number`);
+    }
+  }
+}
+
+function checkMarker(step, where, ctx) {
+  const { report } = ctx;
+  const a = step.action.toLowerCase();
+  if (a !== step.action) report.error(`${where}: write '${a}' in lower case`);
+  const p = step.parameters || {};
+  if (typeof p !== 'object' || Array.isArray(p)) { report.error(`${where} (${a}): "parameters" must be an object`); return; }
+  if (a === 'else' || a === 'endif') {
+    for (const k of Object.keys(p)) report.warn(`${where} (${a}): "${k}" is not used by ${a} and is ignored`);
+    return;
+  }
+  checkConditionSet(p, `${where} (${a})`, report, v => checkRefs(v, where, ctx));
+}
+
+
 const STEP_FIELDS = ['stepNumber', 'action', 'description', 'parameters', 'condition'];
 const BROWSER_MODES = ['headed', 'headless'];
 const PROFILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -134,6 +218,7 @@ function validateSegmented(doc, report) {
       if (!SEGMENT_FIELDS.includes(k))
         report.error(`${where}: unknown field "${k}" (allowed: ${SEGMENT_FIELDS.join(', ')})`);
     }
+    checkWhen(seg.when, where, report);
     const runtime = String(seg.runtime || '').toLowerCase();
     if (!runtime) report.error(`${where}: "runtime" is required`);
     else if (!RUNTIMES.includes(runtime)) report.error(`${where}: runtime must be one of ${RUNTIMES.join(', ')}`);
@@ -211,6 +296,7 @@ function checkTerminalStep(step, where, ctx, defineStore) {
 
 function checkSteps(steps, ctx) {
   const { report } = ctx;
+  checkBlocks(steps, ctx);
   steps.forEach((step, i) => {
     const where = `${ctx.label()}step ${i + 1}`;
     if (step === null || typeof step !== 'object' || Array.isArray(step)) {
@@ -224,7 +310,8 @@ function checkSteps(steps, ctx) {
     if (typeof step.action !== 'string' || step.action === '') {
       report.error(`${where}: "action" is required`); return;
     }
-    if (ctx.runtime === 'browser') checkBrowserStep(step, where, ctx);
+    if (MARKERS.includes(step.action.toLowerCase())) checkMarker(step, where, ctx);
+    else if (ctx.runtime === 'browser') checkBrowserStep(step, where, ctx);
     else if (ctx.runtime === 'terminal') checkTerminalStep(step, where, ctx, (name) => defineStoreAs(name, TERMINAL_OUTPUTS, where, ctx));
     else checkOtherRuntimeStep(step, where, ctx);
   });
@@ -291,6 +378,8 @@ function checkBrowserStep(step, where, ctx) {
     if (!/^\d+$/.test(p.ms)) report.error(`${where}: "ms" must be a whole number in a string, got "${p.ms}"`);
     else if (Number(p.ms) > META.maxDelayMs) report.warn(`${where}: a browser delay is capped at ${META.maxDelayMs} ms`);
   }
+  if (p.waitMs !== undefined && !String(p.waitMs).includes('${') && (!/^\d+$/.test(p.waitMs) || Number(p.waitMs) > 300000))
+    report.error(`${where} (${step.action}): "waitMs" must be a whole number from 0 to 300000.`);
   if (p.timeoutMs && !p.timeoutMs.includes('${') && !/^[1-9]\d*$/.test(p.timeoutMs))
     report.error(`${where}: "timeoutMs" must be a positive whole number in a string, got "${p.timeoutMs}"`);
   if (p.limit && !p.limit.includes('${') && !/^\d+$/.test(p.limit))

@@ -49,6 +49,7 @@ public static class ScriptDocument
         };
         if (!string.IsNullOrWhiteSpace(g.Mode)) doc["mode"] = g.Mode;
         if (!string.IsNullOrWhiteSpace(g.Profile)) doc["profile"] = g.Profile.Trim();
+        if (g.When is { Count: > 0 }) doc["when"] = g.When;
         doc["steps"] = Steps(g.Steps);
         return doc;
     }

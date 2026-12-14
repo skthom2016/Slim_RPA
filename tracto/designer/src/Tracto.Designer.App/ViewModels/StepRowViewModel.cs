@@ -44,6 +44,37 @@ public sealed class StepRowViewModel : INotifyPropertyChanged
 
     public ScriptStep Step { get; }
 
+    private BlockLine _block = new(0, BlockRole.Step, string.Empty, null);
+
+    /// <summary>Places the row in its block: indent, marker colour, condition text, pairing error.</summary>
+    public void ApplyBlock(BlockLine block)
+    {
+        if (_block == block) return;
+        _block = block;
+        OnPropertyChanged(nameof(Indent));
+        OnPropertyChanged(nameof(IsMarker));
+        OnPropertyChanged(nameof(MarkerSummary));
+        OnPropertyChanged(nameof(BlockError));
+        OnPropertyChanged(nameof(HasBlockError));
+        OnPropertyChanged(nameof(DisplayText));
+    }
+
+    /// <summary>Left margin: each block level indents its contents one step further.</summary>
+    public System.Windows.Thickness Indent => new(_block.Depth * 22, 0, 0, 0);
+
+    public bool IsMarker => _block.Role != BlockRole.Step;
+
+    public string MarkerSummary => _block.Summary;
+
+    public string? BlockError => _block.Error;
+
+    public bool HasBlockError => _block.Error is not null;
+
+    /// <summary>A marker shows its condition in words; any other step its description.</summary>
+    public string DisplayText => IsMarker
+        ? (string.IsNullOrWhiteSpace(Step.Description) ? _block.Summary : $"{_block.Summary}   ({Step.Description})")
+        : Step.Description;
+
     public int StepNumber => Step.StepNumber;
 
     /// <summary>The description as the list shows it when it is not being edited.</summary>
@@ -271,6 +302,7 @@ public sealed class StepRowViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(HasIssues));
         OnPropertyChanged(nameof(IssueSummary));
         _ = nameChanged;   // the list no longer depends on which names are in use
+        if (IsMarker || BlockLayout.RoleOf(Step.Action) != BlockRole.Step) _dataChanged();
     }
 
     /// <summary>
@@ -315,6 +347,7 @@ public sealed class StepRowViewModel : INotifyPropertyChanged
                 break;
             case nameof(ScriptStep.Description):
                 OnPropertyChanged(nameof(Description));
+                OnPropertyChanged(nameof(DisplayText));
                 break;
             case nameof(ScriptStep.Action):
                 _actionOptions = null;
@@ -327,6 +360,7 @@ public sealed class StepRowViewModel : INotifyPropertyChanged
                 OnPropertyChanged(nameof(Action));
                 OnPropertyChanged(nameof(SuggestedParameters));
                 OnPropertyChanged(nameof(StoreAsHint));
+                _dataChanged();
                 break;
         }
     }

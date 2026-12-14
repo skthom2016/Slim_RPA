@@ -184,10 +184,10 @@ Stores whether a window whose title contains `window` is open: `found` is `"true
 Use `window.wait` when the window must appear (it fails the run); use `window.exists` when it may or may not.
 
 ## `file.exists`
-Stores whether a **file** is at `path` (`%VARIABLES%` expanded): `found` `"true"`/`"false"`, `sizeBytes` its size or empty. A folder is not a file (`found` = `"false"`). `waitMs` as above. Never fails because the file is missing.
+Stores whether a file or folder is at `path` (`%VARIABLES%` expanded): `found` `"true"`/`"false"`, `kind` `file`/`folder`/empty, `sizeBytes` a file's size (empty for a folder). Optional `type`: `any` (default), `file` or `folder`, to count only one of them. `waitMs` as above. Never fails because the path is missing.
 
-## `if`, `else`, `endif`
-Block markers in a desktop segment. `if` takes `left`, `op`, `right` and optional `ignoreCase`; the steps after it, up to its `else` or `endif`, run only when the comparison holds; the steps between `else` and `endif` run otherwise. `else` and `endif` take no parameters. Steps in the branch not taken are neither run nor reported.
+## `if`, `elseif`, `else`, `endif`
+Block markers; the same in desktop, browser and terminal segments. `if` and `elseif` take `left`, `op`, `right` and optional `ignoreCase`, plus `left2`/`op2`/`right2` ... up to `left9` and `match` (`all`, the default, or `any`) for several conditions. The steps after `if`, up to its next `elseif`, `else` or `endif`, run only when it holds; an `elseif` is checked only when everything above it in the block did not hold; the steps between `else` and `endif` run when none held. `else` and `endif` take no parameters. Steps in the branch not taken are neither run nor reported.
 
 | `op` | True when |
 |---|---|

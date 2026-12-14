@@ -65,6 +65,7 @@ A job that spans runtimes (for example read text in Notepad, then search it in a
 - `params` are default values, overridden by the `params` of `POST /jobs`. Read them in any segment as `${param.name}`.
 - A `storeAs` output of one segment reaches later segments as `${param.<storeAs>.<field>}`. Outputs flow forward only.
 - Segments run in order, each when the previous one succeeded; a failed or cancelled segment ends the run.
+- A segment may have a `when` (the keys of `if`: `left`, `op`, `right`, `left2` ... `right9`, `match`, `ignoreCase`); it reads `${param.<name>}` only. The Orchestrator checks it before queueing the segment and marks the segment `SKIPPED` when it does not hold. Example: `demo/role-flow/`.
 - A browser segment may add `"mode"` (`headed`/`headless`) and `"profile"`. A profile is a named
   browser folder on the worker that keeps cookies, so a site signed into once stays signed in;
   sign it in with `dotnet run -- --login <profile>`. Without a profile every run gets a fresh
@@ -109,8 +110,8 @@ All parameter values are **strings** (the runtime casts to int/bool internally).
 | `clipboard.get` | — | — | `text`, `firstLine` |
 | `window.wait` | `window` | `timeoutMs`, `activate` | `windowTitle`, `waitedMs`; fails the run if the window does not open |
 | `window.exists` | `window` | `waitMs` | `found` (`true`/`false`), `title`; never fails |
-| `file.exists` | `path` | `waitMs` | `found` (`true`/`false`), `sizeBytes`; never fails |
-| `if` / `else` / `endif` | `if`: `left`, `op` | `right`, `ignoreCase` | — (block markers, desktop segments only; see `docs/action-catalog.md`) |
+| `file.exists` | `path` | `type` (`any`/`file`/`folder`), `waitMs` | `found` (`true`/`false`), `kind`, `sizeBytes`; never fails |
+| `if` / `elseif` / `else` / `endif` | `if`, `elseif`: `left`, `op` | `right`, `ignoreCase`, `left2`…`right9`, `match` (`all`/`any`) | — (block markers in desktop, browser and terminal segments; see `docs/action-catalog.md`) |
 
 Full details with examples: `tracto/docs/action-catalog.md`
 
