@@ -522,6 +522,7 @@ public sealed partial class TerminalRunEngine(
         vars["now.local"] = now.ToString("yyyy-MM-dd HH:mm:ss");
         vars["now.date"]  = now.ToString("yyyy-MM-dd");
         vars["now.time"]  = now.ToString("HH:mm:ss");
+        vars["now.stamp"] = now.ToString("yyyyMMdd-HHmmss");
     }
 
     private static void StoreEvidence(

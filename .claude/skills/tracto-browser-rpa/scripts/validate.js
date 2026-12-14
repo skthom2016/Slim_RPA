@@ -16,7 +16,7 @@ const path = require('path');
 
 const META = JSON.parse(fs.readFileSync(path.join(__dirname, 'actions.json'), 'utf8'));
 const ACTIONS = META.actions;
-const BUILTINS = new Set(['now.iso', 'now.local', 'now.date', 'now.time']);
+const BUILTINS = new Set(['now.iso', 'now.local', 'now.date', 'now.time', 'now.stamp']);
 const RUNTIMES = ['desktop', 'browser', 'terminal'];
 const SEGMENT_FIELDS = ['name', 'runtime', 'mode', 'profile', 'steps'];
 const STEP_FIELDS = ['stepNumber', 'action', 'description', 'parameters', 'condition'];

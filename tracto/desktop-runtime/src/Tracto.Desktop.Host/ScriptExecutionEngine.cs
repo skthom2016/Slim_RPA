@@ -159,6 +159,7 @@ internal sealed class ScriptExecutionEngine
             ["now.local"] = DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss"),
             ["now.date"]  = DateTimeOffset.Now.ToString("yyyy-MM-dd"),
             ["now.time"]  = DateTimeOffset.Now.ToString("HH:mm:ss"),
+            ["now.stamp"] = DateTimeOffset.Now.ToString("yyyyMMdd-HHmmss"),
         };
         foreach (var (name, value) in parameters)
             runVars["param." + name] = value;

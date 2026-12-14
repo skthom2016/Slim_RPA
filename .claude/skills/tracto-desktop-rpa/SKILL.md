@@ -5,7 +5,7 @@ description: Use when asked to create, edit, clean, review or validate a Tracto 
 
 # Tracto desktop RPA scripts
 
-Created: 2026-11-02 | Last updated: 2026-12-07
+Created: 2026-11-02 | Last updated: 2026-12-14
 
 A script is one JSON file. It holds an ordered list of **segments**, and each segment holds an
 ordered list of **steps**. The Desktop Runtime (Windows) runs a desktop segment's steps top to
@@ -309,7 +309,7 @@ with the files checked on disk afterwards. Templates for each are in `references
    file name: `"report.txt - Notepad"`.
 5. **Variables.** `${name}` in any parameter value is replaced before the step runs. Built-ins:
    `${now.iso}` (UTC), `${now.local}` (`2026-11-02 16:04:33`), `${now.date}` (`2026-11-02`),
-   `${now.time}`; all but `now.iso` are the machine's local time. They are read when each step
+   `${now.time}`, `${now.stamp}` (`20261102-160433`, for file names: `now.time` has colons, which Windows refuses in a name); all but `now.iso` are the machine's local time. They are read when each step
    starts, so a name built from `${now.date}` in two steps can differ if the run crosses
    midnight. Substituted values are inserted as plain text and never expanded again, so braces in
    an API reply are safe. An unresolved `${...}` is **left as literal text**, not an error. The

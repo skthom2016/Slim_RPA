@@ -37,7 +37,7 @@ public static class DataFlow
     private static readonly Regex Token = new(@"\$\{([^}]+)\}", RegexOptions.Compiled);
 
     /// <summary>Names the runtimes resolve themselves, so a step may always reference them.</summary>
-    private static readonly string[] Builtins = ["now.iso", "now.local", "now.date", "now.time"];
+    private static readonly string[] Builtins = ["now.iso", "now.local", "now.date", "now.time", "now.stamp"];
 
     /// <summary>
     /// Everything <paramref name="step"/> may reference, newest last. Pass the step to see the

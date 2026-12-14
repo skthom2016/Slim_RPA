@@ -1,5 +1,7 @@
 # Tracto Desktop Runtime — Action Catalog
 
+Created: 2026-10-28 | Last updated: 2026-12-14
+
 All parameter values are strings in JSON (the runtime casts to int/bool as needed).
 `storeAs` is a universal optional parameter on any action — it namespaces that step's outputs into variables (e.g. `storeAs: "api"` → `${api.body}`, `${api.statusCode}`).
 
@@ -207,6 +209,7 @@ Fails with `EXECUTION_FAILED` when the clipboard holds no text.
 | `${now.local}` | Local datetime — `2026-10-26 14:30:00` |
 | `${now.date}` | Local date — `2026-10-26` |
 | `${now.time}` | Local time — `14:30:00` |
+| `${now.stamp}` | Local date and time for file names — `20261026-143000` |
 
 ---
 

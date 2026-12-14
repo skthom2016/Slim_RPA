@@ -1,6 +1,6 @@
 # Tracto Browser Runtime
 
-Created: 2026-11-03 | Last updated: 2026-11-27
+Created: 2026-11-03 | Last updated: 2026-12-14
 
 A worker that runs browser scripts with Playwright (Chromium). It registers with the
 Orchestrator as `runtimeType=browser`, pulls one job at a time, drives a fresh, isolated
@@ -89,7 +89,7 @@ The same flat format as desktop scripts: `id`, `name`, `version`, `targetRuntime
 `steps[]` with `stepNumber`, `action`, optional `description` and string-only `parameters`.
 Steps run in order; the first failure stops the run. `${name}` expands variables; a step with
 `storeAs` exposes its outputs as `${name.key}`; `${now.iso}`, `${now.local}`, `${now.date}`,
-`${now.time}` are built in; `${secret:NAME}` is read from the worker's environment and never logged.
+`${now.time}`, `${now.stamp}` are built in; `${secret:NAME}` is read from the worker's environment and never logged.
 
 ### Target element
 

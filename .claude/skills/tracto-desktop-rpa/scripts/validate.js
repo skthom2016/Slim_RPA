@@ -12,7 +12,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ACTIONS = JSON.parse(fs.readFileSync(path.join(__dirname, 'actions.json'), 'utf8'));
-const BUILTINS = new Set(['now.iso', 'now.local', 'now.date', 'now.time']);
+const BUILTINS = new Set(['now.iso', 'now.local', 'now.date', 'now.time', 'now.stamp']);
 const BOOL_PARAMS = new Set(['rightClick', 'attachIfRunning', 'overwrite']);
 const INT_PARAMS = new Set(['ms', 'timeoutMs', 'delta', 'maxChars']);
 const RUNTIMES = ['desktop', 'browser', 'terminal'];
