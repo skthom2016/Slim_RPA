@@ -1,13 +1,14 @@
 # What the browser runtime cannot do
 
-Created: 2026-11-06 | Last updated: 2026-11-27
+Created: 2026-11-06 | Last updated: 2026-12-14
 
 Tell the developer plainly when one of these blocks the request. Do not invent an action.
 
-## No branching, no loops, no retry
+## Branching only with if and when; no loops, no retry
 
-Steps run in order and the first failure stops the run. There is no `if`, no loop, no retry and
-no error handler, and a script never gets them.
+Steps run in order and the first failure stops the run. The only branches are `if` / `elseif` /
+`else` / `endif` and a segment's `when` (inline flow). There is no loop, no retry and no error
+handler in a script.
 
 - **To do something for each row of a sheet:** write a child script for one item and let a main
   job start a sheet-service batch that runs it once per row. Writing the steps out N times is
@@ -15,9 +16,13 @@ no error handler, and a script never gets them.
   as text. See `loops-and-conditions.md`.
 - **To read many matches on one page:** use `getTexts`, which reads them all in one go and hands
   the joined text on.
-- **To choose between two paths:** the main job passes the values to a Go API, which checks the
-  condition and queues the appropriate child. That branch API is not built yet: say so and create
-  it first. See `loops-and-conditions.md`.
+- **To choose between two paths in one script (inline flow):** `exists` or an earlier value, then
+  `if` / `elseif` / `else` / `endif`; a `when` for a whole segment; a rule too hard for `if` is
+  asked of a Go API in a desktop or terminal segment before this one. See `loops-and-conditions.md`,
+  "Inline flow".
+- **To have Go pick which child runs (main-child architecture):** the main job passes the values to
+  a Go API, which checks the condition and queues the appropriate child. That branch API is not
+  built yet: say so and create it first. See `loops-and-conditions.md`.
 
 ## No clock inside a script
 

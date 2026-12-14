@@ -7,13 +7,13 @@ Tell the developer plainly when a request hits one of these. Do not invent an ac
 ## Constructs that do not exist
 | Missing | Workaround |
 |---|---|
-| Loops | Not in the script. A main job starts a sheet-service batch (`/process/start`) that runs one child job per sheet row; see `loops-and-conditions.md`. A set-based call (`/apply`, `/update`) covers a change to many rows with no child job. Copying steps is right only for a fixed, known count. |
-| Conditions / branches | Not in the script. Choose which published script runs (a person, a scheduler or a main job), or let a column such as `Status` decide which rows a batch does. A decision that depends on a value is a main job that passes the values to a Go API, which checks the condition and queues the appropriate child. That branch API is **not built yet**: say so and create it first; see `loops-and-conditions.md`. |
+| Loops | Not in the script yet (main-child architecture). A main job starts a sheet-service batch (`/process/start`) that runs one child job per sheet row; see `loops-and-conditions.md`. A set-based call (`/apply`, `/update`) covers a change to many rows with no child job. Copying steps is right only for a fixed, known count. |
+| Conditions / branches | **Inline flow:** `if` / `elseif` / `else` / `endif` in a segment, `when` on a segment, and a Go API answer branched on (`loops-and-conditions.md`, "Inline flow"). **Main-child architecture:** a main job passes the values to a Go API, which queues the appropriate child; that branch API is **not built yet**: say so and create it first. |
 | Running at a time, or repeating | Not in the script. An Orchestrator schedule (`POST /admin/schedules`) starts a published script on a cron pattern in a named time zone; see `scheduling.md`. Starting a run from an event is not built. |
 | Error handling, retry, timeout per step | None. The first failure stops the run. Add `delay`s and specific window titles to avoid failures. |
 | Setting or computing a variable | Only `storeAs` outputs and `${now.*}` exist. No string functions, no arithmetic. |
 | Sub-flows, includes | None. Copy steps. A segmented script chains scripts in a fixed order but does not call one from another. |
-| Branching between segments, retrying a segment | None. The first failed or cancelled segment ends the run and later segments never start. |
+| Jumping back to an earlier segment, retrying a segment | None. Segments only run forward; a `when` can skip one. The first failed or cancelled segment ends the run and later segments never start. |
 
 ## Actions that do not exist
 | Need | Today's workaround | Ask the core team for |

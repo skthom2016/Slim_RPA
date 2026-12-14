@@ -196,7 +196,7 @@ Block markers; the same in desktop, browser and terminal segments. `if` and `els
 | `isEmpty`, `notEmpty` | `left` is empty or blank (no `right`) |
 | `gt`, `gte`, `lt`, `lte` | both sides are numbers and the comparison holds; otherwise the step fails |
 
-A `${...}` in `left` or `right` that is not set **fails the step** (`CONFIGURATION`), naming it. `${env:...}` and `${secret:...}` are refused. Unpaired blocks fail the run before its first step. Booleans stored by a step read as `true`/`false`. See `loops-and-conditions.md`, "Conditions", and `tracto/demo/if-else/`.
+A `${...}` in `left` or `right` that is not set **fails the step** (`CONFIGURATION`), naming it. `${env:...}` and `${secret:...}` are refused. Unpaired blocks fail the run before its first step. Booleans stored by a step read as `true`/`false`. See `loops-and-conditions.md`, "Inline flow", and `tracto/demo/if-else/`.
 
 **Verified** with `window.exists` + `if` on Notepad's **Confirm Save As** dialog: both branches ran in live runs (dialog absent: `else`; dialog open: `if`, Alt+Y replaced the file).
 
