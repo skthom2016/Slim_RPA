@@ -93,6 +93,9 @@ Limit: a window probe sees titles only. When a screen changes without a new wind
 
 ### 4. Loops
 
+Sections 4 to 7 are replaced by `loop-design.md` (step loops and segment loops in all three runtimes). They are kept for reference.
+
+
 ```json
 { "action": "while",  "parameters": { "left": "${w.found}", "op": "equals", "right": "false", "maxIterations": "20", "as": "try" } }
 { "action": "repeat", "parameters": { "count": "3", "as": "attempt" } }
