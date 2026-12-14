@@ -2,7 +2,7 @@
 
 This file gives Claude Code everything it needs to generate, validate, and upload Tracto scripts on any machine.
 
-To create, edit, clean or validate a desktop script, use the `tracto-desktop-rpa` skill (`.claude/skills/tracto-desktop-rpa/` at the repository root). It documents every action, recipe and limit, and ships a validator. For a terminal segment (PowerShell, cmd, bash commands) use the `tracto-terminal-rpa` skill, and for a browser segment the `tracto-browser-rpa` skill.
+To create, edit, clean or validate a desktop script, use the `tracto-desktop-rpa` skill (`.claude/skills/tracto-desktop-rpa/` at the repository root). It documents every action, recipe and limit, and ships a validator. For a terminal segment (PowerShell, cmd, bash commands) use the `tracto-terminal-rpa` skill, and for a browser segment the `tracto-browser-rpa` skill. For an SAP process (SAP GUI, T-codes, exporting SAP lists) use the `tracto-sap-rpa` skill together with those; the guide for people is `docs/SAP/`.
 
 ---
 
@@ -129,6 +129,7 @@ Use `storeAs` on a step to expose its outputs as `${storeAs.field}` in later ste
 - `${now.local}` — local datetime
 - `${now.date}` — local date only
 - `${now.time}` — local time only
+- `${now.stamp}` — local date and time for file names (`20261026-143000`)
 
 ---
 

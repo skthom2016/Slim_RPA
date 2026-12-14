@@ -1,0 +1,235 @@
+---
+name: tracto-sap-rpa
+description: Use when asked to automate SAP with Tracto (SAP GUI for Windows, SAP Logon, S/4HANA or ECC): logging on to an SAP system with a user, password and client kept in the Orchestrator, starting a transaction code (T-code) such as SE16N, VF03 or VA03, reading a table or a report, filtering it, exporting a result list to a spreadsheet or local file, and running one child job per exported row (for example once per invoice or billing document). Covers choosing the method (SAP GUI keyboard driving, SAP GUI Scripting, RFC/BAPI/OData, Fiori in a browser, a background export), what to ask the client's SAP team, SAP-specific traps, and what has been verified. The desktop steps themselves follow the tracto-desktop-rpa skill; browser (Fiori) steps the tracto-browser-rpa skill; command-line steps the tracto-terminal-rpa skill. Not for publishing or running.
+---
+
+# Tracto and SAP
+
+Created: 2026-12-14 | Last updated: 2026-12-14
+
+This skill is a reference. Every client has its own SAP system, its own users and its own way of
+working: other T-codes, other tables, other fields, other values. The examples here (SAP Logon,
+SE16N, table VBRK, billing type F2) show **how** a step is done, not what a client needs. Take the
+T-codes, tables, fields and values from the client, and put them in `params` so one script serves
+several of them.
+
+A Tracto SAP script is an ordinary Tracto script. Write its desktop segments with the rules of the
+`tracto-desktop-rpa` skill (format, `stepNumber`, all values as strings, `${param.x}`, `storeAs`,
+the validator). This skill adds what is particular to SAP.
+
+The people's guide, with the client questionnaire and the worked example, is
+`tracto/docs/SAP/` (`README.md`, `invoice-list-export.md`).
+
+## 1. Choose the method first
+
+| Method | How | Needs | Locked screen | Strength | Weakness |
+|---|---|---|---|---|---|
+| **Keyboard driving of SAP GUI** | Desktop segment: `type`, `key`, `delay` into the SAP GUI window | SAP GUI installed, a robot user | Must be unlocked (see `tracto/docs/unlocking-locked-machines.md`) | Works today with no SAP-side change; logon, table read, grid filter and export all done by keys | Timing and layout dependent; cannot read the screen; slow (fixed delays) |
+| **SAP GUI Scripting** | A script that talks to the SAP GUI's scripting interface (COM), for example from a terminal segment | Scripting allowed on the server (profile parameter `sapgui/user_scripting`) **and** in the SAP GUI options of the robot PC | Not needed for input | Reads fields, the status bar and screen state; presses buttons by id; knows when a screen is ready | Often switched off by SAP teams; **not tried in Tracto yet** |
+| **RFC / BAPI / OData** | A Go service or a terminal command calls SAP directly | A technical user, network access, the SAP team's approval | Not needed | Fast, exact, no screen | Needs SAP-side access; **not tried in Tracto yet** |
+| **Fiori or SAP GUI for HTML** | Browser segment | A Fiori launchpad or Web GUI URL | Not needed | Browser waits and reads text | Only for apps the client exposes in Fiori; **not tried in Tracto yet** |
+| **Background export** | SAP writes a file by a scheduled job; Tracto reads the file | An SAP job and a shared folder | Not needed | No GUI at all | Needs the SAP team |
+
+Ask before writing anything: which methods does this client allow? Keyboard driving is the
+fallback when none of the others is allowed. It is the only one verified so far.
+
+## 2. What to ask the client's SAP team
+
+- The SAP system entry in SAP Logon (its name), the client number, and a **robot user** (not a person's user) with only the authorisations the process needs.
+- Which T-codes the process uses, and whether the robot user may run them. `SE16N` is often not allowed in production; a business transaction or report may be needed instead (for billing documents, for example, `VF05` or `VF03`).
+- The SAP GUI version and theme on the robot PC, and the logon language.
+- Whether SAP GUI Scripting, RFC or OData may be used.
+- Whether the robot user gets a "multiple logon" or system message popup at logon.
+- Where exported files may be written.
+
+The full list is in `tracto/docs/SAP/README.md`, "Questions for the client".
+
+## 3. Credentials
+
+Never put the user, password or client in the script. They are variables of an Orchestrator group,
+read as `${env:GP<group number>_<name>}`. Ask for the group number; never guess it. The group must
+list the script's id, or the run is refused. Conventional names:
+
+| Variable | Kind |
+|---|---|
+| `SAP_USERNAME` | plain |
+| `SAP_PASSWORD` | points to a secret |
+| `SAP_CLIENT` | plain |
+
+The rules for groups and secrets are in the `tracto-desktop-rpa` skill, `references/credentials.md`.
+
+## 4. Recipes
+
+### 4.1 Log on through SAP Logon (verified)
+
+Verified on a Windows 11 PC with SAP GUI for Windows, the system entry already selected in SAP
+Logon.
+
+| # | Action | Parameters | Why |
+|---|---|---|---|
+| 1 | `app.launch` | `executable` = `${param.saplogonPath}`, `attachIfRunning` = `true` | Starts SAP Logon or uses the one that is open |
+| 2 | `delay` | `3000` | |
+| 3 | `navigate` | `window` = `SAP Logon` | Brings it to the front |
+| 4 | `delay` | `1000` | |
+| 5 | `key` | `%l`, `window` = `SAP Logon` | Alt+L: Log On to the **selected** system entry |
+| 6 | `delay` | `6000` | The logon screen opens |
+| 7 | `type` | `${env:GP105_SAP_USERNAME}` | The cursor starts in User |
+| 8 | `key` | `{TAB}` | To Password |
+| 9 | `type` | `${env:GP105_SAP_PASSWORD}` | |
+| 10 | `key` | `+{TAB}` | Back to User |
+| 11 | `key` | `+{TAB}` | Back to Client; its pre-filled value is selected |
+| 12 | `type` | `${env:GP105_SAP_CLIENT}` | Replaces it |
+| 13 | `key` | `{ENTER}` | Log on |
+| 14 | `delay` | `9000` | Until SAP Easy Access |
+
+Group 105 is the one on the test Orchestrator; use the client's group number. Copy
+`templates/sap-logon_1.0.0.json`.
+
+What varies:
+
+- **Which system.** Alt+L logs on to the entry selected in SAP Logon. SAP Logon remembers the last selection, so select the client's entry once by hand on the robot PC. Choosing an entry from the script is not covered yet.
+- **Field order on the logon screen** can differ (language field, a custom logon screen). Check it once by hand: Tab from User, Shift+Tab back.
+- **A popup after logon** (system messages, "multiple logon", password change) stops the flow. Agree with the SAP team that the robot user has none, or add steps that close it.
+
+### 4.2 Start a transaction
+
+**Ctrl+/** puts the cursor in the command field from any SAP screen (verified). Press it first
+rather than trusting where the cursor is.
+
+```json
+{ "action": "key",  "parameters": { "key": "^/", "window": "SAP Easy Access" } },
+{ "action": "type", "parameters": { "value": "/n${param.tcode}" } },
+{ "action": "key",  "parameters": { "key": "{ENTER}" } },
+{ "action": "delay", "parameters": { "ms": "5000" } }
+```
+
+`/n` ends the transaction that is open and starts the new one, so the step works from any screen.
+`/o` would open it in a new session window instead. `/nex` logs off and closes every session
+without asking; use it as the last step of a flow.
+
+### 4.3 Read a table with SE16N (verified to the result list)
+
+Verified with `T001` and `VBRK`.
+
+| # | Action | Parameters | Screen (window title) |
+|---|---|---|---|
+| 1 | `key`, `type`, `key` | `^/`, `/nSE16N`, `{ENTER}` | General Table Display |
+| 2 | `delay` | `5000`, then `2000` | The Table box needs the extra wait before typing |
+| 3 | `type` | `${param.table}` | The cursor starts in the Table box |
+| 4 | `key` | `{F8}` | `<TABLE>: Display of Entries Found`. F8 works straight from the Table box; Enter first (to fill the selection criteria) is only needed to enter selection values |
+| 5 | `delay` | `10000` | |
+
+Do not press Tab on the SE16N selection screen without knowing where it lands: the **Maintain
+Entries** checkbox is on that screen, and a key that ticks it opens the table for change.
+
+### 4.4 Filter the result grid by a column value (verified)
+
+Verified on `VBRK: Display of Entries Found` (SAP GUI for Windows, Quartz theme, 1536x864), billing
+type `F2`: 46 rows became 23.
+
+| # | Action | Parameters | What happens |
+|---|---|---|---|
+| 1 | `key` | `{TAB}` five times | Insert Column box, its two buttons, the grid toolbar, then the grid's first cell (first column, first row) |
+| 2 | `key` | `{RIGHT}` as many times as needed | To the column to filter (one for Billing Type in VBRK) |
+| 3 | `key` | `+{F10}` | The cell menu: Copy Text, Optimize Width, Find..., **Set Filter...**, Delete Filter, **Spreadsheet...** |
+| 4 | `key` | `s`, then `{ENTER}` | `s` highlights the first entry starting with S (Set Filter...); Enter chooses it |
+| 5 | | | **Determine Values for Filter Criteria** opens for that column only, pre-filled with the cell's value |
+| 6 | `key`, `type`, `key` | `{HOME}+{END}`, the value, `{ENTER}` | The grid keeps only the matching rows; the column header shows a filter mark |
+
+The Tab count and the column position depend on the screen layout and the display variant. Check
+them once on the client's screen.
+
+### 4.5 Export a result list to a spreadsheet (verified)
+
+From the grid, after 4.4 or without it:
+
+| # | Action | Parameters | Window after it |
+|---|---|---|---|
+| 1 | `key` | `+{F10}`, then `s`, `s`, `{ENTER}` | Two `s`: past Set Filter... to **Spreadsheet...**. Opens **Export as** (File name `EXPORT_<date>_<time>`, Format Microsoft Excel (*.xlsx), Destination Local) |
+| 2 | `key` | `{ENTER}` | Export to...: Windows **Save As**, the name selected in the File name box |
+| 3 | `type` + `key` | full path ending in `.xlsx`, `{ENTER}` | **SAP GUI Security**: "attempting to create the file ... grant the permission to modify the parent directory?" (focus on Deny) |
+| 4 | `key` | `%a` (Allow) | The file is written. A second **SAP GUI Security**: "attempting to execute the following program or display the file" (open it in Excel) |
+| 5 | `key` | `%d` (Deny) | **Information**: "Application cannot be started automatically." |
+| 6 | `key` | `{ENTER}` | Back on the result list |
+
+The exported file held exactly the filtered rows (23, all `F2`), with a header row of the column
+names (`Billing Document`, `Billing Type`, ...).
+
+The two SAP GUI Security prompts appear on every run unless a rule exists. The steady setup is a
+rule in the SAP GUI options of the robot PC (Security, Security Settings) that allows the export
+folder, after which steps 4 and 5 are removed; ticking **Remember My Decision** in the prompt does
+the same. Keep the script and the PC in step: with a rule in place, the `%a` and `%d` steps would
+go to the SAP window instead. A file name that already exists raises a "replace?" prompt, so the
+example builds the name from `${now.stamp}` (date and time, `20261214-104416`), so every run writes a new file.
+
+### 4.6 One child job per exported row
+
+Export the list to a fixed path, then let sheet-service run a child job per row (main job:
+`http.post` to `/process/start`; see the `tracto-desktop-rpa` skill,
+`references/loops-and-conditions.md`). The sheet needs a `Status` column; the export does not have
+one, so it is added before the batch starts. A child opens its own SAP session (or `/n` into the
+open one) and works on one document number from `${param.<name>}`.
+
+## 5. Which keys hold on every SAP system
+
+Standard in SAP GUI for Windows; safe to reuse as they are:
+
+| Key | Meaning |
+|---|---|
+| `{F8}` | Execute |
+| `^/` (Ctrl+/) | Cursor to the command field |
+| `/n<T-code>` | End the open transaction and start another |
+| `/nex` | Log off and close every session **without asking**; unsaved data is lost. `/nend` asks first |
+| `{F3}` / `{F12}` | Back / Cancel |
+| `+{F10}` (Shift+F10) | Context menu of the focused element (Windows standard; works in the ALV grid) |
+
+Depend on the language, the screen or the PC's setup; check them on each client's system:
+
+| Key in the example | Why it can change | What to do |
+|---|---|---|
+| `s`, `s` in the cell menu (Set Filter..., Spreadsheet...) | The letter comes from the English label. Some systems hide or grey out Set Filter (SAP knowledge-base articles 3624495, 3757046) | Fix the robot user's logon language; or take the letters from `params` |
+| `%a` / `%d` (Allow / Deny) in SAP GUI Security | English labels. The prompt does not appear at all once a security rule exists (rules in `saprules.xml`, default action Ask) | Set a rule for the export folder on each robot PC and remove these steps |
+| `%l` (Log On) in SAP Logon | English label | Same logon language and SAP GUI language on every robot PC |
+| Five `{TAB}` and one `{RIGHT}` into the grid | Screen layout, theme, display variant and the table's column order | Count them once on the client's screen |
+| `{ESC}` | Acts as Back and leaves the screen | Never use it |
+
+SAP itself notes that the key for the same function can differ from screen to screen. Treat every
+key outside the first table as something to confirm on the client's system.
+
+## 6. SAP traps
+
+- **Esc is Back.** In SAP, Esc closes a menu but also leaves the screen (the result list goes back to the selection screen, the selection screen to SAP Easy Access). Never use Esc to dismiss something in a flow; close popups with their own key.
+- **Typing into SAP needs SAP in front and not in menu mode.** A lone Alt press puts SAP into menu mode, and the next typed text is lost.
+- **Max. Number of Hits** in SE16N defaults to 500 (often 200 in SE16). A larger table is cut off silently. Raise or clear it.
+- **Number of Hits** at the top of an SE16N result shows the rows read, not the rows left after a grid filter. Count rows in the exported file, not on the screen.
+- **Leading zeros.** Document numbers such as `0000000006` lose their zeros when Excel reads them as numbers. Keep them as text.
+- **Dates** follow the user's settings (`27.05.2026`). Agree the format for the robot user.
+- **Language and theme** change labels, menus and window titles. Use one logon language and theme on every robot PC.
+- **Window titles** change with every screen: `SAP Easy Access`, `General Table Display`, `VBRK: Display of Entries Found`. Popups have their own titles (`Filter`, `Export as`). Match the most specific title.
+- **Session timeout.** SAP logs an idle user off. A flow must log on at its start and not rely on a session left open.
+- **One robot, one SAP session.** Close what the flow opened (`/nex`), so the next run starts from SAP Logon.
+- **Locked screen.** Keyboard driving needs the screen unlocked; the Orchestrator holds and unlocks it (`tracto/docs/unlocking-locked-machines.md`).
+- **Mouse clicks** by coordinates depend on resolution, scaling and theme. Prefer keys; if a click is unavoidable, note the screen settings it was taken on.
+
+## 7. Verified and not verified
+
+| What | State |
+|---|---|
+| Log on through SAP Logon with group variables (4.1) | Verified |
+| Ctrl+/ and `/n<T-code>` from the command field (4.2) | Verified with `SE16N` |
+| SE16N table, F8 to the result list (4.3) | Verified with `T001` and `VBRK` |
+| Grid filter by keyboard (4.4) | Verified by keys sent to the live SAP GUI; not yet run by the Desktop Runtime |
+| Export to spreadsheet, Save As, both SAP GUI Security prompts (4.5) | Verified by keys sent to the live SAP GUI, file checked (23 rows, all `F2`); not yet run by the Desktop Runtime |
+| Selection values and Max. Number of Hits on the SE16N selection screen | Not verified |
+| SAP GUI Scripting, RFC, OData, Fiori | Not tried |
+
+"Verified by keys sent to the live SAP GUI" means the same keys were sent one at a time with a
+screenshot after each, outside a Tracto run. Mark a recipe fully verified only after a Tracto run
+that reached `SUCCEEDED` **and** whose result was checked (the file exists, the rows are right).
+Update this table and `tracto/docs/SAP/` together.
+
+## Files
+
+- `templates/sap-logon_1.0.0.json`: the verified logon, ready to copy.
+- Worked example: `tracto/demo/sap/sap-invoice-list-export_0.1.0.json` (logon, SE16N, VBRK, filter F2, export to xlsx, log off) and its write-up `tracto/docs/SAP/invoice-list-export.md`.
+- Validate with the desktop skill's validator: `node .claude/skills/tracto-desktop-rpa/scripts/validate.js <file>.json`.
