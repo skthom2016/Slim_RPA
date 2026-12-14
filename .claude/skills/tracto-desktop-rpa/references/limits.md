@@ -1,6 +1,6 @@
 # What the runtime cannot do (and what to do about it)
 
-Created: 2026-11-02 | Last updated: 2026-12-07
+Created: 2026-11-02 | Last updated: 2026-12-14
 
 Tell the developer plainly when a request hits one of these. Do not invent an action name; an unknown action fails the whole run with `UnknownAction:<name>`.
 
@@ -26,7 +26,8 @@ Tell the developer plainly when a request hits one of these. Do not invent an ac
 | Set the clipboard directly | `notepad.type` sets it as a side effect | `clipboard.set` |
 | Read text from a PDF | Keyboard copy from a viewer; did not work on the test machine (recipe 9) | `pdf.extractText` (with optional page and region) |
 | Read text from the screen or a control | None. The script cannot see the screen. | UI Automation text read, OCR |
-| Wait until a window or file appears | Fixed `delay` | `window.wait`, `file.waitFor` |
+| Wait until a window appears | `window.wait` (fails the run when it does not come) | |
+| Wait until a file appears | Fixed `delay` | `file.waitFor` |
 | Check whether a window exists, or close one by handle | `key Alt+F4` with a window title | `window.exists`, `window.close` |
 | Run a command and capture its output/exit code | A terminal segment with `shell.run` (`tracto-terminal-rpa` skill); a desktop Run dialog loses the output | |
 | Double-click, drag, hold, mouse move | Only single left/right click | `click` variants |

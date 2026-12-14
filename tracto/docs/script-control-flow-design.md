@@ -2,7 +2,7 @@
 
 Created: 2026-12-11 | Last updated: 2026-12-14
 
-Status: design, nothing built. Scope: the Desktop Runtime first; the Browser and Terminal Runtimes need the same later.
+Status: design. Built so far: `window.wait` (appears only; `window`, `timeoutMs` default 30000, `activate`; outputs `windowTitle`, `waitedMs`; fails with `WINDOW_NOT_FOUND`), see `docs/action-catalog.md`. Everything else is not built. Scope: the Desktop Runtime first; the Browser and Terminal Runtimes need the same later.
 
 ## Problem
 

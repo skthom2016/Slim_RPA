@@ -1,12 +1,14 @@
 # Actions
 
-Fourteen desktop actions exist. Anything else fails with `UnknownAction:<name>`. (A browser segment of a segmented script uses the browser runtime's own actions, which are not listed here.) All parameter values are strings. Every action also accepts `storeAs` (a name) to expose its outputs as `${name.output}`; without `storeAs` the outputs go to bare names such as `${statusCode}`, which collide between steps, so always set `storeAs` when you will use an output.
+Created: 2026-11-02 | Last updated: 2026-12-14
+
+Fifteen desktop actions exist. Anything else fails with `UnknownAction:<name>`. (A browser segment of a segmented script uses the browser runtime's own actions, which are not listed here.) All parameter values are strings. Every action also accepts `storeAs` (a name) to expose its outputs as `${name.output}`; without `storeAs` the outputs go to bare names such as `${statusCode}`, which collide between steps, so always set `storeAs` when you will use an output.
 
 Job parameters: a job can carry named values (a segmented script's `params`, the `params` of `POST /jobs`, and the outputs of earlier segments). Any parameter value of any action may use them as `${param.name}`; the validator warns when a name is not declared.
 
-Error categories you will see in the runtime log: `CONFIGURATION` (a required parameter is missing or malformed), `NOT_FOUND` (window not found), `EXECUTION_FAILED` (the action threw or an HTTP call returned non-2xx), `TIMEOUT`.
+Error categories you will see in the runtime log: `CONFIGURATION` (a required parameter is missing or malformed), `NOT_FOUND` (window not found), `WINDOW_NOT_FOUND` (`window.wait` gave up), `EXECUTION_FAILED` (the action threw or an HTTP call returned non-2xx), `TIMEOUT`.
 
-Window parameters (`window`, `windowTitle`) are case-insensitive substrings of a window's title. The first match in Windows' window order wins. Be specific.
+Window parameters (`window`, `windowTitle`) are case-insensitive substrings of a window's title. The first match in Windows' window order wins. Hidden windows and tool windows (tooltips, floating palettes) are skipped. Be specific.
 
 ---
 
@@ -159,6 +161,18 @@ Outputs (with `storeAs: "x"`): `${x.text}` (line endings normalised to `\n`, tra
 Fails `EXECUTION_FAILED` when the clipboard holds no text (for example the copy went to the wrong window). It retries a few times if another program holds the clipboard briefly. **Verified** in the Notepad to Bing run: Ctrl+A and Ctrl+C in a Notepad window, `clipboard.get`, and `${note.firstLine}` held the file's text. `notepad.type` overwrites the clipboard, so read it before any `notepad.type`.
 
 ---
+
+## `window.wait`
+Waits until a window whose title contains `window` is open, brings it to the front, and **fails the run** (`WINDOW_NOT_FOUND`) if it does not appear within `timeoutMs` (default `30000`, at most `300000`). `activate: "false"` leaves it where it is. Outputs `windowTitle` and `waitedMs`.
+
+Use it after every step that opens a window, screen or dialog, instead of a long fixed `delay`: the run carries on as soon as the window is there, and stops with a clear error when it never comes, rather than typing into the wrong place. It sees only that the window exists, not that its content has loaded; keep a short `delay` (500-1500) after it for slow screens. It cannot wait for a window to close.
+
+```json
+{ "stepNumber": 4, "action": "window.wait", "description": "Stop if Notepad did not open",
+  "parameters": { "window": "Notepad", "timeoutMs": "15000" } }
+```
+
+**Verified** by unit tests (a window that opens while it waits is found; a missing one fails after the timeout). On SAP GUI, see the `tracto-sap-rpa` skill.
 
 ## `http.get`
 | Parameter | Required | Notes |

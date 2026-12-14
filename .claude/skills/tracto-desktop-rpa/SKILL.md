@@ -300,11 +300,13 @@ with the files checked on disk afterwards. Templates for each are in `references
    (a saved file, a changed cell) and tell the developer how to check them.
 3. **Silent no-ops.** `navigate` and `focus` succeed even when the window is not found. `type`,
    `key`, `click` and `scroll` with an unmatched `window` carry on and act on whatever window is
-   active. Only `notepad.type` and `file.saveAs` fail when their window is missing. Put a
-   `delay` after anything that opens a window, and use specific window titles.
+   active. Only `notepad.type`, `file.saveAs` and `window.wait` fail when their window is missing. Put a
+   `window.wait` after anything that opens a window (it fails the run if the window never
+   comes), and use specific window titles.
 4. **Window matching.** `window` is a case-insensitive **substring** of the title; the first
-   matching window wins (Windows' own z-order enumeration, hidden windows included, except
-   `click`, which matches visible windows only). `"Notepad"` matches every Notepad window and
+   matching window wins (Windows' own z-order enumeration). Hidden windows and tool windows
+   (tooltips, floating palettes) are skipped: SAP GUI keeps a visible tooltip titled
+   `SAP Easy Access Logon Screen` above the real window, and matching it lost every keystroke. `"Notepad"` matches every Notepad window and
    any window with Notepad in its title. Use the most specific title you can, for example the
    file name: `"report.txt - Notepad"`.
 5. **Variables.** `${name}` in any parameter value is replaced before the step runs. Built-ins:

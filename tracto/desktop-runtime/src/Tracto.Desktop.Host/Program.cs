@@ -89,6 +89,7 @@ var host = Host.CreateDefaultBuilder(args)
         services.AddSingleton<IActionHandler, HttpPostHandler>();
         services.AddSingleton<IActionHandler, FileReadHandler>();
         services.AddSingleton<IActionHandler, ClipboardGetHandler>();
+        services.AddSingleton<IActionHandler, WindowWaitHandler>();
 
         // ActionDispatcher collects all IActionHandler registrations.
         services.AddSingleton<ActionDispatcher>();

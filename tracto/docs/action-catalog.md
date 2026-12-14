@@ -201,6 +201,28 @@ Fails with `EXECUTION_FAILED` when the clipboard holds no text.
 
 ---
 
+## `window.wait`
+Waits until a window whose title contains `window` is open, then brings it to the front. Fails the step, and so the run, with `WINDOW_NOT_FOUND` when it does not appear within `timeoutMs`. Put it after every step that opens a screen or a dialog, so the next keys are not sent blind.
+
+| Parameter | Required | Description |
+|-----------|----------|-------------|
+| `window` | ✅ | Part of the window title, case-insensitive |
+| `timeoutMs` | ❌ | How long to wait. Default `30000`, at most `300000`. A value that is not a whole number in that range fails the step with `CONFIGURATION` |
+| `activate` | ❌ | `"false"` leaves the window where it is. Default `"true"` |
+| `storeAs` | ❌ | Variable namespace prefix for outputs |
+
+**Outputs:** `windowTitle` (the full title found), `waitedMs` (how long it took).
+
+```json
+{ "action": "window.wait", "parameters": { "window": "General Table Display", "timeoutMs": "30000" } }
+```
+
+It sees only that the window exists, not that its content has loaded; a short `delay` after it still helps on slow screens. It cannot wait for a window to close.
+
+All actions that take a `window` skip hidden windows and tool windows (tooltips, floating palettes).
+
+---
+
 ## Built-in Variables (always available, no `storeAs` needed)
 
 | Variable | Value |

@@ -81,6 +81,7 @@ public static class ActionCatalog
         Desktop("file.saveAs",   ["filePath"],    ["windowTitle", "overwrite", "saveAsShortcut"], ["savedPath", "fileSizeBytes"]),
         Desktop("file.read",     ["path"],        ["maxChars"], ["text", "firstLine", "lineCount"]),
         Desktop("clipboard.get", [],              [], ["text", "firstLine"]),
+        Desktop("window.wait",   ["window"],      ["timeoutMs", "activate"], ["windowTitle", "waitedMs"]),
         Desktop("http.get",      ["url"],         ["timeoutMs"], ["statusCode", "body", "json"]),
         Desktop("http.post",     ["url"],         ["body", "contentType", "timeoutMs"], ["statusCode", "body", "json"]),
 

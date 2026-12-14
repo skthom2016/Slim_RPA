@@ -187,6 +187,21 @@
         "firstLine"
       ]
     },
+    "action_window_wait": {
+      "description": "window.wait action: waits until a visible window whose title contains 'window' is open, brings it to the front, and fails the run when it does not appear within timeoutMs (default 30000, at most 300000)",
+      "required_params": [
+        "window"
+      ],
+      "optional_params": [
+        "timeoutMs",
+        "activate",
+        "storeAs"
+      ],
+      "outputs": [
+        "windowTitle",
+        "waitedMs"
+      ]
+    },
     "segmentStep": {
       "type": "object",
       "required": [
@@ -242,6 +257,7 @@
             "notepad.type",
             "file.saveAs",
             "clipboard.get",
+            "window.wait",
             "file.read"
           ]
         }
@@ -394,6 +410,7 @@
                   "notepad.type",
                   "file.saveAs",
                   "clipboard.get",
+                  "window.wait",
                   "file.read"
                 ],
                 "description": "Action handler name"
