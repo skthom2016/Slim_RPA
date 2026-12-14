@@ -202,6 +202,36 @@
         "waitedMs"
       ]
     },
+    "action_window_exists": {
+      "description": "window.exists action: stores found=true/false (and title) for a window whose title contains 'window'; waits up to waitMs (default 0). Never fails when the window is absent",
+      "required_params": ["window"],
+      "optional_params": ["waitMs", "storeAs"],
+      "outputs": ["found", "title"]
+    },
+    "action_file_exists": {
+      "description": "file.exists action: stores found=true/false (and sizeBytes) for a file at 'path'; waits up to waitMs (default 0). Never fails when the file is absent",
+      "required_params": ["path"],
+      "optional_params": ["waitMs", "storeAs"],
+      "outputs": ["found", "sizeBytes"]
+    },
+    "action_if": {
+      "description": "if marker (desktop segments): runs the steps up to its else or endif when left op right holds. op: equals, notEquals, contains, startsWith, endsWith, isEmpty, notEmpty, gt, gte, lt, lte. ignoreCase: true/false. A reference that is not set fails the step",
+      "required_params": ["left", "op"],
+      "optional_params": ["right", "ignoreCase"],
+      "outputs": []
+    },
+    "action_else": {
+      "description": "else marker: the steps up to endif run when the if condition does not hold",
+      "required_params": [],
+      "optional_params": [],
+      "outputs": []
+    },
+    "action_endif": {
+      "description": "endif marker: closes an if block",
+      "required_params": [],
+      "optional_params": [],
+      "outputs": []
+    },
     "segmentStep": {
       "type": "object",
       "required": [
@@ -258,6 +288,11 @@
             "file.saveAs",
             "clipboard.get",
             "window.wait",
+            "window.exists",
+            "file.exists",
+            "if",
+            "else",
+            "endif",
             "file.read"
           ]
         }
@@ -411,6 +446,11 @@
                   "file.saveAs",
                   "clipboard.get",
                   "window.wait",
+                  "window.exists",
+                  "file.exists",
+                  "if",
+                  "else",
+                  "endif",
                   "file.read"
                 ],
                 "description": "Action handler name"

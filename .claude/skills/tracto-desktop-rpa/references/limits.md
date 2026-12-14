@@ -20,7 +20,7 @@ Tell the developer plainly when a request hits one of these. Do not invent an ac
 |---|---|---|
 | Create / copy / move / delete / rename files and folders | Run dialog + `cmd /c` (recipe 4) or Explorer keystrokes (recipe 5). No result or error is visible to the script. | `file.copy`, `file.move`, `file.delete`, `file.mkdir`, `file.exists` that return success and fail on error |
 | Read a file's text | `file.read` (text, first line, line count; recipe 14) | |
-| Check whether a file exists, or read its size | `file.read` fails `NOT_FOUND` for a missing file; `file.saveAs` returns `fileSizeBytes` for files it saved. | `file.exists`, `file.info` |
+| Check whether a file exists, or read its size | `file.exists` (stores `found` and `sizeBytes`) | `file.info` |
 | Write a file with given content | Notepad: `notepad.type` + `file.saveAs` (recipe 3) | `file.write` |
 | Read the clipboard | `clipboard.get` after a keyboard copy (recipe 14) | |
 | Set the clipboard directly | `notepad.type` sets it as a side effect | `clipboard.set` |
@@ -28,12 +28,13 @@ Tell the developer plainly when a request hits one of these. Do not invent an ac
 | Read text from the screen or a control | None. The script cannot see the screen. | UI Automation text read, OCR |
 | Wait until a window appears | `window.wait` (fails the run when it does not come) | |
 | Wait until a file appears | Fixed `delay` | `file.waitFor` |
-| Check whether a window exists, or close one by handle | `key Alt+F4` with a window title | `window.exists`, `window.close` |
+| Check whether a window exists | `window.exists` (stores `found`) | |
+| Close a window by handle | `key Alt+F4` with a window title | `window.close` |
 | Run a command and capture its output/exit code | A terminal segment with `shell.run` (`tracto-terminal-rpa` skill); a desktop Run dialog loses the output | |
 | Double-click, drag, hold, mouse move | Only single left/right click | `click` variants |
 | Type special keys inside text | Separate `key` steps | richer `type` |
 | Excel / Word / Outlook / PowerPoint automation | Sheets via sheet-service; others by keystrokes only | Office actions, email read/send/attachments |
-| Dialog/popup handling (appears sometimes) | Fixed handling only if the dialog always appears; use `key` with the dialog's title | conditional steps or `dialog.dismiss` |
+| Dialog/popup handling (appears sometimes) | `window.exists` then `if` / `else` / `endif` (`loops-and-conditions.md`) | |
 | Browser automation | A browser segment in a segmented script (recipe 15). Its actions come from the browser runtime, not this skill. | |
 | Terminal commands | A `terminal` segment, run by the Terminal Runtime on its own worker (`tracto-terminal-rpa` skill). Commands run on that worker only; SSH and remote servers are not supported. | SSH / remote commands |
 | Pass a value to a script at run time | The script's `params` (defaults) and the `params` of the job (`POST /jobs`), read as `${param.name}` | |

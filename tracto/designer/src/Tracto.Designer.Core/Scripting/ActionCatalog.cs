@@ -38,7 +38,19 @@ public static class ActionCatalog
         ["role", "label", "placeholder", "testId", "text", "css", "xpath"];
 
     /// <summary>Parameters whose value has to be a whole number of milliseconds.</summary>
-    public static readonly IReadOnlyList<string> NumericParameters = ["ms", "timeoutMs"];
+    public static readonly IReadOnlyList<string> NumericParameters = ["ms", "timeoutMs", "waitMs"];
+
+    /// <summary>Block markers of a desktop segment. The engine pairs them before the first step.</summary>
+    public const string IfAction = "if";
+    public const string ElseAction = "else";
+    public const string EndIfAction = "endif";
+
+    /// <summary>What an <c>if</c> may compare with.</summary>
+    public static readonly IReadOnlyList<string> ConditionOperators =
+    [
+        "equals", "notEquals", "contains", "startsWith", "endsWith",
+        "isEmpty", "notEmpty", "gt", "gte", "lt", "lte",
+    ];
 
     /// <summary>The longest delay the desktop runtime accepts.</summary>
     public const int MaxDesktopDelayMs = 30000;
@@ -82,6 +94,11 @@ public static class ActionCatalog
         Desktop("file.read",     ["path"],        ["maxChars"], ["text", "firstLine", "lineCount"]),
         Desktop("clipboard.get", [],              [], ["text", "firstLine"]),
         Desktop("window.wait",   ["window"],      ["timeoutMs", "activate"], ["windowTitle", "waitedMs"]),
+        Desktop("window.exists", ["window"],      ["waitMs"], ["found", "title"]),
+        Desktop("file.exists",   ["path"],        ["waitMs"], ["found", "sizeBytes"]),
+        Desktop(IfAction,        ["left", "op"],  ["right", "ignoreCase"], []),
+        Desktop(ElseAction,      [],              [], []),
+        Desktop(EndIfAction,     [],              [], []),
         Desktop("http.get",      ["url"],         ["timeoutMs"], ["statusCode", "body", "json"]),
         Desktop("http.post",     ["url"],         ["body", "contentType", "timeoutMs"], ["statusCode", "body", "json"]),
 

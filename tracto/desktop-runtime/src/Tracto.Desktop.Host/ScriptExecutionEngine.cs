@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Tracto.Contract.Models;
 using Tracto.Contract.Models.Execution;
 using Tracto.Desktop.Actions;
+using Tracto.Desktop.Actions.Flow;
 using Tracto.Desktop.Protocol;
 
 namespace Tracto.Desktop.Host;
@@ -241,13 +242,41 @@ internal sealed class ScriptExecutionEngine
         IReadOnlyDictionary<string, string> paramVars,
         CancellationToken ct)
     {
-        foreach (var step in envelope.Script.Steps)
+        var script = envelope.Script.Steps;
+
+        // Blocks are paired before the first step, so a script whose if/else/endif do not
+        // match fails before it touches the screen.
+        BlockPlan plan;
+        try
         {
+            plan = ControlFlow.Plan(script.Select(s => (s.StepNumber, s.Action ?? string.Empty)).ToList());
+        }
+        catch (ControlFlowException ex)
+        {
+            var now = DateTimeOffset.UtcNow;
+            steps.Add(new StepResult("blocks", StepState.Failed, now, now, 0,
+                ErrorCategory: ErrorCategory.Validation, ErrorDetail: ex.Message));
+            _log.LogError("Run stopped before its first step: {Message}", ex.Message);
+            return (RunState.Failed, steps);
+        }
+
+        for (var position = 0; position < script.Count; position++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var step      = script[position];
             var stepId    = $"step.{step.StepNumber}";
             var startedAt = DateTimeOffset.UtcNow;
 
             _log.LogInformation("[{StepId}] action={Action}  {Desc}",
                 stepId, step.Action, step.Description ?? string.Empty);
+
+            if (ControlFlow.IsMarker(step.Action))
+            {
+                var next = RunMarker(step, position, plan, runVars, steps, stepId, startedAt);
+                if (next is null) return (RunState.Failed, steps);
+                position = next.Value;
+                continue;
+            }
 
             // Convert string-valued Parameters, then expand ${varName} placeholders.
             var rawInputs = (step.Parameters ?? new Dictionary<string, string?>())
@@ -357,5 +386,56 @@ internal sealed class ScriptExecutionEngine
         }
 
         return (RunState.Succeeded, steps);
+    }
+
+    /// <summary>
+    /// Runs an if, else or endif. Returns the position the loop continues from (it adds one), or
+    /// null when the condition could not be checked, which fails the run.
+    /// </summary>
+    private int? RunMarker(EnvelopeStep step, int position, BlockPlan plan,
+        Dictionary<string, object?> runVars, List<StepResult> steps, string stepId, DateTimeOffset startedAt)
+    {
+        // An else is reached only when the branch above it ran: skip to its endif.
+        if (step.Action.Equals(ControlFlow.Else, StringComparison.OrdinalIgnoreCase))
+        {
+            _log.LogInformation("[{StepId}] else: the if branch ran, so this one is skipped", stepId);
+            return plan.EndOf(position);
+        }
+        if (step.Action.Equals(ControlFlow.EndIf, StringComparison.OrdinalIgnoreCase))
+            return position;
+
+        var p = step.Parameters ?? new Dictionary<string, string?>();
+        string Raw(string name) => p.TryGetValue(name, out var v) ? v ?? string.Empty : string.Empty;
+
+        bool holds;
+        string left, right, op = Raw("op").Trim();
+        try
+        {
+            left  = Condition.Resolve(Raw("left"), runVars, "left");
+            right = Condition.Resolve(Raw("right"), runVars, "right");
+            var ignoreCase = Raw("ignoreCase").Trim().Equals("true", StringComparison.OrdinalIgnoreCase);
+            holds = Condition.Evaluate(left, op, right, ignoreCase);
+        }
+        catch (ControlFlowException ex)
+        {
+            var failedAt = DateTimeOffset.UtcNow;
+            steps.Add(new StepResult(stepId, StepState.Failed, startedAt, failedAt,
+                (long)(failedAt - startedAt).TotalMilliseconds,
+                ErrorCategory: ErrorCategory.Validation, ErrorDetail: SecretMask.Apply(ex.Message)));
+            _log.LogError("[{StepId}] FAILED — CONFIGURATION: {Detail}", stepId, SecretMask.Apply(ex.Message));
+            return null;
+        }
+
+        var doneAt = DateTimeOffset.UtcNow;
+        steps.Add(new StepResult(stepId, StepState.Succeeded, startedAt, doneAt,
+            (long)(doneAt - startedAt).TotalMilliseconds));
+
+        var hasElse = plan.TryGetElse(position, out var elseAt);
+        _log.LogInformation("[{StepId}] if '{Left}' {Op} '{Right}' is {Result}: {Branch}",
+            stepId, SecretMask.Apply(left), op, SecretMask.Apply(right), holds ? "true" : "false",
+            holds ? "running its steps" : hasElse ? "running the else steps" : "skipping to endif");
+
+        if (holds) return position;
+        return hasElse ? elseAt : plan.EndOf(position);
     }
 }

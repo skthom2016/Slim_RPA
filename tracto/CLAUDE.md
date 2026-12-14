@@ -107,6 +107,10 @@ All parameter values are **strings** (the runtime casts to int/bool internally).
 | `file.saveAs` | `filePath` | `windowTitle`, `overwrite`, `saveAsShortcut` | `savedPath`, `fileSizeBytes` |
 | `file.read` | `path` | `maxChars` | `text`, `firstLine`, `lineCount` |
 | `clipboard.get` | — | — | `text`, `firstLine` |
+| `window.wait` | `window` | `timeoutMs`, `activate` | `windowTitle`, `waitedMs`; fails the run if the window does not open |
+| `window.exists` | `window` | `waitMs` | `found` (`true`/`false`), `title`; never fails |
+| `file.exists` | `path` | `waitMs` | `found` (`true`/`false`), `sizeBytes`; never fails |
+| `if` / `else` / `endif` | `if`: `left`, `op` | `right`, `ignoreCase` | — (block markers, desktop segments only; see `docs/action-catalog.md`) |
 
 Full details with examples: `tracto/docs/action-catalog.md`
 

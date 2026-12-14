@@ -1,12 +1,15 @@
 # Loops and conditions
 
-A Tracto script has no `if`, no loop and no retry, and one will never be added to it. Do not write one, and do not imitate one by copying steps (see "Why not copy the steps"). A script is a straight line; repetition and decisions live outside it, in Go. This file says where, and how to build them.
+Created: 2026-11-11 | Last updated: 2026-12-14
+
+A Tracto script has no loop and no retry. Do not imitate one by copying steps (see "Why not copy the steps"). Repetition lives outside the script, in Go. A desktop segment does have one kind of branch, `if` / `else` / `endif`, for choices on the PC it runs on; decisions about which whole job runs still live in Go. This file says where each belongs, and how to build them.
 
 ## The rule
 
-- **Inside a script:** steps run top to bottom, once. The first failure stops the run. The `condition` field exists in the format but every runtime ignores it, so writing one changes nothing.
+- **Inside a script:** steps run top to bottom, once, except that an `if` block in a desktop segment runs or skips its steps (see "Conditions"). The first failure stops the run. The `condition` field exists in the format but every runtime ignores it, so writing one changes nothing.
 - **A loop ("for each row"):** a short **main job** asks the Go service (sheet-service, port 5090) to start a batch, then ends. For any source other than a sheet, the same shape needs a matching Go API; see "Any other source of items". sheet-service queues a **child job** for each pending row, one at a time, waits for it, and writes its results back into the row.
-- **A decision ("if this, run that"):** made outside the script, by a Go API that checks the condition and queues the appropriate child. See "Conditions".
+- **A decision on this PC (a dialog that sometimes appears, a file that may exist, a value that picks a few steps):** an `if` block in the desktop segment. See "Conditions".
+- **A decision about which whole job or child runs ("if this, run that"):** made outside the script, by a Go API that checks the condition and queues the appropriate child. See "Conditions".
 
 The main job is not the loop and does not wait for it. It only starts it.
 
@@ -155,7 +158,32 @@ What can be reused: `tracto/sheet-service/internal/process/orch.go` is the Orche
 
 ## Conditions
 
-There is no `if` in a script. The decision is made outside it, in Go. What exists today:
+Two kinds of decision, in two places.
+
+### Inside a desktop segment: `if` / `else` / `endif`
+
+For a choice about what is on this PC now. A probe stores what it sees, and `if` compares it:
+
+```json
+{ "stepNumber": 10, "action": "window.exists", "parameters": { "window": "Confirm Save As", "waitMs": "2000", "storeAs": "replace" } },
+{ "stepNumber": 11, "action": "if",   "parameters": { "left": "${replace.found}", "op": "equals", "right": "true" } },
+{ "stepNumber": 12, "action": "key",  "parameters": { "key": "%y", "window": "Confirm Save As" } },
+{ "stepNumber": 13, "action": "else" },
+{ "stepNumber": 14, "action": "delay", "parameters": { "ms": "200" } },
+{ "stepNumber": 15, "action": "endif" }
+```
+
+- `left` and `right` may hold any `${...}` that is set by then: a probe's `found`, an earlier output, `${param.role}`. A name that is **not set fails the step** instead of being compared as text. `${env:...}` and `${secret:...}` may not be used in a condition.
+- Operators: `equals`, `notEquals`, `contains`, `startsWith`, `endsWith` (`ignoreCase: "true"` to ignore case), `isEmpty`, `notEmpty` (no `right`), `gt`, `gte`, `lt`, `lte` (both sides must be numbers).
+- `else` is optional. Blocks nest. There is no `and` or `or`: nest two `if`s.
+- The engine pairs every `if`, `else` and `endif` before the first step; a script whose blocks do not match fails at once.
+- A value stored by a step inside a branch that did not run is not set; an `if` that reads it later fails, and other steps type the `${...}` literally. Store it on both branches, or read it only inside the branch.
+- Desktop segments only. Browser and terminal segments do not have it.
+- Full example: `tracto/demo/if-else/notepad-save-or-replace_1.0.0.json`. **Verified** on Windows 11: the first run found no file, saw no Replace dialog and ran the `else` steps; the second run saw **Confirm Save As**, ran the `if` steps (Alt+Y) and replaced the file. Both `SUCCEEDED`.
+
+### Which job or child runs: in Go
+
+What exists today:
 
 - **A column as the condition.** The batch only processes rows whose `Status` is not `Done`. Setting a row's `Status` to `Done` (or any `doneValues` entry) skips it, so a sheet can say which rows to do.
 - **The caller chooses the script.** A person or a scheduler submits one published script or another. Two scripts are two branches; each stays a straight line. When the choice depends on a value, a Go branch API makes it (below).
@@ -177,7 +205,7 @@ The values come from the flow: a parameter of the main job, or a value an earlie
 
 What a branch API must do:
 
-- **Take the values in the request**, not read them from the screen. The rule is part of the request (a field, an operator, a value, the child to run) or of the endpoint's own code. A script never receives the answer and acts on it, because it has no `if`.
+- **Take the values in the request**, not read them from the screen. The rule is part of the request (a field, an operator, a value, the child to run) or of the endpoint's own code. The Go API runs the chosen child itself; the main job does not wait for the answer and act on it.
 - **Always say what happens when no rule matches** (a default child, or refuse the request). A silent no-match must not run nothing and report success.
 - **Refuse before anything runs** when a named child is not published (`400`).
 - **Reply at once** (`202` with a batch id) and run the chosen child in the background, like `/process/start`; the main job ends.

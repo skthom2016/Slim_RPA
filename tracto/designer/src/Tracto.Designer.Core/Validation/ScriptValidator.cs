@@ -46,6 +46,50 @@ public sealed class ScriptValidator : IScriptValidator
             errors.Add(new("VAL-005", Warning, "Script has no steps. Add steps before publishing."));
 
         ValidateSteps(script.Steps, "", errors);
+        ValidateBlocks(script.TargetRuntime, script.Steps, "", errors);
+    }
+
+    /// <summary>
+    /// if / else / endif must pair up, or the desktop runtime refuses the run before its first
+    /// step. Other runtimes do not have them.
+    /// </summary>
+    private static void ValidateBlocks(string? runtime, IList<ScriptStep> steps, string prefix, List<ValidationError> errors)
+    {
+        var desktop = string.IsNullOrWhiteSpace(runtime) || runtime.Equals("desktop", StringComparison.OrdinalIgnoreCase);
+        var open = new Stack<(int Step, bool HasElse)>();
+        foreach (var step in steps)
+        {
+            var action = (step.Action ?? "").Trim().ToLowerInvariant();
+            if (action is not (ActionCatalog.IfAction or ActionCatalog.ElseAction or ActionCatalog.EndIfAction)) continue;
+            if (!desktop)
+            {
+                errors.Add(new("VAL-045", Error, $"{prefix}Step {step.StepNumber}: '{action}' works in a desktop segment only.", step.StepNumber));
+                continue;
+            }
+            switch (action)
+            {
+                case ActionCatalog.IfAction:
+                    open.Push((step.StepNumber, false));
+                    break;
+                case ActionCatalog.ElseAction when open.Count == 0:
+                    errors.Add(new("VAL-045", Error, $"{prefix}Step {step.StepNumber}: 'else' has no 'if' before it.", step.StepNumber));
+                    break;
+                case ActionCatalog.ElseAction:
+                    var top = open.Pop();
+                    if (top.HasElse)
+                        errors.Add(new("VAL-045", Error, $"{prefix}Step {step.StepNumber}: a second 'else' for the 'if' at step {top.Step}.", step.StepNumber));
+                    open.Push((top.Step, true));
+                    break;
+                case ActionCatalog.EndIfAction when open.Count == 0:
+                    errors.Add(new("VAL-045", Error, $"{prefix}Step {step.StepNumber}: 'endif' has no 'if' before it.", step.StepNumber));
+                    break;
+                case ActionCatalog.EndIfAction:
+                    open.Pop();
+                    break;
+            }
+        }
+        foreach (var (stepNumber, _) in open)
+            errors.Add(new("VAL-045", Error, $"{prefix}Step {stepNumber}: 'if' has no 'endif'.", stepNumber));
     }
 
     private static void ValidateSegmented(Script script, List<ValidationError> errors)
@@ -89,6 +133,7 @@ public sealed class ScriptValidator : IScriptValidator
             }
 
             ValidateSteps(seg.Steps, label + ": ", errors);
+            ValidateBlocks(seg.Runtime, seg.Steps, label + ": ", errors);
         }
     }
 

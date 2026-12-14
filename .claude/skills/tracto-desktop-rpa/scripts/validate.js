@@ -14,7 +14,10 @@ const path = require('path');
 const ACTIONS = JSON.parse(fs.readFileSync(path.join(__dirname, 'actions.json'), 'utf8'));
 const BUILTINS = new Set(['now.iso', 'now.local', 'now.date', 'now.time', 'now.stamp']);
 const BOOL_PARAMS = new Set(['rightClick', 'attachIfRunning', 'overwrite']);
-const INT_PARAMS = new Set(['ms', 'timeoutMs', 'delta', 'maxChars']);
+const INT_PARAMS = new Set(['ms', 'timeoutMs', 'delta', 'maxChars', 'waitMs']);
+// Block markers of a desktop segment: handled by the engine, not by an action handler.
+const MARKERS = ['if', 'else', 'endif'];
+const CONDITION_OPS = ['equals', 'notEquals', 'contains', 'startsWith', 'endsWith', 'isEmpty', 'notEmpty', 'gt', 'gte', 'lt', 'lte'];
 const RUNTIMES = ['desktop', 'browser', 'terminal'];
 const SEGMENT_FIELDS = ['name', 'runtime', 'mode', 'profile', 'steps'];
 const BROWSER_MODES = ['headed', 'headless'];
@@ -216,15 +219,63 @@ function checkTerminalStep(step, where, ctx, defineStore) {
   if (has('storeAs')) defineStore(p.storeAs.trim());
 }
 
+function checkBlocks(steps, ctx) {
+  // The engine pairs if / else / endif before the first step and refuses the run when they do not match.
+  const open = [];
+  steps.forEach((step, i) => {
+    const a = step && typeof step.action === 'string' ? step.action.toLowerCase() : '';
+    const where = `${ctx.label()}step ${i + 1}`;
+    if (a === 'if') open.push({ at: i + 1, hasElse: false });
+    else if (a === 'else') {
+      if (!open.length) ctx.report.error(`${where}: 'else' has no 'if' before it`);
+      else if (open[open.length - 1].hasElse) ctx.report.error(`${where}: a second 'else' for the 'if' at step ${open[open.length - 1].at}`);
+      else open[open.length - 1].hasElse = true;
+    } else if (a === 'endif') {
+      if (!open.length) ctx.report.error(`${where}: 'endif' has no 'if' before it`);
+      else open.pop();
+    }
+  });
+  for (const o of open) ctx.report.error(`${ctx.label()}step ${o.at}: 'if' has no 'endif'`);
+}
+
+function checkMarker(step, where, ctx) {
+  const { report } = ctx;
+  const a = step.action.toLowerCase();
+  if (a !== step.action) report.error(`${where}: write '${a}' in lower case`);
+  const p = step.parameters || {};
+  if (typeof p !== 'object' || Array.isArray(p)) { report.error(`${where} (${a}): "parameters" must be an object`); return; }
+  for (const [k, v] of Object.entries(p)) if (typeof v !== 'string') report.error(`${where} (${a}): parameter "${k}" must be a string`);
+  if (a !== 'if') {
+    for (const k of Object.keys(p)) report.warn(`${where} (${a}): "${k}" is not used by ${a} and is ignored`);
+    return;
+  }
+  for (const k of Object.keys(p)) if (!['left', 'op', 'right', 'ignoreCase'].includes(k)) report.warn(`${where} (if): "${k}" is not used by if and is ignored`);
+  if (p.op === undefined || p.op === '') report.error(`${where} (if): "op" is required (${CONDITION_OPS.join(', ')})`);
+  else if (!CONDITION_OPS.includes(p.op)) report.error(`${where} (if): "op" is "${p.op}"; it must be one of ${CONDITION_OPS.join(', ')}`);
+  if (p.left === undefined) report.error(`${where} (if): "left" is required`);
+  if (!['isEmpty', 'notEmpty'].includes(p.op) && p.right === undefined) report.error(`${where} (if): "right" is required for ${p.op}`);
+  if (p.ignoreCase !== undefined && !/^(true|false)$/i.test(p.ignoreCase)) report.error(`${where} (if): "ignoreCase" must be "true" or "false"`);
+  for (const k of ['left', 'right']) {
+    if (typeof p[k] !== 'string') continue;
+    if (/\$\{(env|secret):/i.test(p[k])) report.error(`${where} (if): "${k}" reads a variable or secret; a condition may not`);
+    else checkRefs(p[k], where, ctx);
+  }
+  if (['gt', 'gte', 'lt', 'lte'].includes(p.op))
+    for (const k of ['left', 'right']) if (typeof p[k] === 'string' && !p[k].includes('${') && !/^\s*-?\d+(\.\d+)?\s*$/.test(p[k])) report.error(`${where} (if): "${k}" is "${p[k]}", which is not a number`);
+}
+
 function checkSteps(steps, ctx) {
   const { report } = ctx;
+  if (ctx.runtime === 'desktop') checkBlocks(steps, ctx);
   steps.forEach((step, i) => {
     const where = `${ctx.label()}step ${i + 1}`;
     if (step === null || typeof step !== 'object' || Array.isArray(step)) { report.error(`${where}: must be an object`); return; }
     if (step.stepNumber !== i + 1) report.error(`${where}: stepNumber is ${JSON.stringify(step.stepNumber)}, expected ${i + 1} (1-based, in order, no gaps${ctx.segmented ? ', restarting at 1 in every segment' : ''})`);
     for (const k of Object.keys(step)) if (!STEP_FIELDS.includes(k)) report.error(`${where}: unknown field "${k}"`);
     if (typeof step.action !== 'string' || step.action === '') { report.error(`${where}: "action" is required`); return; }
-    if (ctx.runtime === 'desktop') checkDesktopStep(step, where, ctx);
+    if (ctx.runtime === 'desktop' && MARKERS.includes(step.action.toLowerCase())) checkMarker(step, where, ctx);
+    else if (MARKERS.includes(step.action.toLowerCase())) report.error(`${where}: '${step.action}' works in a desktop segment only`);
+    else if (ctx.runtime === 'desktop') checkDesktopStep(step, where, ctx);
     else if (ctx.runtime === 'terminal') checkTerminalStep(step, where, ctx, (name) => defineStoreAs(name, step, null, where, ctx));
     else checkGenericStep(step, where, ctx);
   });

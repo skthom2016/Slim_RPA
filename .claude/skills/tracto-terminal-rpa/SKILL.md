@@ -5,7 +5,7 @@ description: Use when asked to create, edit, clean, review or validate a Tracto 
 
 # Tracto terminal scripts
 
-Created: 2026-12-07 | Last updated: 2026-12-07
+Created: 2026-12-07 | Last updated: 2026-12-14
 
 A terminal segment is an ordered list of `shell.run` steps. The Terminal Runtime (a Windows worker)
 runs each command, waits for it, and stores its output. The worker's full reference is
@@ -120,7 +120,7 @@ Every runtime in the flow needs a worker running. Without a terminal worker the 
 
 ## Loops and conditions: a main job calls an API, the API runs the child
 
-A terminal script is a straight line: no loop, no `if`, no retry, and one will never be added.
+A terminal script is a straight line: no loop, no `if`, no retry (`if` / `else` exists in desktop segments only).
 **Repeating for each item** (rows of a sheet, files in a folder, records from an API) and **choosing
 between two actions** (if this value, run that) are done outside the script:
 

@@ -2,7 +2,7 @@
 
 Created: 2026-12-11 | Last updated: 2026-12-14
 
-Status: design. Built so far: `window.wait` (appears only; `window`, `timeoutMs` default 30000, `activate`; outputs `windowTitle`, `waitedMs`; fails with `WINDOW_NOT_FOUND`), see `docs/action-catalog.md`. Everything else is not built. Scope: the Desktop Runtime first; the Browser and Terminal Runtimes need the same later.
+Status: design. Built so far (desktop runtime, see `docs/action-catalog.md`): `window.wait` (appears only; `window`, `timeoutMs` default 30000, `activate`; outputs `windowTitle`, `waitedMs`; fails with `WINDOW_NOT_FOUND`), `window.exists` and `file.exists` (`waitMs`; outputs `found`, plus `title` or `sizeBytes`), and `if` / `else` / `endif` with the conditions of section 2, verified live with `tracto/demo/if-else/` (both branches). Loops, `break`, `continue`, `fail` and `sheet.rows` are not built. Scope: the Desktop Runtime first; the Browser and Terminal Runtimes need the same later.
 
 ## Problem
 

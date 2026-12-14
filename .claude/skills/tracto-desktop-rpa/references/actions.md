@@ -2,7 +2,7 @@
 
 Created: 2026-11-02 | Last updated: 2026-12-14
 
-Fifteen desktop actions exist. Anything else fails with `UnknownAction:<name>`. (A browser segment of a segmented script uses the browser runtime's own actions, which are not listed here.) All parameter values are strings. Every action also accepts `storeAs` (a name) to expose its outputs as `${name.output}`; without `storeAs` the outputs go to bare names such as `${statusCode}`, which collide between steps, so always set `storeAs` when you will use an output.
+Seventeen desktop actions exist, plus the block markers `if`, `else` and `endif`. Anything else fails with `UnknownAction:<name>`. (A browser segment of a segmented script uses the browser runtime's own actions, which are not listed here.) All parameter values are strings. Every action also accepts `storeAs` (a name) to expose its outputs as `${name.output}`; without `storeAs` the outputs go to bare names such as `${statusCode}`, which collide between steps, so always set `storeAs` when you will use an output.
 
 Job parameters: a job can carry named values (a segmented script's `params`, the `params` of `POST /jobs`, and the outputs of earlier segments). Any parameter value of any action may use them as `${param.name}`; the validator warns when a name is not declared.
 
@@ -173,6 +173,32 @@ Use it after every step that opens a window, screen or dialog, instead of a long
 ```
 
 **Verified** by unit tests (a window that opens while it waits is found; a missing one fails after the timeout). On SAP GUI, see the `tracto-sap-rpa` skill.
+
+## `window.exists`
+Stores whether a window whose title contains `window` is open: `found` is `"true"` or `"false"`, `title` the full title or empty. `waitMs` (default `0`, at most `300000`) keeps looking that long before answering `"false"`. **Never fails** because the window is absent; that is what makes it usable in an `if`. Same matching as every `window` parameter (hidden and tool windows skipped).
+
+```json
+{ "action": "window.exists", "parameters": { "window": "Confirm Save As", "waitMs": "2000", "storeAs": "replace" } }
+```
+
+Use `window.wait` when the window must appear (it fails the run); use `window.exists` when it may or may not.
+
+## `file.exists`
+Stores whether a **file** is at `path` (`%VARIABLES%` expanded): `found` `"true"`/`"false"`, `sizeBytes` its size or empty. A folder is not a file (`found` = `"false"`). `waitMs` as above. Never fails because the file is missing.
+
+## `if`, `else`, `endif`
+Block markers in a desktop segment. `if` takes `left`, `op`, `right` and optional `ignoreCase`; the steps after it, up to its `else` or `endif`, run only when the comparison holds; the steps between `else` and `endif` run otherwise. `else` and `endif` take no parameters. Steps in the branch not taken are neither run nor reported.
+
+| `op` | True when |
+|---|---|
+| `equals`, `notEquals` | the texts are (not) the same; `ignoreCase: "true"` ignores case |
+| `contains`, `startsWith`, `endsWith` | `left` holds `right`, starts or ends with it |
+| `isEmpty`, `notEmpty` | `left` is empty or blank (no `right`) |
+| `gt`, `gte`, `lt`, `lte` | both sides are numbers and the comparison holds; otherwise the step fails |
+
+A `${...}` in `left` or `right` that is not set **fails the step** (`CONFIGURATION`), naming it. `${env:...}` and `${secret:...}` are refused. Unpaired blocks fail the run before its first step. Booleans stored by a step read as `true`/`false`. See `loops-and-conditions.md`, "Conditions", and `tracto/demo/if-else/`.
+
+**Verified** with `window.exists` + `if` on Notepad's **Confirm Save As** dialog: both branches ran in live runs (dialog absent: `else`; dialog open: `if`, Alt+Y replaced the file).
 
 ## `http.get`
 | Parameter | Required | Notes |

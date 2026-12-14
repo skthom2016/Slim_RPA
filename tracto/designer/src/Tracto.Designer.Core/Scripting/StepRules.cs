@@ -30,6 +30,7 @@ public static class StepRules
         CheckStoreAs(definition, step, issues);
         CheckNumbers(runtime, step, issues);
         if (definition.Name == ActionCatalog.TerminalAction) CheckTerminal(step, issues);
+        if (definition.Name == ActionCatalog.IfAction) CheckCondition(step, issues);
         return issues;
     }
 
@@ -54,6 +55,25 @@ public static class StepRules
         foreach (var name in new[] { "workingDir", "timeoutMs", "okExitCodes", "shell", "commandRef" })
             if (Value(name).Contains("${secret:", StringComparison.OrdinalIgnoreCase))
                 issues.Add(new("VAL-044", true, $"a secret can only be used in command, args or env, not in '{name}'."));
+    }
+
+    private static void CheckCondition(ScriptStep step, List<StepIssue> issues)
+    {
+        string Value(string name) => step.Parameters.TryGetValue(name, out var v) ? v ?? "" : "";
+
+        var op = Value("op").Trim();
+        if (op.Length > 0 && !ActionCatalog.ConditionOperators.Contains(op))
+            issues.Add(new("VAL-046", true,
+                $"'op' must be one of {string.Join(", ", ActionCatalog.ConditionOperators)}."));
+        if (op is not ("isEmpty" or "notEmpty") && !step.Parameters.ContainsKey("right"))
+            issues.Add(new("VAL-047", true, $"'if' with '{op}' needs a 'right' value to compare with."));
+        foreach (var name in new[] { "left", "right" })
+            if (Value(name).Contains("${env:", StringComparison.OrdinalIgnoreCase) ||
+                Value(name).Contains("${secret:", StringComparison.OrdinalIgnoreCase))
+                issues.Add(new("VAL-048", true, $"a condition may not read a variable or secret ('{name}')."));
+        var ignoreCase = Value("ignoreCase").Trim();
+        if (ignoreCase.Length > 0 && !bool.TryParse(ignoreCase, out _))
+            issues.Add(new("VAL-049", true, "'ignoreCase' must be true or false."));
     }
 
     private static void CheckRequired(ActionDefinition definition, ScriptStep step, List<StepIssue> issues)

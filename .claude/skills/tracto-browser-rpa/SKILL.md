@@ -5,7 +5,7 @@ description: Use when asked to create, edit, clean, review or validate a Tracto 
 
 # Tracto browser RPA scripts
 
-Created: 2026-11-06 | Last updated: 2026-12-07
+Created: 2026-11-06 | Last updated: 2026-12-14
 
 A script is one JSON file holding an ordered list of **segments**, each with an ordered list of
 **steps**. The Browser Runtime runs a browser segment's steps top to bottom in Playwright
@@ -169,7 +169,7 @@ choice for a search or any public page and lets several runs go at once.
 ## Core rules
 
 1. **Straight line only.** Steps run in order; the first failure stops the run and the segments
-   after it never start. No loops, conditions or error handlers, and a script never gets them.
+   after it never start. No loops, conditions or error handlers in a browser segment (desktop segments have `if` / `else`).
    **To repeat for each row, write a small child script for one item** (the item arrives as
    `${param.<name>}`, the results leave as `storeAs`), and let a main job start a sheet-service
    batch that runs the child once per row. **A decision is made outside the script,** by choosing

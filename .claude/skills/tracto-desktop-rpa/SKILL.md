@@ -96,9 +96,10 @@ it on a Windows 11 machine. Where something was not verified, it says so.
 - `id`: lowercase letters, digits and hyphens, not starting or ending with a hyphen.
   `version`: `1.0.0` style.
 - Each step has `stepNumber` (1, 2, 3, no gaps, **restarting at 1 in every segment**), `action`,
-  `parameters`, and optionally `description`. There is no `if`, `loop`, `onError`, `retry`,
-  `timeout` or `label`. A `condition` field is accepted and **ignored** by every runtime; the
-  Designer writes it, so leave it alone if it is there and never rely on it.
+  `parameters`, and optionally `description`. A desktop segment may branch with the marker
+  steps `if`, `else` and `endif` (rule 1); there is no `loop`, `onError`, `retry`, `timeout` or
+  `label`. A `condition` field is accepted and **ignored** by every runtime; the Designer writes
+  it, so leave it alone if it is there and never rely on it.
 - **Every parameter value is a string**, including numbers and booleans: `"ms": "1500"`,
   `"overwrite": "true"`.
 - `params` are defaults that a job can override. Read them in any segment as `${param.name}`.
@@ -286,12 +287,16 @@ with the files checked on disk afterwards. Templates for each are in `references
 
 ## Core rules (the runtime behaves exactly like this)
 
-1. **Straight line only.** Steps run in order. The first failed step stops the run, and the
-   segments after it never start. There are no loops, conditions, branches or error handlers,
-   and a script never gets them. **A loop is not written in the script:** a short main job asks
+1. **Steps run in order, with `if` / `else` / `endif` the only branch.** The first failed step
+   stops the run, and the segments after it never start. A desktop segment may branch on what
+   it sees: a probe (`window.exists`, `file.exists`) or any earlier output stores a value, and
+   `if` compares it (`references/actions.md`, "if, else, endif"). Use it for things on this PC
+   that change from run to run: a dialog that appears only sometimes, a file that may already
+   exist, a field that may be empty, a role that picks a few different steps. There are no
+   loops, retries or error handlers in a script. **A loop is not written in the script:** a short main job asks
    sheet-service (Go) to start a batch and ends, and sheet-service runs one child job per row.
-   **A decision is not written in the script either:** it is made outside it, by choosing which
-   published script runs. Read `references/loops-and-conditions.md` before writing anything
+   **A decision about which whole job or stage runs** is not an `if` in the script either: it is
+   made outside it, by choosing which published script runs. Read `references/loops-and-conditions.md` before writing anything
    that repeats or branches. Do not copy a block of steps N times when N can change.
    **A repeat over any source of items (rows of a sheet, invoices in a PDF, files in a folder, records from an API) is a main job and a child job with a Go API between them.** If no API reads that kind of source yet, say so and create the matching API first; see `references/loops-and-conditions.md`, "Any other source of items". **A decision that depends on a value (if this, run that) is also a main job and a child job: the main job passes the values to a Go API and ends, and the API checks the condition and queues the appropriate child.** No branch API exists yet; if the task needs one, say so and create it first; see `references/loops-and-conditions.md`, "Conditions". **A script that must run at a time or on a repeating pattern (daily, hourly, weekly, on the 1st) is started by an Orchestrator schedule, not by anything inside the script.** Read `references/scheduling.md` for when a schedule, a continuation or a batch is the right choice.
 2. **Success does not mean it worked.** The runtime reports a step as succeeded when the

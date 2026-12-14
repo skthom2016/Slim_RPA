@@ -12,6 +12,8 @@
   "file.read":     { "required": ["path"], "optional": ["maxChars"], "outputs": ["text", "firstLine", "lineCount"] },
   "clipboard.get": { "required": [], "optional": [], "outputs": ["text", "firstLine"] },
   "window.wait":   { "required": ["window"], "optional": ["timeoutMs", "activate"], "outputs": ["windowTitle", "waitedMs"] },
+  "window.exists": { "required": ["window"], "optional": ["waitMs"], "outputs": ["found", "title"] },
+  "file.exists":   { "required": ["path"], "optional": ["waitMs"], "outputs": ["found", "sizeBytes"] },
   "http.get":      { "required": ["url"], "optional": ["timeoutMs"], "outputs": ["statusCode", "body", "json"] },
   "http.post":     { "required": ["url"], "optional": ["body", "contentType", "timeoutMs"], "outputs": ["statusCode", "body", "json"], "flattensJson": true }
 }

@@ -223,6 +223,55 @@ All actions that take a `window` skip hidden windows and tool windows (tooltips,
 
 ---
 
+## `window.exists`
+Stores whether a window whose title contains `window` is open. Never fails because it is absent, so an `if` can act on the answer.
+
+| Parameter | Required | Description |
+|-----------|----------|-------------|
+| `window` | ✅ | Part of the window title, case-insensitive |
+| `waitMs` | ❌ | Keep looking this long before answering `false`. Default `0`, at most `300000` |
+| `storeAs` | ❌ | Variable namespace prefix for outputs |
+
+**Outputs:** `found` (`"true"` or `"false"`), `title` (the full title, or empty).
+
+---
+
+## `file.exists`
+Stores whether a file is at `path` (`%VARIABLES%` expanded). A folder is not a file. Never fails because the file is missing.
+
+| Parameter | Required | Description |
+|-----------|----------|-------------|
+| `path` | ✅ | Full path of the file |
+| `waitMs` | ❌ | Keep looking this long before answering `false`. Default `0`, at most `300000` |
+| `storeAs` | ❌ | Variable namespace prefix for outputs |
+
+**Outputs:** `found` (`"true"` or `"false"`), `sizeBytes` (or empty).
+
+---
+
+## `if`, `else`, `endif`
+Block markers in a desktop segment. The steps after `if`, up to its `else` or `endif`, run only when `left` `op` `right` holds; the steps between `else` and `endif` run otherwise. Blocks nest; `else` is optional. The engine pairs the markers before the first step and fails the run if they do not match.
+
+| Parameter (`if`) | Required | Description |
+|-----------|----------|-------------|
+| `left` | ✅ | Value to test, usually a `${...}` |
+| `op` | ✅ | `equals`, `notEquals`, `contains`, `startsWith`, `endsWith`, `isEmpty`, `notEmpty`, `gt`, `gte`, `lt`, `lte` |
+| `right` | ❌ | Value to compare with; not used by `isEmpty` and `notEmpty` |
+| `ignoreCase` | ❌ | `"true"` compares text without case. Default `"false"` |
+
+A `${...}` that is not set fails the step (`CONFIGURATION`); `${env:...}` and `${secret:...}` are refused. `gt`, `gte`, `lt` and `lte` fail the step when a side is not a number. Steps in the branch not taken are neither run nor reported.
+
+```json
+{ "action": "window.exists", "parameters": { "window": "Confirm Save As", "waitMs": "2000", "storeAs": "replace" } },
+{ "action": "if",    "parameters": { "left": "${replace.found}", "op": "equals", "right": "true" } },
+{ "action": "key",   "parameters": { "key": "%y", "window": "Confirm Save As" } },
+{ "action": "else" },
+{ "action": "delay", "parameters": { "ms": "200" } },
+{ "action": "endif" }
+```
+
+---
+
 ## Built-in Variables (always available, no `storeAs` needed)
 
 | Variable | Value |
