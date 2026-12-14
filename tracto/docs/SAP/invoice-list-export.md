@@ -2,10 +2,10 @@
 
 Created: 2026-12-14 | Last updated: 2026-12-14
 
-Status: logon, SE16N on `VBRK`, the billing type filter and the export to `.xlsx` are built
-(`tracto/demo/sap/sap-invoice-list-export_0.1.0.json`, 54 steps). Every key was checked on the live
-SAP GUI and the exported file was read back (23 rows, all `F2`). The script itself has not yet run
-on the Desktop Runtime. The per-invoice download is not yet described.
+Status: verified. `tracto/demo/sap/sap-invoice-list-export_0.1.0.json` (57 steps, each screen
+checked with `window.wait`) ran to `SUCCEEDED` on the Desktop Runtime; the exported
+`sap_invoice_list_20261214-112226.xlsx` held 23 rows, all billing type `F2`. The per-invoice
+download is not yet described.
 
 ## The process
 
@@ -72,8 +72,13 @@ left by the filter are exported.
 - **The Tab count and the column.** Five Tabs and one Right fit this screen layout and the default
   column order of `VBRK`. A display variant, another table or another SAP GUI theme can move them.
 - **Esc.** In SAP it means Back; it leaves the result list. The script never uses it.
-- **Fixed delays.** A slow system needs longer ones. Waiting for a window title is designed in
-  `tracto/docs/script-control-flow-design.md` but not built.
+- **A screen that does not open.** Every screen and popup is checked with `window.wait`; when one
+  does not open in time the run stops with `WINDOW_NOT_FOUND` and names it. The short delays left
+  (menus, the logon screen, the grid redrawing after the filter) are fixed and may need to be
+  longer on a slow system.
+- **An older Desktop Runtime.** A runtime from before 2026-12-14 matched SAP's
+  tooltip window `SAP Easy Access Logon Screen` and lost the keys after logon. Run this script on
+  a current runtime only; `window.wait` does not exist on the older one, so it fails at once.
 
 ## Checking a run
 

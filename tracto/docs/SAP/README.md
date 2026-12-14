@@ -100,8 +100,8 @@ second table is confirmed on the client's system before a script goes live.
 
 See the `tracto-sap-rpa` skill, section "Verified and not verified", which is kept up to date with
 this folder. In short: logon through SAP Logon with group variables, starting a T-code, SE16N to the
-result list, filtering the result grid and exporting it to `.xlsx` by keyboard are verified on the
-live SAP GUI; the full export script has not yet run on the Desktop Runtime. Selection values on
+result list, filtering the result grid and exporting it to `.xlsx` by keyboard are verified, end to
+end, by the worked example running to `SUCCEEDED` on the Desktop Runtime. Selection values on
 the SE16N selection screen, and every method other than keyboard driving, are not verified.
 
 ## Documents in this folder

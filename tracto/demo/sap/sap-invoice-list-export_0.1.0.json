@@ -25,30 +25,15 @@
         },
         {
           "stepNumber": 2,
-          "action": "delay",
+          "action": "window.wait",
           "description": "Wait for SAP Logon",
           "parameters": {
-            "ms": "3000"
+            "window": "SAP Logon",
+            "timeoutMs": "30000"
           }
         },
         {
           "stepNumber": 3,
-          "action": "navigate",
-          "description": "Bring SAP Logon to the front",
-          "parameters": {
-            "window": "SAP Logon"
-          }
-        },
-        {
-          "stepNumber": 4,
-          "action": "delay",
-          "description": "Let the window settle",
-          "parameters": {
-            "ms": "1000"
-          }
-        },
-        {
-          "stepNumber": 5,
           "action": "key",
           "description": "Press Log On (Alt+L) for the selected system",
           "parameters": {
@@ -57,7 +42,7 @@
           }
         },
         {
-          "stepNumber": 6,
+          "stepNumber": 4,
           "action": "delay",
           "description": "Wait for the sign-in screen",
           "parameters": {
@@ -65,7 +50,7 @@
           }
         },
         {
-          "stepNumber": 7,
+          "stepNumber": 5,
           "action": "type",
           "description": "User (the cursor starts in the User box)",
           "parameters": {
@@ -73,7 +58,7 @@
           }
         },
         {
-          "stepNumber": 8,
+          "stepNumber": 6,
           "action": "key",
           "description": "Move to Password",
           "parameters": {
@@ -81,7 +66,7 @@
           }
         },
         {
-          "stepNumber": 9,
+          "stepNumber": 7,
           "action": "type",
           "description": "Password",
           "parameters": {
@@ -89,7 +74,7 @@
           }
         },
         {
-          "stepNumber": 10,
+          "stepNumber": 8,
           "action": "key",
           "description": "Back to User",
           "parameters": {
@@ -97,7 +82,7 @@
           }
         },
         {
-          "stepNumber": 11,
+          "stepNumber": 9,
           "action": "key",
           "description": "Back to Client (its content is selected)",
           "parameters": {
@@ -105,7 +90,7 @@
           }
         },
         {
-          "stepNumber": 12,
+          "stepNumber": 10,
           "action": "type",
           "description": "Client, replacing the pre-filled value",
           "parameters": {
@@ -113,7 +98,7 @@
           }
         },
         {
-          "stepNumber": 13,
+          "stepNumber": 11,
           "action": "key",
           "description": "Sign in",
           "parameters": {
@@ -121,15 +106,24 @@
           }
         },
         {
-          "stepNumber": 14,
-          "action": "delay",
-          "description": "Wait for SAP Easy Access",
+          "stepNumber": 12,
+          "action": "window.wait",
+          "description": "Stop the run if the logon did not reach SAP Easy Access",
           "parameters": {
-            "ms": "9000"
+            "window": "SAP Easy Access",
+            "timeoutMs": "60000"
           }
         },
         {
-          "stepNumber": 15,
+          "stepNumber": 13,
+          "action": "delay",
+          "description": "Let SAP Easy Access settle",
+          "parameters": {
+            "ms": "1000"
+          }
+        },
+        {
+          "stepNumber": 14,
           "action": "key",
           "description": "Put the cursor in the command field (Ctrl+/)",
           "parameters": {
@@ -138,47 +132,51 @@
           }
         },
         {
-          "stepNumber": 16,
+          "stepNumber": 15,
           "action": "type",
           "description": "Go to SE16N (/n ends whatever transaction is open first)",
           "parameters": {
-            "value": "/n${param.tcode}"
+            "value": "/n${param.tcode}",
+            "window": "SAP Easy Access"
+          }
+        },
+        {
+          "stepNumber": 16,
+          "action": "key",
+          "description": "Open SE16N",
+          "parameters": {
+            "key": "{ENTER}",
+            "window": "SAP Easy Access"
           }
         },
         {
           "stepNumber": 17,
-          "action": "key",
-          "description": "Open SE16N",
+          "action": "window.wait",
+          "description": "Stop the run if General Table Display does not open",
           "parameters": {
-            "key": "{ENTER}"
+            "window": "General Table Display",
+            "timeoutMs": "30000"
           }
         },
         {
           "stepNumber": 18,
           "action": "delay",
-          "description": "Wait for General Table Display",
+          "description": "Let the Table box take typing",
           "parameters": {
-            "ms": "5000"
+            "ms": "1500"
           }
         },
         {
           "stepNumber": 19,
-          "action": "delay",
-          "description": "Extra wait so the Table box is ready to take typing",
+          "action": "type",
+          "description": "Table name (the cursor starts in the Table box)",
           "parameters": {
-            "ms": "2000"
+            "value": "${param.table}",
+            "window": "General Table Display"
           }
         },
         {
           "stepNumber": 20,
-          "action": "type",
-          "description": "Table name (the cursor starts in the Table box)",
-          "parameters": {
-            "value": "${param.table}"
-          }
-        },
-        {
-          "stepNumber": 21,
           "action": "key",
           "description": "Execute (F8) straight from the Table box",
           "parameters": {
@@ -187,11 +185,20 @@
           }
         },
         {
+          "stepNumber": 21,
+          "action": "window.wait",
+          "description": "Stop the run if the result list does not open",
+          "parameters": {
+            "window": "Display of Entries Found",
+            "timeoutMs": "120000"
+          }
+        },
+        {
           "stepNumber": 22,
           "action": "delay",
-          "description": "Wait for <TABLE>: Display of Entries Found",
+          "description": "Let the grid finish drawing",
           "parameters": {
-            "ms": "10000"
+            "ms": "1500"
           }
         },
         {
@@ -242,8 +249,7 @@
           "action": "key",
           "description": "S highlights Set Filter... (the first entry starting with S)",
           "parameters": {
-            "key": "s",
-            "window": "Display of Entries Found"
+            "key": "s"
           }
         },
         {
@@ -251,16 +257,16 @@
           "action": "key",
           "description": "Choose Set Filter...",
           "parameters": {
-            "key": "{ENTER}",
-            "window": "Display of Entries Found"
+            "key": "{ENTER}"
           }
         },
         {
           "stepNumber": 30,
-          "action": "delay",
-          "description": "Wait for Determine Values for Filter Criteria",
+          "action": "window.wait",
+          "description": "Stop the run if Determine Values for Filter Criteria does not open",
           "parameters": {
-            "ms": "2000"
+            "window": "Determine Values for Filter Criteria",
+            "timeoutMs": "15000"
           }
         },
         {
@@ -293,13 +299,22 @@
         {
           "stepNumber": 34,
           "action": "delay",
-          "description": "The grid shows only the filtered rows",
+          "description": "The grid redraws with only the filtered rows",
           "parameters": {
             "ms": "2500"
           }
         },
         {
           "stepNumber": 35,
+          "action": "window.wait",
+          "description": "Back on the result list",
+          "parameters": {
+            "window": "Display of Entries Found",
+            "timeoutMs": "15000"
+          }
+        },
+        {
+          "stepNumber": 36,
           "action": "key",
           "description": "Open the cell menu again",
           "parameters": {
@@ -308,7 +323,7 @@
           }
         },
         {
-          "stepNumber": 36,
+          "stepNumber": 37,
           "action": "delay",
           "description": "Wait for the menu",
           "parameters": {
@@ -316,42 +331,40 @@
           }
         },
         {
-          "stepNumber": 37,
+          "stepNumber": 38,
           "action": "key",
           "description": "S once: Set Filter...",
           "parameters": {
-            "key": "s",
-            "window": "Display of Entries Found"
-          }
-        },
-        {
-          "stepNumber": 38,
-          "action": "key",
-          "description": "S twice: Spreadsheet...",
-          "parameters": {
-            "key": "s",
-            "window": "Display of Entries Found"
+            "key": "s"
           }
         },
         {
           "stepNumber": 39,
           "action": "key",
-          "description": "Choose Spreadsheet...",
+          "description": "S twice: Spreadsheet...",
           "parameters": {
-            "key": "{ENTER}",
-            "window": "Display of Entries Found"
+            "key": "s"
           }
         },
         {
           "stepNumber": 40,
-          "action": "delay",
-          "description": "Wait for Export as (Microsoft Excel .xlsx, Local)",
+          "action": "key",
+          "description": "Choose Spreadsheet...",
           "parameters": {
-            "ms": "2500"
+            "key": "{ENTER}"
           }
         },
         {
           "stepNumber": 41,
+          "action": "window.wait",
+          "description": "Stop the run if Export as does not open",
+          "parameters": {
+            "window": "Export as",
+            "timeoutMs": "15000"
+          }
+        },
+        {
+          "stepNumber": 42,
           "action": "key",
           "description": "Export to... (Enter in the File name box)",
           "parameters": {
@@ -360,15 +373,24 @@
           }
         },
         {
-          "stepNumber": 42,
-          "action": "delay",
-          "description": "Wait for the Windows Save As dialog",
+          "stepNumber": 43,
+          "action": "window.wait",
+          "description": "Stop the run if the Windows Save As dialog does not open",
           "parameters": {
-            "ms": "3000"
+            "window": "Save As",
+            "timeoutMs": "15000"
           }
         },
         {
-          "stepNumber": 43,
+          "stepNumber": 44,
+          "action": "delay",
+          "description": "Let the File name box take the focus",
+          "parameters": {
+            "ms": "800"
+          }
+        },
+        {
+          "stepNumber": 45,
           "action": "type",
           "description": "Full path; replaces the selected name",
           "parameters": {
@@ -377,7 +399,7 @@
           }
         },
         {
-          "stepNumber": 44,
+          "stepNumber": 46,
           "action": "key",
           "description": "Save",
           "parameters": {
@@ -386,15 +408,16 @@
           }
         },
         {
-          "stepNumber": 45,
-          "action": "delay",
-          "description": "Wait for the SAP GUI Security prompt (create the file)",
+          "stepNumber": 47,
+          "action": "window.wait",
+          "description": "Stop the run if the SAP GUI Security prompt (create the file) does not appear",
           "parameters": {
-            "ms": "3000"
+            "window": "SAP GUI Security",
+            "timeoutMs": "15000"
           }
         },
         {
-          "stepNumber": 46,
+          "stepNumber": 48,
           "action": "key",
           "description": "Allow (Alt+A); the file is written",
           "parameters": {
@@ -403,15 +426,24 @@
           }
         },
         {
-          "stepNumber": 47,
+          "stepNumber": 49,
           "action": "delay",
-          "description": "Wait for the second SAP GUI Security prompt (open the file)",
+          "description": "Let the first prompt close",
           "parameters": {
-            "ms": "3000"
+            "ms": "2500"
           }
         },
         {
-          "stepNumber": 48,
+          "stepNumber": 50,
+          "action": "window.wait",
+          "description": "Stop the run if the second SAP GUI Security prompt (open the file) does not appear",
+          "parameters": {
+            "window": "SAP GUI Security",
+            "timeoutMs": "15000"
+          }
+        },
+        {
+          "stepNumber": 51,
           "action": "key",
           "description": "Deny (Alt+D); the file is not opened in Excel",
           "parameters": {
@@ -420,15 +452,16 @@
           }
         },
         {
-          "stepNumber": 49,
-          "action": "delay",
-          "description": "Wait for Information: Application cannot be started automatically",
+          "stepNumber": 52,
+          "action": "window.wait",
+          "description": "Stop the run if Information (Application cannot be started automatically) does not appear",
           "parameters": {
-            "ms": "2000"
+            "window": "Information",
+            "timeoutMs": "15000"
           }
         },
         {
-          "stepNumber": 50,
+          "stepNumber": 53,
           "action": "key",
           "description": "Close Information",
           "parameters": {
@@ -437,15 +470,16 @@
           }
         },
         {
-          "stepNumber": 51,
-          "action": "delay",
+          "stepNumber": 54,
+          "action": "window.wait",
           "description": "Back on the result list",
           "parameters": {
-            "ms": "1500"
+            "window": "Display of Entries Found",
+            "timeoutMs": "15000"
           }
         },
         {
-          "stepNumber": 52,
+          "stepNumber": 55,
           "action": "key",
           "description": "Command field",
           "parameters": {
@@ -454,19 +488,21 @@
           }
         },
         {
-          "stepNumber": 53,
+          "stepNumber": 56,
           "action": "type",
           "description": "Log off and close the session",
           "parameters": {
-            "value": "/nex"
+            "value": "/nex",
+            "window": "Display of Entries Found"
           }
         },
         {
-          "stepNumber": 54,
+          "stepNumber": 57,
           "action": "key",
           "description": "Log off",
           "parameters": {
-            "key": "{ENTER}"
+            "key": "{ENTER}",
+            "window": "Display of Entries Found"
           }
         }
       ]

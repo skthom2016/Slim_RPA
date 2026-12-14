@@ -31,7 +31,7 @@ The people's guide, with the client questionnaire and the worked example, is
 | **Background export** | SAP writes a file by a scheduled job; Tracto reads the file | An SAP job and a shared folder | Not needed | No GUI at all | Needs the SAP team |
 
 Ask before writing anything: which methods does this client allow? Keyboard driving is the
-fallback when none of the others is allowed. It is the only one verified so far.
+fallback when none of the others is allowed. It is the only one verified so far, end to end in the worked example.
 
 ## 2. What to ask the client's SAP team
 
@@ -205,7 +205,9 @@ key outside the first table as something to confirm on the client's system.
 - **Leading zeros.** Document numbers such as `0000000006` lose their zeros when Excel reads them as numbers. Keep them as text.
 - **Dates** follow the user's settings (`27.05.2026`). Agree the format for the robot user.
 - **Language and theme** change labels, menus and window titles. Use one logon language and theme on every robot PC.
-- **Window titles** change with every screen: `SAP Easy Access`, `General Table Display`, `VBRK: Display of Entries Found`. Popups have their own titles (`Filter`, `Export as`). Match the most specific title.
+- **Window titles** change with every screen: `SAP Easy Access  -  User Menu For <USER>`, `General Table Display`, `VBRK: Display of Entries Found`. Popups have their own titles (`Determine Values for Filter Criteria`, `Export as`, `SAP GUI Security`, `Information`). Match the most specific title.
+- **Check every screen with `window.wait`.** After each step that opens a screen or a popup, a `window.wait` on its title stops the run with `WINDOW_NOT_FOUND` if it never opens, instead of typing the next keys into the wrong screen. Keep a short `delay` after it: the window exists before its fields take typing (SE16N's Table box needs about 1.5 s).
+- **SAP's tooltip window.** SAP GUI keeps a small visible tooltip window titled `SAP Easy Access Logon Screen`, above the real `SAP Easy Access` window. Before the Desktop Runtime skipped tool windows, a step with `window` = `SAP Easy Access` activated that tooltip and every key after it was lost (the logon worked, `/nSE16N` was never typed). A runtime from 2026-12-14 on skips it.
 - **Session timeout.** SAP logs an idle user off. A flow must log on at its start and not rely on a session left open.
 - **One robot, one SAP session.** Close what the flow opened (`/nex`), so the next run starts from SAP Logon.
 - **Locked screen.** Keyboard driving needs the screen unlocked; the Orchestrator holds and unlocks it (`tracto/docs/unlocking-locked-machines.md`).
@@ -218,14 +220,15 @@ key outside the first table as something to confirm on the client's system.
 | Log on through SAP Logon with group variables (4.1) | Verified |
 | Ctrl+/ and `/n<T-code>` from the command field (4.2) | Verified with `SE16N` |
 | SE16N table, F8 to the result list (4.3) | Verified with `T001` and `VBRK` |
-| Grid filter by keyboard (4.4) | Verified by keys sent to the live SAP GUI; not yet run by the Desktop Runtime |
-| Export to spreadsheet, Save As, both SAP GUI Security prompts (4.5) | Verified by keys sent to the live SAP GUI, file checked (23 rows, all `F2`); not yet run by the Desktop Runtime |
+| Grid filter by keyboard (4.4) | Verified in a Tracto run |
+| Export to spreadsheet, Save As, both SAP GUI Security prompts (4.5) | Verified in a Tracto run; file checked (23 rows, all `F2`) |
+| The whole worked example, `sap-invoice-list-export` 0.1.0 (logon to log off, `window.wait` on every screen) | Verified: run `SUCCEEDED` on the Desktop Runtime, `sap_invoice_list_20261214-112226.xlsx` held 23 rows, all `F2` |
 | Selection values and Max. Number of Hits on the SE16N selection screen | Not verified |
 | SAP GUI Scripting, RFC, OData, Fiori | Not tried |
 
-"Verified by keys sent to the live SAP GUI" means the same keys were sent one at a time with a
-screenshot after each, outside a Tracto run. Mark a recipe fully verified only after a Tracto run
-that reached `SUCCEEDED` **and** whose result was checked (the file exists, the rows are right).
+The keys were first found by sending them one at a time to the live SAP GUI with a screenshot
+after each, then run as a Tracto script. Mark a recipe verified only after a Tracto run that
+reached `SUCCEEDED` **and** whose result was checked (the file exists, the rows are right).
 Update this table and `tracto/docs/SAP/` together.
 
 ## Files
