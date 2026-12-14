@@ -1,6 +1,6 @@
 # Control flow inside a desktop script: waits, if/else and loops
 
-Created: 2026-12-11 | Last updated: 2026-12-11
+Created: 2026-12-11 | Last updated: 2026-12-14
 
 Status: design, nothing built. Scope: the Desktop Runtime first; the Browser and Terminal Runtimes need the same later.
 
@@ -34,7 +34,7 @@ Goals:
 Non-goals:
 
 - Reading text from the screen, OCR, UI Automation or SAP GUI Scripting. A condition can only test what a probe can observe (see "Probes"). Anything beyond window titles is a separate piece of work.
-- Arithmetic and string functions beyond the loop counter.
+- Arithmetic and string functions beyond the loop counter. A script that needs them, or needs many conditions at once, calls a Go API (section 10).
 - Jumping between segments. Each hop is a new run and loses live screen state; it is only suitable for decisions across runtimes, which is out of scope here.
 - Removing the batch (`/process/start`). It stays the right tool for large or audited loops (see "When to use which").
 
@@ -148,6 +148,69 @@ Each step result carries the iteration number (`step.7#3`). A run records every 
 - The old `condition` field stays ignored. Conditions use the new actions; reusing the field would change old scripts.
 - Variables the script reads through `${env:...}` are collected from every step, including steps in branches not taken, and fetched before the first step as today.
 
+### 9. Numbers and booleans as written
+
+Step parameter values are strings today. This is enforced in `script.schema.json` (`additionalProperties: {type: string}`), in the desktop host (`IReadOnlyDictionary<string, string?>`), in the Designer's `ScriptStep`, and in the validator. The top-level `params` are already lenient: numbers and booleans are accepted and converted to text.
+
+What strings give:
+
+- `${...}` can sit in any parameter. A JSON number cannot hold a variable reference, so `"ms": "${param.wait}"` has to stay a string whatever else is allowed.
+- Identifiers keep their exact text. `"0000123"`, file names and long ids lose leading zeros or precision when they are JSON numbers.
+- Outputs and job parameters are `string -> string` in the Orchestrator, so a typed value would not survive a segment boundary.
+
+What they cost:
+
+- Writing `"ms": 1500` is rejected with "must be a string"; the validator has a dedicated message for it, which suggests it is a common mistake.
+- `ActionContext.GetInt` and `GetBool` fall back to the default when the text does not parse. `"ms": "15OO"`, or an unresolved `${...}`, becomes the default with no error.
+
+Proposal, in two parts:
+
+1. **Accept numbers and booleans as written** in step parameters. The loader converts them to text, so everything inside the runtime stays a string. Changes: the schema (`oneOf` string, number, boolean), the validator, the desktop host's reader, the Designer's loader. A number is converted with its plain decimal text; a parameter that must keep leading zeros or a long digit string is still written as a string. Both spellings stay valid and mean the same.
+2. **Stop the silent fallback.** A parameter that is present but does not parse as the number or boolean the action needs fails the step with `CONFIGURATION` and names the parameter. An absent parameter still takes its default.
+
+Not proposed: typed variables (integers, lists, typed comparisons). They would only exist inside one segment, because values return to text at every segment boundary, and the conditions in section 2 already compare numbers by parsing the text. The control-flow actions do not depend on typed values.
+
+### 10. Decisions made by a Go API
+
+A script can call a Go API in the middle of a run and branch on the reply. This needs no new mechanism: `http.post` and `http.get` copy the top-level string, number and boolean fields of a JSON reply into variables (`${r.action}`), a non-2xx reply fails the step, and a call that takes longer than `timeoutMs` (default 30 000) fails with `TIMEOUT`. The existing rule that no job waits for another job concerns starting a sub-job and waiting for it; a call that answers in milliseconds holds no second worker.
+
+Before `if` existed, a script could receive such a reply but not act on it. With `if`, the reply decides the path:
+
+```json
+{ "action": "http.post", "parameters": { "url": "http://localhost:5100/decide/invoice", "body": "{\"amount\":\"${row.Total}\",\"vendor\":\"${row.Vendor}\"}", "storeAs": "r" } },
+{ "action": "if",        "parameters": { "left": "${r.action}", "op": "equals", "right": "approve" } },
+  ...
+{ "action": "else" },
+  ...
+{ "action": "endif" }
+```
+
+Two uses:
+
+- **A rule that is too large for a condition.** The script sends the values; Go applies any number of rules (`and`, `or`, lookups, dates) and returns flat fields: the action to take and a reason. The script logs the reason.
+- **A loop driven by Go.** Each pass calls `/next`; the reply holds one record's fields and `done`. `while` needs only `done` not equal to `true`. A stateless variant reads by `${loop.index}` through the existing `POST /cell`. The cursor form keeps state in the service, so a restart or two runs at once need handling.
+
+Compared with deciding in the script:
+
+| | In the script (`if`, probes) | Go API |
+|---|---|---|
+| Sees the screen (a dialog, a window) | yes, through probes | no; the script has to pass in what it saw |
+| Several conditions, `and` / `or`, lookups, dates, arithmetic, strings | no | yes |
+| Rules changed without republishing a script | no | yes |
+| Decision logged with its reason | in the run log | in the service, and in the run log if the reply carries a reason |
+| Needs another service running on the machine | no | yes; today only sheet-service exists, so a decision service or endpoints have to be built |
+| Fails when the service is down or slow | no | yes; the step fails or times out |
+| Reply shape | any variable | flat fields only; nested objects and arrays are not reachable |
+
+Rules for such an API, so that a wrong reply cannot pass silently:
+
+- It always returns the field the script branches on. A missing field is an unresolved `${...}` in the condition, which fails the step (section 2).
+- It always returns a `reason` the script can log.
+- An unknown or unmatched case returns an explicit value such as `action: "review"`, never an empty reply.
+- It does not queue or wait for another job inside the call.
+
+The two tools cover different needs: probes and `if` for what is on the screen and for simple checks, a Go call for rules that are large or need data the script does not have. The smaller the in-script condition language stays, the more the Go call is the route for anything complex; the cost is another service to run.
+
 ## Where it is used
 
 | Case | Use |
@@ -155,6 +218,7 @@ Each step result carries the iteration number (`step.7#3`). A run records every 
 | An optional dialog, a retry of a few steps, waiting for a window | `window.wait`, `window.exists`, `if`, `repeat` / `while` in the script |
 | Dozens to a few hundred records, one app, one worker, no per-record audit | `foreach` in the script |
 | Thousands of records, or each record needs its own run, log and retry in the Orchestrator | the batch (`/process/start`): a child run per row |
+| Rules with many conditions, lookups, dates or arithmetic inside a run | a call to a Go API, then `if` on its reply (section 10) |
 | A decision between runtimes, or between whole stages | a Go branch API (not built) |
 
 A looping run holds its desktop worker for the whole loop, and it does not resume after a crash; a restarted run starts from the first row. Writing each row's `Status` back as it finishes, and reading only rows that are not `Done`, makes a restart cheap.
@@ -191,3 +255,5 @@ In every phase the same pieces change: the engine and handlers in `desktop-runti
 3. Condition operators beyond the table (a numeric range, a regular expression).
 4. Whether `sheet.rows` is a desktop-runtime action or the sheet-service reply is flattened by an `http.post` option so that any API returning an array can feed `foreach`.
 5. Hard ceilings: 10 000 iterations and 600 s per loop are starting values and should be confirmed against real workloads.
+6. Numbers and booleans as written (section 9): accept them in step parameters, keep strings only, or go further to typed variables. Whether the fallback to a default on an unparseable value becomes a failure (section 9, part 2) for all existing actions at once, or action by action.
+7. A decision service (section 10): one general service with an endpoint per decision, or one endpoint set inside sheet-service; where it runs and how a script authenticates to it.

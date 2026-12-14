@@ -1,8 +1,8 @@
 # Unlocking a locked machine for desktop jobs
 
-Created: 2026-12-09 | Last updated: 2026-12-10
+Created: 2026-12-09 | Last updated: 2026-12-14
 
-Status: built and tested except the unlock on a real lock screen, which is still to be proven on a virtual machine (see "What is built").
+Status: built. The hold while locked and the unlock on the real lock screen are proven on one Windows 11 PC (display on and off). Other kinds of PC are still to be tested (see "Which PCs it works on"). What was found on the way, and the values Windows uses, are under "How it was built, what was found, and the values that matter".
 
 ## The problem
 
@@ -169,8 +169,10 @@ defend against a person sitting at it.
 | Unlock requests, per-worker settings, failure limit and block, reset, permission "Unlock machines", audit events, run timeline entries | Built and tested |
 | Unlock service (`unlock-agent/src/Tracto.UnlockAgent`): reports the console session state, polls, opens the sealed password, hands it over, reports the result | Built and tested; opens a reply sealed by the Orchestrator's own code |
 | Local pipe between the service and the extension (SYSTEM only) | Built and tested |
-| Sign-in extension (`unlock-agent/signin-extension`) | Builds; its message reading is tested; **not yet tried on a real lock screen** |
-| Install and uninstall scripts (`unlock-agent/install.ps1`, `uninstall.ps1`) | Written and checked for syntax; **not yet run on a machine** |
+| Sign-in extension (`unlock-agent/signin-extension`) | Built; its message reading is tested; **proven on a real lock screen** on one Windows 11 PC, display on and off |
+| Install script (`unlock-agent/install.ps1`) | Run on the test PC, with and without the extension |
+| Uninstall script (`unlock-agent/uninstall.ps1`) | Written; its test (the last step of the test list) is still to be done |
+| Logs: `C:\ProgramData\Tracto\unlock-agent.log` and `signin.log` | Built; kept until testing on other PCs is finished |
 
 ### Detecting a locked session
 
@@ -259,6 +261,117 @@ signed in on the screen when it locks, with its desktop runtime running in that 
 person's account is switched to the screen, the robot's session is in the background, the desktop
 runtime reports it as locked, jobs are held, and no unlock is possible until the robot's session is on
 the screen again.
+
+## How it was built, what was found, and the values that matter
+
+This part is the reference for a PC where the unlock does not work. It lists what each stage proved, the
+problems met with their causes, the exact values and structures Windows uses, and what to read in the
+logs to see where it stopped.
+
+### The two stages
+
+| Stage | What was installed | What it proved |
+|---|---|---|
+| 1. Hold while locked | The unlock service only, without the sign-in extension (`install.ps1` without `-RegisterSignInExtension`) | The machine's lock is detected from two places; a scheduled desktop job fired while the screen was locked stays queued and runs after the person unlocks. |
+| 2. Unlock | The sign-in extension registered as well | Windows loads the extension at the lock screen; the service passes the robot account's credentials to it; the extension submits them and Windows signs in by itself, with the display on and with it off. |
+
+The test PC for both: Windows 11 Home (build 10.0.26300), 64-bit, a person's local account and a
+second local standard account, `NeeliRPA`, as the robot. The robot's Desktop runtime
+ran in the robot's session; the Orchestrator, the UI, the database and the other runtimes ran in the
+person's account and talked to each other over `http://localhost:5080`.
+
+### Problems met, with cause and fix
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| A desktop job ran while the screen was locked and typed into the wrong place | On Windows 10 and 11 the lock screen picture runs inside the user's session on the normal desktop. `OpenInputDesktop` is refused only for the moments the PIN box is up, so a check based on it reports "unlocked" for most of a lock | Read the session's lock flag from Windows (below). The worker and the service each report; the Orchestrator holds a desktop job when either says locked. The runtime also waits up to 120 s before its first step |
+| The service always read the session as unlocked | The session information structure was read at the wrong offsets. It starts with a 4-byte level, but the part that follows holds 64-bit values, so it starts at offset 8, not 4 | Read `SessionState` at 12 and `SessionFlags` at 16 and check the level is 1. An unlocked console session reads 2, 0, 1 at offsets 8, 12 and 16 |
+| The Workers list showed an old "last heartbeat" | The heartbeat was never updated by a pull | Updated on every pull |
+| A state change reached the Orchestrator up to 20 s late | The service reported only every few polls | The service reports a change at once and a steady state every 10 s |
+| The job started the moment the screen unlocked and its first keys were lost | The desktop is not ready to take input straight after the unlock | A "wait after unlock" setting (default 5 s), plus 1.5 s in the runtime before the first step |
+| Nothing unlocked; the request failed with "the extension did not take the credentials in time" | On a PC with more than one signed-in user, LogonUI loaded the extension with the sign-in scenario `CPUS_LOGON` (1) and not `CPUS_UNLOCK_WORKSTATION` (2). The extension served only the second and refused the first | The extension serves both and packs the credential in the form that matches the scenario |
+| Later attempts did nothing, with no error in the service | The failed count had reached the allowed number (3) and the worker was blocked | **Reset failures** on the worker's Unlock dialog. Keep the count in mind when testing |
+| No way to see why an attempt failed | Neither component logged | Both now write logs (below) |
+| A scheduled job started 15 to 20 s after its time, locked or not | The scheduler looked for due schedules every 15 s | Every 5 s. Measured from the unlock records: run queued 13.8 s after its schedule time, request 1.9 s later, credentials sent 1.1 s after that, signed in 1.1 s after that |
+| Jobs held and no unlock when another user's account was on the screen | The service watches the console session, and the extension unlocks only the session on the screen. The robot's session was in the background | The robot's session must be the one on the screen (see "One locked session at a time") |
+
+### Values and structures
+
+**Lock detection (the same in the worker and the service).**
+
+| Item | Value |
+|---|---|
+| Call | `WTSQuerySessionInformationW`, information class `WTSSessionInfoEx` = 25 |
+| Session asked about | The service: the console session, from `WTSGetActiveConsoleSessionId` (it runs outside every user session). The worker: its own session |
+| Structure | `WTSINFOEXW`: level (4 bytes, must be 1), then `WTSINFOEX_LEVEL1_W` starting at offset 8: `SessionId` at 8, `SessionState` at 12, `SessionFlags` at 16 |
+| Connect state | `SessionState` 0 = `WTSActive`; 4 = `WTSDisconnected` |
+| Lock flag | `SessionFlags` 0 = locked (`WTS_SESSIONSTATE_LOCK`), 1 = unlocked (`WTS_SESSIONSTATE_UNLOCK`). The two values are the other way round on Windows 7 and Server 2008 R2, which this design does not support |
+| Result words | `interactive`, `locked`, `disconnected`, `noninteractive` (no console session) |
+
+**Reports and timing.**
+
+| Item | Value |
+|---|---|
+| Worker | Sends its session state with every job pull (`source = pull`), pull every 5 s |
+| Service | Polls every 4 s (`PollSeconds`); reports a change at once and a steady state every 10 s (`IdleReportSeconds`) |
+| Service report counts as current for | 15 s (`serviceFreshSeconds`); after that only the worker's report decides |
+| Hold | A desktop job is held when either report says locked |
+| Wait after unlock | 5 s by default (0 to 120), measured from the last "locked" report |
+| Runtime before its first step | Waits up to 120 s for an unlocked session, then 1.5 s |
+
+**Sign-in extension (credential provider).**
+
+| Item | Value |
+|---|---|
+| Registration | `HKLM\SOFTWARE\Classes\CLSID\{C0A9B6F2-5D34-4E71-8A21-7F3D9E4B1C58}\InprocServer32`: default = path of `TractoSignIn.dll`, `ThreadingModel` = `Apartment`. And `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Providers\{C0A9B6F2-5D34-4E71-8A21-7F3D9E4B1C58}`: default = name |
+| Build | C++, 64-bit, `signin-extension\build.bat`; needs the Visual C++ runtime; not signed |
+| Usage scenarios served | `CPUS_UNLOCK_WORKSTATION` (2) and `CPUS_LOGON` (1). Anything else returns `E_NOTIMPL` |
+| Tile | None at all until credentials have arrived: `GetCredentialCount` returns 0. Once armed it returns 1, default tile 0, auto logon true |
+| Arming | A message on the pipe arms it; the extension calls `CredentialsChanged` so LogonUI asks again and signs in by itself. Armed for 60 s, then wiped |
+| Hand-over | `GetSerialization` gives the credential once and wipes it, returns `CPGSR_RETURN_CREDENTIAL_FINISHED`. `ReportResult` logs Windows' status and substatus |
+| Credential structure | Unlock: `KERB_INTERACTIVE_UNLOCK_LOGON` with `MessageType = KerbWorkstationUnlockLogon`. Sign-in: `KERB_INTERACTIVE_LOGON` with `KerbInteractiveLogon`. Domain, user and password are `UNICODE_STRING`s packed after the structure, and each `Buffer` holds an **offset from the start of the block**, not a pointer. For a local account the domain is the computer name |
+| Authentication package | `Negotiate`, found with `LsaConnectUntrusted` and `LsaLookupAuthenticationPackage` |
+| Memory | The block is allocated with `CoTaskMemAlloc` and freed by LogonUI. Every copy of the password is overwritten after use |
+
+**Pipe between the service and the extension.**
+
+| Item | Value |
+|---|---|
+| Name | `\\.\pipe\TractoUnlockAgent` |
+| Server | The service, as SYSTEM. Access control lists only SYSTEM. It is open only while an unlock is in progress |
+| Client | The extension, opening it read-only at an anonymous impersonation level, retrying until it exists |
+| Check by the client | It asks Windows which process serves the pipe and ignores the message unless that process is SYSTEM |
+| Message | One per connection: 4 bytes of length (up to 8192), then JSON with the request id, `username` and `password` |
+| Quiet period | After a message the extension waits 5 s before reading again, so one message is not read twice |
+
+**The service.** Runs as `LocalSystem`, starts automatically, restarts after a failure (5 s, 5 s, then 30 s). It calls out to the Orchestrator and opens no port. The password reaches it sealed with RSA-OAEP-SHA256 and AES-GCM for that one request, and is wiped after the hand-over.
+
+**Logs.** Both are in `C:\ProgramData\Tracto`, and neither holds a password.
+
+| File | Written by | Limit |
+|---|---|---|
+| `unlock-agent.log` | The service | 1 MB, then renamed to `unlock-agent.log.old` |
+| `signin.log` | The extension, inside the lock screen process | 256 KB |
+
+### Reading the logs on a PC where it does not work
+
+Follow one attempt through `signin.log` and `unlock-agent.log` and find the first line that is missing.
+
+| What the log shows | Where it stopped | What to check |
+|---|---|---|
+| `signin.log` has no line at all | Windows never loaded the extension | Registry entries present; 64-bit PC (not ARM); the Visual C++ runtime installed; policy or application control blocking unsigned code; the "Exclude credential providers" policy |
+| `DllGetClassObject` but no `SetUsageScenario` | Loaded, but LogonUI did not use it | Another policy for credential providers; check the lock screen was shown after the install |
+| `SetUsageScenario` with a number other than 1 or 2 | A scenario the extension does not serve | Which scenario Windows used on this PC; add it only if it is an unlock or sign-in kind |
+| `pipe not available, error 2` repeating | The service is not running or serves a different pipe name | Service state; `PipeName` setting |
+| `the pipe server is not SYSTEM, ignored` | The service runs as a different account | Service account must be `LocalSystem` |
+| `message read, parsed ok=0` | The message was not the expected JSON | Service and extension versions match |
+| `armed` followed by `GetCredentialCount count=0` | Armed, but LogonUI did not ask again | The scenario in use; the tile; a Windows update that changed the lock screen |
+| `GetSerialization armed=1`, then `ReportResult` with a status | Windows refused the credential | The status. Standard Windows codes: `0xC000006D` logon failure, `0xC000006A` wrong password, `0xC0000234` account locked out, `0xC0000071` password expired, `0xC0000072` account disabled, `0xC0000070` not allowed on this workstation, `0xC000006F` outside permitted hours. Only success has been seen on the test PC |
+| `unlock-agent.log`: "waiting up to N s for the sign-in extension to connect" and then a failure | The service sent nothing the extension took | The `signin.log` lines above |
+| The service reports `interactive` while the screen is locked, or `locked` while it is not | The session information reads differently on this Windows | Offsets 12 and 16 and the level; the console session id; the values of the two fields on this PC, written down |
+| The worker is `locked` in the Orchestrator but no request is made | Unlocking off, blocked after failures, no secret, or no queued desktop run | The Unlock dialog and **Reset failures**; the secret's name |
+
+What was not tried, and is therefore still unknown on another Windows: any account but a local one, a lock caused by the screen saver or the sign-in timeout, Windows Hello as the only sign-in, a restart with the robot signed in again, ARM, and Windows 10. The test list under "What to test before saying a kind of PC is supported" covers them.
 
 ## Which PCs it works on
 

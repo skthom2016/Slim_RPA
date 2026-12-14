@@ -65,7 +65,13 @@ was locked, was held, and ran after the unlock. Found and fixed on the way: the 
 the desktop worker's own check (now also uses Windows' session flag), the service read the wrong
 field offsets, and the worker list's last heartbeat was never updated.
 
-Stage 2 (the extension doing the unlock) is still to be tried, on a test account.
+## Stage 2 on this PC (done)
+
+The extension, registered with the service, unlocked the real lock screen with the display on and
+with it off. Found and fixed on the way: Windows loaded the extension with the sign-in scenario
+(`CPUS_LOGON`), which it refused; it now serves both scenarios. Both components write logs in
+`C:\ProgramData\Tracto`. The details are in `unlocking-locked-machines.md`, "How it was built, what
+was found, and the values that matter". The virtual machine test (D2) and uninstall are not done.
 
 ## Cannot be finished from this PC alone
 
