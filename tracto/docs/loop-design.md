@@ -7,7 +7,8 @@ in every runtime, JSON-safe body values and sheet-service `/row/next` and `/row/
 on ACME (`demo/acme-loop`). The segment loop and held pulls are built in the Orchestrator and the
 three runtimes, and ran live across browser, terminal and desktop segments
 (`demo/acme-segment-loop`) and with a step loop inside a segment loop (`demo/nested-loop`). The
-run view and the Designer's loop editor are still to do. It replaces sections 4 to 7 of
+run view groups a loop's segment runs by pass, the Designer edits loops, and the three RPA skills
+describe both loops as part of the inline flow. It replaces sections 4 to 7 of
 `script-control-flow-design.md` (loops, `foreach`, errors inside a loop, reporting), which planned
 loops for the desktop runtime only.
 
@@ -249,13 +250,14 @@ failed passes.
 | Field | Required | Meaning |
 |---|---|---|
 | `name` | yes | Shown in the run view and the log |
-| `from`, `to` | yes | First and last segment of the loop, 1-based, `from` <= `to` |
+| `from`, `to` | yes | First and last segment of the loop, by number counted from 1 or by segment name (a name must belong to one segment only), `from` <= `to`. `checkAfter` and `finallyFrom` take numbers or names the same way |
 | `breakWhen` | yes | The break condition, with the keys of `when`. It reads `${param...}` only |
 | `checkAfter` | no | The segment after which `breakWhen` is checked. Default `from`, which suits a first segment that asks for the next item |
 | `finallyFrom` | no | Segments from here to `to` run at the end of every pass, also after a failure |
 | `onError` | no | `continue` (default) or `stop` |
 | `maxIterations` | no | Default `100000` |
 | `timeoutMinutes` | no | No default |
+| `item` | no | Text with `${param...}` recorded for each pass after `checkAfter`, for example `invoice ${param.next.Id}`; shown in the run view |
 
 A script may have several loops; they may not overlap or nest. Segments inside a loop may still
 have a `when`; a segment skipped by its `when` does not end the pass.
@@ -300,10 +302,18 @@ second of the one before ending. This also speeds up every segmented flow that i
 
 ### Run view
 
-The Segments table groups segment runs by pass: pass number, the item (for example the `Id` read
-in the pass), each segment's state, and failures. Past the first 50 passes the table shows the
-latest passes and the failed ones, with a count of the rest. `GET /jobs/{runId}` gains `loop`
-(name, passes, failed passes, state) and each segment entry gains `pass`.
+The Logs tab shows the segments outside the loops in one table, then one table per loop: a row per
+pass with its `item`, each segment's state (a link to that segment run's log) and why the pass
+failed. The pass that found nothing left is labelled "nothing left: the loop ended". Only the last
+50 passes are shown. `GET /jobs/{runId}` gives `loops` (name, state, `passes`, `failedPasses`,
+`item`, and `passList` with each pass's item and error, the last 500 kept) and `segmentRuns` (one per
+segment and pass, with `pass`, `state` and `error`).
+
+The Designer has a **Loops** panel under the segment list: add or delete a loop, name it, pick its
+first, last, check-after and run-after-every-pass segments from lists, set the break condition,
+`onError`, `item`, `maxIterations` and `timeoutMinutes`. A segment inside a loop is marked in the
+segment list. The loop follows its segments when they are renamed or moved, and is saved with
+segment names (numbers when a name is shared). Its checks match the Orchestrator's.
 
 ## What a script author must do
 
@@ -353,15 +363,18 @@ Refused at publish, with the loop and field named:
    `breakWhen`, `checkAfter`, `finallyFrom`, `onError`, `LOOP_LIMIT` and `LOOP_TIMEOUT`, values
    cleared each pass, loop state kept in the database; `waitMs` on `/jobs/pull` (at most 25 s,
    `PULL_WAIT_MS` on the workers, default 20 s). The validators, the schema and the Designer accept
-   `loops`; the Designer keeps them on save but has no editor for them yet. A failed run's
+   `loops`. A failed run's
    `errorMessage` is sent by every runtime and kept, so `${param.loop.error}` carries the reason.
-6. UI and Designer.
+6. UI and Designer. **Done:** the run view by pass with `item`, segment names in `loops`, the
+   Designer's Loops panel with its checks, and a test with two loops and segments between them.
 7. Live check: an invoice loop with browser download, terminal folder and file, and a desktop step,
    over several rows, with one row made to fail. **Done:** `demo/acme-segment-loop` (browser lookup,
    terminal folder and file, desktop write-back; 3 invoices `Done`, one `Failed` with the browser's
    reason, 83 s for 18 segment runs) and `demo/nested-loop` (a step loop over each invoice's lines
    inside a segment loop over invoices). A browser download inside the loop is not yet run.
-8. Skills and docs.
+8. Skills and docs. **Done:** the three RPA skills (`loops-and-conditions.md`, `SKILL.md`, limits
+   and recipes) describe the inline flow with step loops, segment loops and a loop inside a loop,
+   next to the main-child architecture.
 
 ## Risks
 

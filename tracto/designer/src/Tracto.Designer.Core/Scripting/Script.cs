@@ -52,10 +52,10 @@ public sealed class Script : INotifyPropertyChanged
     public Dictionary<string, string> Params { get; set; } = [];
 
     /// <summary>
-    /// The segmented script's "loops" (segment loops) as written in the file, kept so opening and
-    /// saving a script does not lose them. Null when the script has none.
+    /// The segmented script's segment loops. Each repeats a range of segments until its break
+    /// condition holds; see <see cref="SegmentLoop"/>.
     /// </summary>
-    public string? LoopsJson { get; set; }
+    public System.Collections.ObjectModel.ObservableCollection<SegmentLoop> Loops { get; } = [];
 
     public bool IsSegmented => Segments.Count > 0;
 

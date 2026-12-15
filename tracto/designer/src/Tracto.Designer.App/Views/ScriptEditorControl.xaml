@@ -86,6 +86,9 @@
                                 </Border>
                                 <TextBlock Text="{Binding Mode}" Style="{StaticResource CaptionText}"
                                            FontSize="11" Margin="6,0,0,0"/>
+                                <TextBlock Text="{Binding LoopLabel, StringFormat=&#x21BB; {0}}" Style="{StaticResource CaptionText}"
+                                           FontSize="11" Margin="6,0,0,0" Foreground="{StaticResource AccentBrush}"
+                                           Visibility="{Binding InLoop, Converter={StaticResource BoolToVisibility}}"/>
                             </StackPanel>
                         </StackPanel>
                     </DataTemplate>
@@ -107,6 +110,89 @@
                 <Button Style="{StaticResource SecondaryButton}" HorizontalAlignment="Stretch" Margin="0,6,0,0"
                         Content="Make Single" Command="{Binding MergeToSingleCommand}"
                         ToolTip="Turn a script with one segment back into a single-runtime script."/>
+            </StackPanel>
+
+            <!-- Segment loops: a range of segments repeated, one pass per item, until a break condition holds -->
+            <StackPanel Margin="0,18,0,0" Visibility="{Binding IsSegmented, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="Loops" Style="{StaticResource SectionTitle}"/>
+                <TextBlock Style="{StaticResource CaptionText}" TextWrapping="Wrap" Margin="0,4,0,8"
+                           Text="Repeat a range of segments, any runtimes, once per item until the break condition holds. For a loop inside one segment use while ... endwhile steps."/>
+                <ListBox AutomationProperties.AutomationId="LoopList"
+                         ItemsSource="{Binding Loops}" SelectedItem="{Binding SelectedLoop}"
+                         MaxHeight="140" Visibility="{Binding HasLoops, Converter={StaticResource BoolToVisibility}}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <TextBlock Text="{Binding Name, StringFormat=&#x21BB; {0}}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding Summary}" Style="{StaticResource CaptionText}" FontSize="11"
+                                           TextWrapping="Wrap" MaxWidth="250"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                    <Button Style="{StaticResource SecondaryButton}" Content="Add Loop" Command="{Binding AddLoopCommand}"
+                            AutomationProperties.AutomationId="AddLoop"
+                            ToolTip="Add a loop over the selected segment; widen it below."/>
+                    <Button Style="{StaticResource SecondaryButton}" Content="Delete Loop" Margin="6,0,0,0"
+                            Command="{Binding DeleteLoopCommand}"/>
+                </StackPanel>
+
+                <StackPanel Margin="0,10,0,0" Visibility="{Binding HasSelectedLoop, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="Loop name" Style="{StaticResource FieldLabel}"/>
+                    <TextBox AutomationProperties.AutomationId="LoopName"
+                             Text="{Binding SelectedLoop.Name, UpdateSourceTrigger=PropertyChanged}"/>
+
+                    <TextBlock Text="First segment" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                    <ComboBox AutomationProperties.AutomationId="LoopFrom"
+                              ItemsSource="{Binding SegmentChoices}" SelectedItem="{Binding LoopFrom}"/>
+                    <TextBlock Text="Last segment" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                    <ComboBox AutomationProperties.AutomationId="LoopTo"
+                              ItemsSource="{Binding SegmentChoices}" SelectedItem="{Binding LoopTo}"/>
+
+                    <TextBlock Text="Leave the loop when (value)" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                    <TextBox AutomationProperties.AutomationId="LoopBreakLeft"
+                             ToolTip="A ${param.name} value, for example ${param.next.done} from a /row/next call"
+                             Text="{Binding SelectedLoop.BreakLeft, UpdateSourceTrigger=PropertyChanged}"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <ComboBox Width="110" AutomationProperties.AutomationId="LoopBreakOp"
+                                  ItemsSource="{Binding WhenOperatorOptions}" SelectedItem="{Binding SelectedLoop.BreakOp}"/>
+                        <TextBox Width="140" Margin="6,0,0,0" AutomationProperties.AutomationId="LoopBreakRight"
+                                 Text="{Binding SelectedLoop.BreakRight, UpdateSourceTrigger=PropertyChanged}"/>
+                    </StackPanel>
+                    <TextBlock Text="Check it after" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                    <ComboBox AutomationProperties.AutomationId="LoopCheckAfter"
+                              ToolTip="(none) checks after the first segment"
+                              ItemsSource="{Binding OptionalSegmentChoices}" SelectedItem="{Binding LoopCheckAfter}"/>
+
+                    <TextBlock Text="Run after every pass, from" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                    <ComboBox AutomationProperties.AutomationId="LoopFinallyFrom"
+                              ToolTip="These segments run at the end of every pass, also when a segment of the pass failed"
+                              ItemsSource="{Binding OptionalSegmentChoices}" SelectedItem="{Binding LoopFinallyFrom}"/>
+
+                    <TextBlock Text="When a segment fails" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                    <ComboBox ItemsSource="{Binding LoopOnErrorOptions}" SelectedItem="{Binding SelectedLoop.OnError}"
+                              ToolTip="continue: only that pass ends. stop: the run fails."/>
+
+                    <TextBlock Text="Item shown for each pass" Style="{StaticResource FieldLabel}" Margin="0,8,0,0"/>
+                    <TextBox ToolTip="For example invoice ${param.next.Id}; shown in the run view"
+                             Text="{Binding SelectedLoop.Item, UpdateSourceTrigger=PropertyChanged}"/>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <StackPanel Width="120">
+                            <TextBlock Text="Most passes" Style="{StaticResource FieldLabel}"/>
+                            <TextBox ToolTip="Empty: 100000. More passes fail the run with LOOP_LIMIT."
+                                     Text="{Binding SelectedLoop.MaxIterations, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                        <StackPanel Width="120" Margin="10,0,0,0">
+                            <TextBlock Text="Time limit (min)" Style="{StaticResource FieldLabel}"/>
+                            <TextBox ToolTip="Empty: none. Longer fails the run with LOOP_TIMEOUT."
+                                     Text="{Binding SelectedLoop.TimeoutMinutes, UpdateSourceTrigger=PropertyChanged}"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Text="{Binding SelectedLoop.Summary}" Style="{StaticResource CaptionText}"
+                               TextWrapping="Wrap" Margin="0,8,0,0"/>
+                </StackPanel>
             </StackPanel>
 
           </StackPanel>

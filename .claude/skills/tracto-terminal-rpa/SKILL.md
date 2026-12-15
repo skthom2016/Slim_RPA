@@ -1,11 +1,11 @@
 ---
 name: tracto-terminal-rpa
-description: Use when asked to create, edit, clean, review or validate a Tracto terminal segment or terminal script (the JSON the Terminal Runtime executes): running PowerShell, PowerShell 7, cmd or bash (WSL) commands, docker or other command-line tools, scripts registered on the worker, copying or moving files with robocopy, checking exit codes, and passing a command's output to later steps or segments. Covers giving a command a password or key from an Orchestrator group variable without it appearing in the command text. Also covers a flow that mixes terminal, desktop and browser segments, and a child job run once per sheet row that has terminal segments; for the desktop and browser segments' own actions use the tracto-desktop-rpa and tracto-browser-rpa skills. Covers the inline flow (if / elseif / else / endif, a segment when, and a Go API answer branched on, all in one script with no child jobs) and the main-child architecture (a Go service running one child job per item). Not for SSH or remote servers; not for publishing or running.
+description: Use when asked to create, edit, clean, review or validate a Tracto terminal segment or terminal script (the JSON the Terminal Runtime executes): running PowerShell, PowerShell 7, cmd or bash (WSL) commands, docker or other command-line tools, scripts registered on the worker, copying or moving files with robocopy, checking exit codes, and passing a command's output to later steps or segments. Covers giving a command a password or key from an Orchestrator group variable without it appearing in the command text. Also covers a flow that mixes terminal, desktop and browser segments, and a child job run once per sheet row that has terminal segments; for the desktop and browser segments' own actions use the tracto-desktop-rpa and tracto-browser-rpa skills. Covers the inline flow (if / elseif / else / endif, a segment when, a Go API answer branched on, while loops inside a segment and loops over segments, all in one script with no child jobs) and the main-child architecture (a Go service running one child job per item). Not for SSH or remote servers; not for publishing or running.
 ---
 
 # Tracto terminal scripts
 
-Created: 2026-12-07 | Last updated: 2026-12-14
+Created: 2026-12-07 | Last updated: 2026-12-15
 
 A terminal segment is an ordered list of `shell.run` steps. The Terminal Runtime (a Windows worker)
 runs each command, waits for it, and stores its output. The worker's full reference is
@@ -18,22 +18,26 @@ the developer names one, use it and only it.
 
 | Name | Use it for | How |
 |---|---|---|
-| **Inline flow** | One script that decides for itself | `if` / `elseif` / `else` / `endif` in a segment, `when` on a segment, and a Go API answer that an `if` or `when` reads. **No child jobs.** |
-| **Main-child architecture** | A loop over items where each item is its own child run; Go picking which child runs | A short main job calls a Go service (sheet-service `/process/start`) and ends; Go runs one child job per item |
+| **Inline flow** | One script that decides and repeats for itself: a dialog that appears only sometimes, a role that picks different stages, a rule answered by a Go API, every row of a sheet, every invoice with its lines | Branches: `if` / `elseif` / `else` / `endif` in a segment, `when` on a segment. Loops: `while` ... `endwhile` in a segment (**step loop**), `loops` over segments (**segment loop**). Go APIs answer a question or hand out the next item (`http.post` + `storeAs`). **No child jobs.** |
+| **Main-child architecture** | Items that must each be their own run (own retry, own line in the Orchestrator), or Go picking which script runs | A short main job calls a Go service (sheet-service `/process/start`) and ends; Go runs one child job per item |
 
 - **"Use inline flow":** one script only. Never start a batch, queue a child or write a child
-  script. A loop over items is not possible inline yet; say so and ask before falling back to
-  main-child for that part.
+  script.
 - **"Use main-child":** main job, child script and the Go call, as in
   `references/loops-and-conditions.md`, "Main-child architecture".
-- **Neither named:** inline flow for decisions, main-child for a loop over items. Say which you
-  chose and why.
+- **Neither named:** inline flow. Say which you chose and why.
 
-In a terminal segment the branch reads a command's output or exit code. A Go decision call
-is an `http.post` step with `storeAs`, so the reply's fields are `${x.<field>}` (`${x.action}`);
-a command's output put into its JSON body is escaped.
+Which loop, in an inline flow:
 
-Details, examples and rules for both: `references/loops-and-conditions.md`.
+| The work for one item | Loop |
+|---|---|
+| One runtime can do it (plus `http.post` calls) | **Step loop** in that segment: fastest, the app or browser stays open |
+| Needs several runtimes (browser, then terminal, then desktop) | **Segment loop** over those segments |
+| Items with sub-items (invoices and lines) | **Segment loop** for the items, **step loop** inside one segment for the sub-items. An inner loop stays in one runtime |
+
+Every loop needs a way out: a `break` (or a condition on `while`) in a step loop, a `breakWhen`
+in a segment loop. For a sheet, each pass asks sheet-service `/row/next` for one row and leaves
+when it answers `done`. Details, examples and rules: `references/loops-and-conditions.md`.
 
 ## How to work
 
@@ -112,8 +116,9 @@ in logs; a worker secret (`${secret:...}`) may not.
 
 ## Rules the runtime follows
 
-1. **Steps run in order; `if` / `elseif` / `else` / `endif` and a segment's `when` are the only
-   branches.** The first failure ends the run. A loop or condition over data a single command
+1. **Steps run in order, except where a branch or a loop says otherwise** (`if` / `elseif` /
+   `else` / `endif`, a segment's `when`, `while` ... `endwhile`, the script's `loops`). The first
+   failure ends the run, unless it is inside a loop with `onError` `continue`. A loop or condition over data a single command
    handles can also go inside the command itself (PowerShell `foreach`, `if`).
 2. **Exit code decides.** Exit code not in `okExitCodes`: the step fails (`ENVIRONMENT`) with the
    first line of stderr. A PowerShell error (a cmdlet failing) exits with 1. `robocopy` and some
@@ -182,8 +187,17 @@ hard for `if` is asked of a Go API with an `http.post` step and the answer branc
 write the `else`. No child job is queued. Sample: `tracto/demo/if-else/branch-every-runtime_1.0.0.json`
 (segment 1: exit code 0 or 3 picks the branch).
 
-**Main-child architecture.** Repeating for each item (rows of a sheet, files in a folder, records
-from an API), and Go choosing which child runs, are done outside the script:
+**Inline flow, loops.** `while` ... `endwhile` repeats `shell.run` and `http.post` steps in this
+segment; `loops` repeats a range of segments, terminal ones included. Each pass asks sheet-service
+`/row/next` for one row (`storeAs: next`, read as `${next.<Column>}`), a `break` on `${next.done}`
+leaves when none is left, and a `finally` marks a failed row. Use a step loop when the commands
+alone can do each item; use a PowerShell `foreach` inside one command when one command can do all
+items at once and no step needs to see them one by one. Sample: `tracto/demo/nested-loop/`
+(segment 3: a step loop over each invoice's lines, inside a segment loop over the invoices).
+
+**Main-child architecture.** When each item must be its own run, repeating for each item (rows of
+a sheet, files in a folder, records from an API), and Go choosing which child runs, are done
+outside the script:
 
 - Write a **child script** for one item. The item arrives as `${param.<name>}` and results leave
   as `storeAs` outputs.
@@ -214,7 +228,8 @@ When the worker sets `RegisteredOnly`, a step runs only commands an administrato
 - `references/credentials.md`: secrets, groups and variables: where they live, how the user
   creates them (with a checklist to hand over), and how a command uses them without exposing them.
 - `references/loops-and-conditions.md`: the two architectures. **Inline flow**: step branches,
-  segment branches (`when`) and a Go decision call, in one script. **Main-child architecture**: a
+  segment branches (`when`), a Go decision call, step loops, segment loops and a loop inside a
+  loop, in one script. **Main-child architecture**: a
   main job calls a Go API, the API loops or picks the child and runs it.
 - `scripts/validate.js`: offline validator (needs only Node). It runs the desktop skill's
   validator, which holds the terminal checks.

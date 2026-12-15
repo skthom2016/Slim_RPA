@@ -9,7 +9,7 @@ sheet is read and written through sheet-service.
 
 | File | What it is |
 |---|---|
-| `acme-segment-loop_1.0.0.json` | The script: six segments and one segment loop |
+| `acme-segment-loop_1.0.1.json` | The script: six segments and one segment loop |
 | `acme-segment-loop-invoices.xlsx` | The invoices (`Id`), and the columns the loop fills: `InvoiceItem`, `Total`, `Date`, `Status`, `Message` |
 | `out\<Id>\invoice.txt` | Written by the loop, one folder per invoice found (not kept in git) |
 
@@ -27,10 +27,16 @@ sheet is read and written through sheet-service.
 The loop:
 
 ```json
-"loops": [ { "name": "invoices", "from": 2, "to": 5, "checkAfter": 2, "finallyFrom": 5,
-             "onError": "continue", "maxIterations": "1000",
+"loops": [ { "name": "invoices",
+             "from": "Take the next invoice row", "to": "Write the result back to Excel",
+             "checkAfter": "Take the next invoice row", "finallyFrom": "Write the result back to Excel",
+             "item": "invoice ${param.next.Id}", "onError": "continue", "maxIterations": "1000",
              "breakWhen": { "left": "${param.next.done}", "op": "equals", "right": "true" } } ]
 ```
+
+- `from`, `to`, `checkAfter` and `finallyFrom` name segments, by name as here or by number counted
+  from 1 (`"from": 2`). A name must belong to one segment only.
+- `item` is the text the run view shows for each pass, here `invoice 494559`.
 
 - After segment 2 the Orchestrator checks `breakWhen`. When `/row/next` answers `done: true` the loop
   ends and segment 6 runs.

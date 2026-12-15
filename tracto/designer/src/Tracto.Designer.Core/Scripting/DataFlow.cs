@@ -64,6 +64,12 @@ public static class DataFlow
             }
         }
 
+        // A segment loop sets its pass number and the last failure for the segments inside it.
+        if (SegmentLoop.Holding(script, segment) is { } loop)
+            foreach (var v in ActionCatalog.LoopVariables)
+                found.Add(new DataReference($"${{param.{v}}}", $"param.{v}", DataOrigin.ScriptParameter,
+                    $"Segment loop \"{loop.Name}\""));
+
         // Steps before this one in the same segment, which need no param prefix.
         var ownSteps = segment?.Steps ?? (script.IsSegmented ? null : script.Steps);
         if (ownSteps is not null && step is not null)

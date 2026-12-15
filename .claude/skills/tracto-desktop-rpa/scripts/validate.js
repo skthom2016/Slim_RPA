@@ -270,10 +270,20 @@ function checkTerminalStep(step, where, ctx, defineStore) {
 }
 
 // ── segment loops ──────────────────────────────────────────────────────────────────────────
-// "loops" at the top of a segmented script repeats segments from..to (counted from 1) until
-// breakWhen holds. The Orchestrator refuses a script whose loops break these rules when it is
+// "loops" at the top of a segmented script repeats segments from..to until breakWhen holds. A
+// segment is named by its number counted from 1 or by its name. The Orchestrator refuses a script whose loops break these rules when it is
 // published. Returns the numbers of the segments inside a loop.
-const LOOP_FIELDS = ['name', 'from', 'to', 'breakWhen', 'checkAfter', 'finallyFrom', 'onError', 'maxIterations', 'timeoutMinutes'];
+const LOOP_FIELDS = ['name', 'from', 'to', 'breakWhen', 'checkAfter', 'finallyFrom', 'onError', 'maxIterations', 'timeoutMinutes', 'item'];
+// A segment named by number (1, "1") or by name; NaN when it is neither.
+function segmentRef(v, names, where, field, report) {
+  const n = wholeNumber(v);
+  if (!Number.isNaN(n) || typeof v !== 'string') return n;
+  const hits = [];
+  names.forEach((name, i) => { if (String(name || '').trim().toLowerCase() === v.trim().toLowerCase()) hits.push(i + 1); });
+  if (hits.length === 1) return hits[0];
+  report.error(`${where}: "${field}" names ${hits.length ? 'two segments' : 'no segment'} called "${v}"${hits.length ? '; use the segment number' : ''}`);
+  return -1;
+}
 function wholeNumber(v) {
   if (typeof v === 'number') return Number.isInteger(v) ? v : NaN;
   if (typeof v === 'string' && /^\s*-?\d+\s*$/.test(v)) return parseInt(v, 10);
@@ -284,6 +294,7 @@ function checkLoops(doc, report) {
   if (doc.loops === undefined) return inLoop;
   if (!Array.isArray(doc.loops)) { report.error('"loops" must be a list'); return inLoop; }
   const count = Array.isArray(doc.segments) ? doc.segments.length : 0;
+  const names = Array.isArray(doc.segments) ? doc.segments.map(s => (s && typeof s === 'object' ? s.name : '')) : [];
   const ranges = [];
   doc.loops.forEach((l, i) => {
     let where = `loop ${i + 1}`;
@@ -291,8 +302,9 @@ function checkLoops(doc, report) {
     for (const k of Object.keys(l)) if (!LOOP_FIELDS.includes(k)) report.error(`${where}: unknown field "${k}" (${LOOP_FIELDS.join(', ')})`);
     if (typeof l.name !== 'string' || !l.name.trim()) report.error(`${where}: "name" is required`);
     else where = `loop ${i + 1} "${l.name}"`;
-    const from = wholeNumber(l.from), to = wholeNumber(l.to);
-    if (Number.isNaN(from) || Number.isNaN(to)) { report.error(`${where}: "from" and "to" are required whole numbers (segments counted from 1)`); return; }
+    const from = segmentRef(l.from, names, where, 'from', report), to = segmentRef(l.to, names, where, 'to', report);
+    if (from === -1 || to === -1) return;
+    if (Number.isNaN(from) || Number.isNaN(to)) { report.error(`${where}: "from" and "to" are required (a segment number counted from 1, or a segment name)`); return; }
     if (from < 1 || to > count || from > to) { report.error(`${where}: from ${from} and to ${to} must lie in 1..${count} with from <= to`); return; }
     for (let n = from; n <= to; n++) inLoop.add(n);
     ranges.push({ from, to, where });
@@ -303,12 +315,12 @@ function checkLoops(doc, report) {
         if (!m[1].trim().startsWith('param.')) report.error(`${where}: "breakWhen".${part} reads "${m[0]}"; it reads \${param.<name>} only`);
     });
     if (l.checkAfter !== undefined) {
-      const n = wholeNumber(l.checkAfter);
-      if (Number.isNaN(n) || n < from || n > to) report.error(`${where}: "checkAfter" must be a segment of the loop (${from}..${to})`);
+      const n = segmentRef(l.checkAfter, names, where, 'checkAfter', report);
+      if (n !== -1 && (Number.isNaN(n) || n < from || n > to)) report.error(`${where}: "checkAfter" must be a segment of the loop (${from}..${to})`);
     }
     if (l.finallyFrom !== undefined) {
-      const n = wholeNumber(l.finallyFrom);
-      if (Number.isNaN(n) || n <= from || n > to) report.error(`${where}: "finallyFrom" must be a segment of the loop after its first (${from + 1}..${to})`);
+      const n = segmentRef(l.finallyFrom, names, where, 'finallyFrom', report);
+      if (n !== -1 && (Number.isNaN(n) || n <= from || n > to)) report.error(`${where}: "finallyFrom" must be a segment of the loop after its first (${from + 1}..${to})`);
     }
     if (l.onError !== undefined && !['continue', 'stop'].includes(l.onError)) report.error(`${where}: "onError" must be "continue" (the default) or "stop"`);
     if (l.maxIterations !== undefined) {
@@ -316,6 +328,11 @@ function checkLoops(doc, report) {
       if (Number.isNaN(n) || n < 1 || n > 10000000) report.error(`${where}: "maxIterations" must be a whole number from 1 to 10000000 (default 100000)`);
     }
     if (l.timeoutMinutes !== undefined && !(Number(l.timeoutMinutes) > 0)) report.error(`${where}: "timeoutMinutes" must be a number above 0`);
+    if (l.item !== undefined) {
+      if (typeof l.item !== 'string') report.error(`${where}: "item" must be text such as "\${param.next.Id}"`);
+      else for (const m of l.item.matchAll(/\$\{([^}]+)\}/g))
+        if (!m[1].trim().startsWith('param.')) report.error(`${where}: "item" reads "${m[0]}"; it reads \${param.<name>} only`);
+    }
   });
   ranges.sort((a, b) => a.from - b.from);
   for (let i = 1; i < ranges.length; i++)

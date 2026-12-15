@@ -646,3 +646,11 @@ tr.group-row:hover { background: #f9fafb; }
 #unlock-overlay .modal { width: 520px; gap: 10px; padding: 22px 24px; }
 #unlock-overlay .modal-note { margin-top: 0; }
 #unlock-overlay .modal-actions { position: sticky; bottom: -22px; background: #fff; padding: 12px 0 4px; }
+
+/* Segment loop run view */
+.loop-summary { margin: -4px 0 8px; font-size: 13px; color: var(--text-muted); }
+.loop-table td, .loop-table th { white-space: nowrap; }
+.loop-table .loop-error { white-space: normal; max-width: 420px; font-size: 12px; color: #991b1b; }
+.loop-pass-failed { background: #fff7f7; }
+.loop-none { color: #cbd5e1; }
+.seg-state { text-decoration: none; }

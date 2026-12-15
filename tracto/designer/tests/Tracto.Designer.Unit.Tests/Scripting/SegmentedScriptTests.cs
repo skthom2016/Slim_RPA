@@ -621,18 +621,50 @@ public class SegmentedScriptTests
     [Fact]
     public void Json_Roundtrip_Keeps_Segment_Loops_And_Writes_None_When_There_Are_None()
     {
-        const string loops = "[{\"name\":\"items\",\"from\":1,\"to\":2,\"breakWhen\":{\"left\":\"${param.next.done}\",\"op\":\"equals\",\"right\":\"true\"}}]";
-        var s = TwoSegments();
-        s.LoopsJson = loops;
+        const string file = """
+            {"id":"lp","name":"Loop","version":"1.0.0","params":{},
+             "loops":[{"name":"items","from":1,"to":"Search Bing","item":"invoice ${param.next.Id}","onError":"stop",
+                       "maxIterations":"50","future":{"a":1},
+                       "breakWhen":{"left":"${param.next.done}","op":"equals","right":"true"}}],
+             "segments":[{"name":"Read the note","runtime":"desktop","steps":[{"stepNumber":1,"action":"delay","parameters":{"ms":"1"}}]},
+                         {"name":"Search Bing","runtime":"browser","steps":[{"stepNumber":1,"action":"navigate","parameters":{"url":"x"}}]}]}
+            """;
         var ser = new JsonScriptSerializer();
+        var s = ser.Deserialize(file);
+        var loop = s.Loops.Should().ContainSingle().Subject;
+        loop.From.Should().BeSameAs(s.Segments[0]);
+        loop.To.Should().BeSameAs(s.Segments[1]);
+        loop.BreakLeft.Should().Be("${param.next.done}");
 
-        using var doc = JsonDocument.Parse(ser.Serialize(ser.Deserialize(ser.Serialize(s))));
+        using var doc = JsonDocument.Parse(ser.Serialize(s));
         var l = doc.RootElement.GetProperty("loops")[0];
-        l.GetProperty("name").GetString().Should().Be("items");
-        l.GetProperty("to").GetInt32().Should().Be(2);
-        l.GetProperty("breakWhen").GetProperty("left").GetString().Should().Be("${param.next.done}");
+        l.GetProperty("from").GetString().Should().Be("Read the note");
+        l.GetProperty("to").GetString().Should().Be("Search Bing");
+        l.GetProperty("item").GetString().Should().Be("invoice ${param.next.Id}");
+        l.GetProperty("onError").GetString().Should().Be("stop");
+        l.GetProperty("maxIterations").GetString().Should().Be("50");
+        l.GetProperty("future").GetProperty("a").GetInt32().Should().Be(1);
+        l.GetProperty("breakWhen").GetProperty("right").GetString().Should().Be("true");
 
         using var plain = JsonDocument.Parse(ser.Serialize(TwoSegments()));
         plain.RootElement.TryGetProperty("loops", out _).Should().BeFalse();
+    }
+
+    [Fact]
+    public void A_Loop_Follows_Its_Segments_When_They_Are_Renamed_Or_Moved()
+    {
+        var s = TwoSegments();
+        var extra = new ScriptSegment { Name = "Search Bing", Runtime = "terminal" };
+        extra.Steps.Add(Step(1, "shell.run", "x"));
+        s.Segments.Add(extra);   // two segments now share a name
+        s.Loops.Add(new SegmentLoop { Name = "items", From = s.Segments[1], To = extra, BreakLeft = "${param.next.done}" });
+
+        s.Segments[0].Name = "Read the note again";
+        s.Segments.Move(0, 2);   // the loop's segments are now 1 and 2
+
+        using var doc = JsonDocument.Parse(new JsonScriptSerializer().Serialize(s));
+        var l = doc.RootElement.GetProperty("loops")[0];
+        l.GetProperty("from").GetInt32().Should().Be(1, "a name two segments share is written as the number");
+        l.GetProperty("to").GetInt32().Should().Be(2);
     }
 }

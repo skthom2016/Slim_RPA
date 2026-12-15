@@ -1,7 +1,7 @@
 {
   "id": "nested-loop",
   "name": "Nested Loop: Invoices (Segment Loop) and Their Lines (Step Loop)",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "params": {
     "sheetApi": "http://localhost:5090",
     "excelPath": "H:\\Neelitech\\Slim_RPA\\tracto\\demo\\nested-loop\\nested-loop.xlsx",
@@ -10,10 +10,11 @@
   "loops": [
     {
       "name": "invoices",
-      "from": 2,
-      "to": 4,
-      "checkAfter": 2,
-      "finallyFrom": 4,
+      "from": "Take the next invoice",
+      "to": "Write the invoice result",
+      "checkAfter": "Take the next invoice",
+      "finallyFrom": "Write the invoice result",
+      "item": "invoice ${param.next.Id} (${param.next.Customer})",
       "onError": "continue",
       "maxIterations": "100",
       "breakWhen": {

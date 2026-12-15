@@ -1,7 +1,7 @@
 {
   "id": "acme-segment-loop",
   "name": "ACME Invoices, Loop Across Browser, Terminal and Desktop Segments",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "params": {
     "sheetApi": "http://localhost:5090",
     "excelPath": "H:\\Neelitech\\Slim_RPA\\tracto\\demo\\acme-segment-loop\\acme-segment-loop-invoices.xlsx",
@@ -11,10 +11,11 @@
   "loops": [
     {
       "name": "invoices",
-      "from": 2,
-      "to": 5,
-      "checkAfter": 2,
-      "finallyFrom": 5,
+      "from": "Take the next invoice row",
+      "to": "Write the result back to Excel",
+      "checkAfter": "Take the next invoice row",
+      "finallyFrom": "Write the result back to Excel",
+      "item": "invoice ${param.next.Id}",
       "onError": "continue",
       "maxIterations": "1000",
       "breakWhen": {

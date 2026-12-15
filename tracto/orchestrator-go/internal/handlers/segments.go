@@ -158,7 +158,11 @@ func parseSegmentedScript(raw []byte) (*segmentedScript, error) {
 		}
 	}
 
-	loops, err := parseLoops(doc.Loops, len(segments))
+	names := make([]string, len(segments))
+	for i, sg := range segments {
+		names[i] = sg.Name
+	}
+	loops, err := parseLoops(doc.Loops, names)
 	if err != nil {
 		return nil, err
 	}
@@ -411,6 +415,7 @@ func advanceSegments(db *sql.DB, runID, terminalState string) {
 		}
 		setParentOutput(db, parentID.String, "loop.failed", "true")
 		setParentOutput(db, parentID.String, "loop.error", reason)
+		st.current().Error = reason
 		journalParent(db, parentID.String, "LOOP_PASS_FAILED", map[string]any{"loop": loop.Name, "pass": st.Pass, "error": reason})
 		next := loop.From
 		if loop.FinallyFrom >= 0 && idx < loop.FinallyFrom {
@@ -437,6 +442,15 @@ func advanceSegments(db *sql.DB, runID, terminalState string) {
 		switch {
 		case idx == loop.CheckAfter && breakHolds(db, parentID.String, loop, st):
 			next = loop.To + 1
+			// The last pass found nothing to do: it is not an item.
+			if n := len(st.PassList); n > 0 && st.PassList[n-1].Pass == st.Pass && st.PassList[n-1].Error == "" {
+				st.PassList = st.PassList[:n-1]
+			}
+		case idx == loop.CheckAfter:
+			recordItem(db, parentID.String, loop, st)
+			if !st.Ended && idx == loop.To {
+				next = loop.From
+			}
 		case !st.Ended && idx == loop.To:
 			next = loop.From
 		}

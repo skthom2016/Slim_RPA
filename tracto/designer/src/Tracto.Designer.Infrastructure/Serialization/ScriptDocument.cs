@@ -39,9 +39,35 @@ public static class ScriptDocument
             ["version"] = script.Version,
             ["params"] = script.Params,
         };
-        if (!string.IsNullOrWhiteSpace(script.LoopsJson))
-            doc["loops"] = System.Text.Json.Nodes.JsonNode.Parse(script.LoopsJson);
+        if (script.Loops.Count > 0)
+            doc["loops"] = script.Loops.Select(l => Loop(l, script.Segments)).ToList();
         doc["segments"] = script.Segments.Select(Segment);
+        return doc;
+    }
+
+    // A loop names its segments by name, or by number when the name is empty or not unique, so the
+    // file reads plainly and stays right when segments are moved.
+    private static object Loop(SegmentLoop l, IList<ScriptSegment> segments)
+    {
+        object? Ref(ScriptSegment? g)
+        {
+            if (g is null) return null;
+            var i = segments.IndexOf(g);
+            if (i < 0) return null;
+            var unique = !string.IsNullOrWhiteSpace(g.Name) &&
+                         segments.Count(x => string.Equals(x.Name.Trim(), g.Name.Trim(), StringComparison.OrdinalIgnoreCase)) == 1 &&
+                         !int.TryParse(g.Name.Trim(), out _);
+            return unique ? g.Name.Trim() : i + 1;
+        }
+        var doc = new Dictionary<string, object?> { ["name"] = l.Name, ["from"] = Ref(l.From), ["to"] = Ref(l.To) };
+        if (l.CheckAfter is not null && !ReferenceEquals(l.CheckAfter, l.From)) doc["checkAfter"] = Ref(l.CheckAfter);
+        if (l.FinallyFrom is not null) doc["finallyFrom"] = Ref(l.FinallyFrom);
+        if (!string.IsNullOrWhiteSpace(l.Item)) doc["item"] = l.Item;
+        if (l.OnError != "continue") doc["onError"] = l.OnError;
+        if (!string.IsNullOrWhiteSpace(l.MaxIterations)) doc["maxIterations"] = l.MaxIterations;
+        if (!string.IsNullOrWhiteSpace(l.TimeoutMinutes)) doc["timeoutMinutes"] = l.TimeoutMinutes;
+        doc["breakWhen"] = l.BreakWhen;
+        foreach (var (k, raw) in l.Extra) doc[k] = System.Text.Json.Nodes.JsonNode.Parse(raw);
         return doc;
     }
 

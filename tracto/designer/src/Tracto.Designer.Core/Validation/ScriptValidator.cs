@@ -204,6 +204,57 @@ public sealed class ScriptValidator : IScriptValidator
             ValidateSteps(seg.Steps, label + ": ", errors);
             ValidateBlocks(seg.Runtime, seg.Steps, label + ": ", errors);
         }
+
+        ValidateLoops(script, errors);
+    }
+
+    /// <summary>
+    /// Segment loops: the Orchestrator refuses to publish a script whose loops break these rules.
+    /// </summary>
+    private static void ValidateLoops(Script script, List<ValidationError> errors)
+    {
+        var ranges = new List<(int From, int To, string Label)>();
+        for (int i = 0; i < script.Loops.Count; i++)
+        {
+            var l = script.Loops[i];
+            var label = $"Loop {i + 1} ({(string.IsNullOrWhiteSpace(l.Name) ? "unnamed" : l.Name)})";
+            if (string.IsNullOrWhiteSpace(l.Name))
+                errors.Add(new("VAL-051", Error, $"{label}: give the loop a name."));
+            if (l.Range(script.Segments) is not { } r)
+            {
+                errors.Add(new("VAL-051", Error, $"{label}: choose its first and last segment."));
+                continue;
+            }
+            if (r.From > r.To)
+            {
+                errors.Add(new("VAL-051", Error, $"{label}: its first segment comes after its last."));
+                continue;
+            }
+            ranges.Add((r.From, r.To, label));
+            int Index(ScriptSegment g) => script.Segments.IndexOf(g) + 1;
+            if (l.CheckAfter is { } c && (Index(c) < r.From || Index(c) > r.To))
+                errors.Add(new("VAL-051", Error, $"{label}: the break condition is checked after a segment of the loop; \"{c.Name}\" is outside it."));
+            if (l.FinallyFrom is { } f && (Index(f) <= r.From || Index(f) > r.To))
+                errors.Add(new("VAL-051", Error, $"{label}: the segments that run after every pass start inside the loop, after its first segment."));
+            if (string.IsNullOrWhiteSpace(l.BreakLeft) || string.IsNullOrWhiteSpace(l.BreakOp))
+                errors.Add(new("VAL-051", Error, $"{label}: a loop needs a break condition (a value and a check)."));
+            else
+                ValidateWhen(l.BreakWhen, label + " break condition", errors);
+            if (!string.IsNullOrWhiteSpace(l.MaxIterations) && (!int.TryParse(l.MaxIterations, out var max) || max < 1 || max > 10_000_000))
+                errors.Add(new("VAL-051", Error, $"{label}: the most passes must be a whole number from 1 to 10000000."));
+            if (!string.IsNullOrWhiteSpace(l.TimeoutMinutes) &&
+                (!double.TryParse(l.TimeoutMinutes, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var min) || min <= 0))
+                errors.Add(new("VAL-051", Error, $"{label}: the time limit must be a number of minutes above 0."));
+            if (!SegmentLoop.OnErrorOptions.Contains(l.OnError))
+                errors.Add(new("VAL-051", Error, $"{label}: on a failed segment, continue or stop."));
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(l.Item, @"\$\{([^}]+)\}"))
+                if (!m.Groups[1].Value.Trim().StartsWith("param.", StringComparison.Ordinal))
+                    errors.Add(new("VAL-051", Error, $"{label}: the item text reads {m.Value}; it reads ${{param.<name>}} only."));
+        }
+        ranges.Sort((a, b) => a.From.CompareTo(b.From));
+        for (int i = 1; i < ranges.Count; i++)
+            if (ranges[i].From <= ranges[i - 1].To)
+                errors.Add(new("VAL-051", Error, $"{ranges[i - 1].Label} and {ranges[i].Label} overlap; loops may not overlap or nest."));
     }
 
     /// <summary>

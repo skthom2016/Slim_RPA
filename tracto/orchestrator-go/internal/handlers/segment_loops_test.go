@@ -27,8 +27,12 @@ const standardLoop = `{"name":"items","from":2,"to":4,
 
 func loopDB(t *testing.T, loop string) (*sql.DB, string) {
 	t.Helper()
+	return loopDBFor(t, loopScript(loop))
+}
+
+func loopDBFor(t *testing.T, raw string) (*sql.DB, string) {
+	t.Helper()
 	d := dbtest.Open(t)
-	raw := loopScript(loop)
 	s, err := parseSegmentedScript([]byte(raw))
 	if err != nil {
 		t.Fatal(err)
@@ -201,6 +205,105 @@ func TestParseRefusesBadLoops(t *testing.T) {
 	for want, loop := range cases {
 		if _, err := parseSegmentedScript([]byte(loopScript(loop))); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: got %v", want, err)
+		}
+	}
+}
+
+// Segments named instead of numbered, and an item per pass: the run view lists what each pass
+// worked on and why it failed; the last pass, which found nothing, is not listed.
+func TestLoopPassListWithItemAndSegmentNames(t *testing.T) {
+	d, run := loopDB(t, `{"name":"items","from":"Next item","to":"record","checkAfter":"Next item",
+	 "finallyFrom":"Record","item":"invoice ${param.next.Id}",
+	 "breakWhen":{"left":"${param.next.done}","op":"equals","right":"true"}}`)
+	step(t, d, run, 0, 0, "Succeeded", nil)
+	step(t, d, run, 1, 1, "Succeeded", item("A"))
+	step(t, d, run, 2, 1, "Succeeded", nil)
+	step(t, d, run, 3, 1, "Succeeded", nil)
+	step(t, d, run, 1, 2, "Succeeded", item("B"))
+	step(t, d, run, 2, 2, "Failed", nil)
+	step(t, d, run, 3, 2, "Succeeded", nil)
+	step(t, d, run, 1, 3, "Succeeded", done)
+	step(t, d, run, 4, 0, "Succeeded", nil)
+
+	sum := loopSummaries(d, run, loadSegmentedScript(d, "lp", "1.0.0"))[0]
+	if sum.From != 2 || sum.To != 4 || len(sum.PassList) != 2 {
+		t.Fatalf("summary %+v", sum)
+	}
+	if p := sum.PassList[0]; p.Pass != 1 || p.Item != "invoice A" || p.Error != "" {
+		t.Fatalf("pass 1 %+v", p)
+	}
+	if p := sum.PassList[1]; p.Pass != 2 || p.Item != "invoice B" || !strings.Contains(p.Error, "no such invoice") {
+		t.Fatalf("pass 2 %+v", p)
+	}
+	var failed int
+	for _, r := range segmentRuns(d, run) {
+		if r.State == "FAILED" {
+			failed++
+			if r.Error != "no such invoice" {
+				t.Fatalf("segment run error %q", r.Error)
+			}
+		}
+	}
+	if failed != 1 {
+		t.Fatalf("%d failed segment runs", failed)
+	}
+}
+
+// Two loops in one script with a segment between them: each loop counts its own passes and
+// failures, and the segments outside them run once.
+func TestTwoLoopsWithASegmentBetween(t *testing.T) {
+	d, run := loopDBFor(t, `{"id":"lp","name":"Loop","version":"1.0.0",
+ "loops":[
+  {"name":"invoices","from":2,"to":3,"breakWhen":{"left":"${param.next.done}","op":"equals","right":"true"}},
+  {"name":"vendors","from":"Next vendor","to":"Mail vendor","breakWhen":{"left":"${param.vendor.done}","op":"equals","right":"true"}}],
+ "segments":[
+ {"name":"Start","runtime":"terminal","steps":[{}]},
+ {"name":"Next invoice","runtime":"terminal","steps":[{}]},
+ {"name":"Work invoice","runtime":"browser","steps":[{}]},
+ {"name":"Between","runtime":"desktop","steps":[{}]},
+ {"name":"Next vendor","runtime":"terminal","steps":[{}]},
+ {"name":"Mail vendor","runtime":"browser","steps":[{}]},
+ {"name":"End","runtime":"terminal","steps":[{}]}]}`)
+	vendor := func(id string) map[string]string { return map[string]string{"vendor.done": "false", "vendor.Id": id} }
+
+	step(t, d, run, 0, 0, "Succeeded", nil)
+	step(t, d, run, 1, 1, "Succeeded", item("A"))
+	step(t, d, run, 2, 1, "Succeeded", nil)
+	step(t, d, run, 1, 2, "Succeeded", item("B"))
+	step(t, d, run, 2, 2, "Succeeded", nil)
+	step(t, d, run, 1, 3, "Succeeded", done)
+	step(t, d, run, 3, 0, "Succeeded", nil) // between the loops, once
+	if p := step(t, d, run, 4, 1, "Succeeded", vendor("V1")); p["loop.index"] != "1" {
+		t.Fatalf("the second loop starts at pass 1, got %v", p["loop.index"])
+	}
+	step(t, d, run, 5, 1, "Failed", nil) // no finally part: the next pass starts
+	if p := step(t, d, run, 4, 2, "Succeeded", vendor("V2")); p["loop.index"] != "2" || p["loop.failed"] != "false" {
+		t.Fatalf("pass 2 of vendors got %v", p)
+	}
+	step(t, d, run, 5, 2, "Succeeded", nil)
+	step(t, d, run, 4, 3, "Succeeded", map[string]string{"vendor.done": "true"})
+	step(t, d, run, 6, 0, "Succeeded", nil)
+
+	if state, msg := parentState(d, run); state != "Succeeded" {
+		t.Fatalf("parent %s %s", state, msg)
+	}
+	sum := loopSummaries(d, run, loadSegmentedScript(d, "lp", "1.0.0"))
+	if sum[0].Passes != 3 || sum[0].FailedPasses != 0 || sum[0].State != "ENDED" ||
+		sum[1].Passes != 3 || sum[1].FailedPasses != 1 || sum[1].State != "ENDED" {
+		t.Fatalf("summaries %+v", sum)
+	}
+	if sum[1].From != 5 || sum[1].To != 6 {
+		t.Fatalf("vendors by name resolved to %d..%d", sum[1].From, sum[1].To)
+	}
+}
+
+func TestLoopSegmentNamesAndItemAreChecked(t *testing.T) {
+	for _, tc := range []struct{ loop, want string }{
+		{`{"name":"a","from":"Nope","to":4,"breakWhen":{"left":"${param.x}","op":"isEmpty"}}`, "no segment is named"},
+		{`{"name":"a","from":2,"to":4,"item":"${next.Id}","breakWhen":{"left":"${param.x}","op":"isEmpty"}}`, "item reads"},
+	} {
+		if _, err := parseSegmentedScript([]byte(loopScript(tc.loop))); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Fatalf("%s: got %v, want %q", tc.loop, err, tc.want)
 		}
 	}
 }

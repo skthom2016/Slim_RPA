@@ -119,6 +119,20 @@ public sealed class ScriptSegment : INotifyPropertyChanged
 
     public bool IsBrowser => Runtime.Equals("browser", StringComparison.OrdinalIgnoreCase);
 
+    private string _loopLabel = string.Empty;
+
+    /// <summary>
+    /// "in loop items" when a segment loop holds this segment, for the segment list; empty when
+    /// none does. Kept up to date by the editor.
+    /// </summary>
+    public string LoopLabel
+    {
+        get => _loopLabel;
+        set { _loopLabel = value ?? string.Empty; OnPropertyChanged(); OnPropertyChanged(nameof(InLoop)); }
+    }
+
+    public bool InLoop => _loopLabel.Length > 0;
+
     public ObservableCollection<ScriptStep> Steps { get; } = [];
 
     private Dictionary<string, string?>? _when;

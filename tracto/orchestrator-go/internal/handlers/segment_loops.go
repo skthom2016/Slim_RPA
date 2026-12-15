@@ -18,7 +18,9 @@ import (
 //	             "breakWhen": { "left": "${param.next.done}", "op": "equals", "right": "true" },
 //	             "checkAfter": 2, "finallyFrom": 5, "onError": "continue", "maxIterations": "20000" } ]
 //
-// from, to, checkAfter and finallyFrom count segments from 1. The break condition is checked after
+// from, to, checkAfter and finallyFrom name a segment, by its number counted from 1 or by its
+// name. item (optional) is text such as "${param.next.Id}" recorded for each pass, so the run
+// view can say what each pass worked on. The break condition is checked after
 // the checkAfter segment succeeds (default: from). A failed segment ends only its pass unless
 // onError is stop: the segments from finallyFrom to the end of the loop run, then the next pass.
 // Every pass starts with the values stored inside the loop in the last pass removed, and with
@@ -39,7 +41,18 @@ type SegmentLoop struct {
 	StopOnError   bool
 	MaxIterations int
 	Timeout       time.Duration // 0 for none
+	Item          string        // shown for each pass, e.g. ${param.next.Id}; "" for none
 }
+
+// passInfo is what the run view shows for one pass: the item it worked on and why it failed.
+type passInfo struct {
+	Pass  int    `json:"pass"`
+	Item  string `json:"item,omitempty"`
+	Error string `json:"error,omitempty"`
+}
+
+// maxPassInfo caps the passes kept for the run view; the counts cover all passes.
+const maxPassInfo = 500
 
 // loopRun is a loop's progress in one run, kept with the parent run.
 type loopRun struct {
@@ -48,7 +61,47 @@ type loopRun struct {
 	FailedPasses int      `json:"failedPasses"`
 	StartedAt    string   `json:"startedAt"`
 	Ended        bool     `json:"ended"`
-	OutputNames  []string `json:"outputNames,omitempty"` // stored inside the loop in this pass
+	OutputNames  []string   `json:"outputNames,omitempty"` // stored inside the loop in this pass
+	PassList     []passInfo `json:"passList,omitempty"`    // the latest passes, for the run view
+}
+
+// current is the pass being run in the run view's list, added when the pass starts.
+func (st *loopRun) current() *passInfo {
+	if n := len(st.PassList); n > 0 && st.PassList[n-1].Pass == st.Pass {
+		return &st.PassList[n-1]
+	}
+	st.PassList = append(st.PassList, passInfo{Pass: st.Pass})
+	if len(st.PassList) > maxPassInfo {
+		st.PassList = st.PassList[len(st.PassList)-maxPassInfo:]
+	}
+	return &st.PassList[len(st.PassList)-1]
+}
+
+// segmentRef reads a segment named by its number counted from 1 or by its name, and returns the
+// number. ok is false when the field is not there.
+func segmentRef(raw json.RawMessage, names []string) (int, bool, error) {
+	n, ok, err := number(raw)
+	if err == nil || !ok {
+		return n, ok, err
+	}
+	var s string
+	if json.Unmarshal(raw, &s) != nil {
+		return 0, true, err
+	}
+	s = strings.TrimSpace(s)
+	found := 0
+	for i, name := range names {
+		if strings.EqualFold(strings.TrimSpace(name), s) {
+			if found != 0 {
+				return 0, true, fmt.Errorf("two segments are named %q; use the segment number", s)
+			}
+			found = i + 1
+		}
+	}
+	if found == 0 {
+		return 0, true, fmt.Errorf("no segment is named %q", s)
+	}
+	return found, true, nil
 }
 
 // number reads a whole number written as a JSON number or a string.
@@ -77,11 +130,12 @@ func number(raw json.RawMessage) (int, bool, error) {
 
 var loopFields = map[string]bool{
 	"name": true, "from": true, "to": true, "breakWhen": true, "checkAfter": true,
-	"finallyFrom": true, "onError": true, "maxIterations": true, "timeoutMinutes": true,
+	"finallyFrom": true, "onError": true, "maxIterations": true, "timeoutMinutes": true, "item": true,
 }
 
 // parseLoops reads and checks the script's loops, so a bad one is refused when it is published.
-func parseLoops(raw json.RawMessage, segments int) ([]SegmentLoop, error) {
+func parseLoops(raw json.RawMessage, names []string) ([]SegmentLoop, error) {
+	segments := len(names)
 	if len(raw) == 0 || string(raw) == "null" {
 		return nil, nil
 	}
@@ -94,7 +148,7 @@ func parseLoops(raw json.RawMessage, segments int) ([]SegmentLoop, error) {
 		where := fmt.Sprintf("loop %d", i+1)
 		for k := range m {
 			if !loopFields[k] {
-				return nil, fmt.Errorf("%s: unknown field %q (name, from, to, breakWhen, checkAfter, finallyFrom, onError, maxIterations, timeoutMinutes)", where, k)
+				return nil, fmt.Errorf("%s: unknown field %q (name, from, to, breakWhen, checkAfter, finallyFrom, onError, maxIterations, timeoutMinutes, item)", where, k)
 			}
 		}
 		var l SegmentLoop
@@ -105,10 +159,16 @@ func parseLoops(raw json.RawMessage, segments int) ([]SegmentLoop, error) {
 		}
 		where = fmt.Sprintf("loop %d (%s)", i+1, l.Name)
 
-		from, okFrom, errFrom := number(m["from"])
-		to, okTo, errTo := number(m["to"])
-		if !okFrom || errFrom != nil || !okTo || errTo != nil {
-			return nil, fmt.Errorf("%s: from and to are required whole numbers (segments counted from 1)", where)
+		from, okFrom, errFrom := segmentRef(m["from"], names)
+		to, okTo, errTo := segmentRef(m["to"], names)
+		if !okFrom || !okTo {
+			return nil, fmt.Errorf("%s: from and to are required (a segment number counted from 1, or a segment name)", where)
+		}
+		if errFrom != nil {
+			return nil, fmt.Errorf("%s: from: %v", where, errFrom)
+		}
+		if errTo != nil {
+			return nil, fmt.Errorf("%s: to: %v", where, errTo)
 		}
 		if from < 1 || to > segments || from > to {
 			return nil, fmt.Errorf("%s: from %d and to %d must lie in 1..%d with from <= to", where, from, to, segments)
@@ -126,8 +186,8 @@ func parseLoops(raw json.RawMessage, segments int) ([]SegmentLoop, error) {
 		}
 
 		l.CheckAfter = l.From
-		if n, ok, err := number(m["checkAfter"]); err != nil {
-			return nil, fmt.Errorf("%s: checkAfter must be a whole number", where)
+		if n, ok, err := segmentRef(m["checkAfter"], names); err != nil {
+			return nil, fmt.Errorf("%s: checkAfter: %v", where, err)
 		} else if ok {
 			if n < from || n > to {
 				return nil, fmt.Errorf("%s: checkAfter %d must be a segment of the loop (%d..%d)", where, n, from, to)
@@ -136,8 +196,8 @@ func parseLoops(raw json.RawMessage, segments int) ([]SegmentLoop, error) {
 		}
 
 		l.FinallyFrom = -1
-		if n, ok, err := number(m["finallyFrom"]); err != nil {
-			return nil, fmt.Errorf("%s: finallyFrom must be a whole number", where)
+		if n, ok, err := segmentRef(m["finallyFrom"], names); err != nil {
+			return nil, fmt.Errorf("%s: finallyFrom: %v", where, err)
 		} else if ok {
 			if n <= from || n > to {
 				return nil, fmt.Errorf("%s: finallyFrom %d must be a segment of the loop after its first (%d..%d)", where, n, from+1, to)
@@ -177,6 +237,17 @@ func parseLoops(raw json.RawMessage, segments int) ([]SegmentLoop, error) {
 				return nil, fmt.Errorf("%s: timeoutMinutes must be a number above 0", where)
 			}
 			l.Timeout = time.Duration(f * float64(time.Minute))
+		}
+
+		if raw := m["item"]; len(raw) > 0 && string(raw) != "null" {
+			if json.Unmarshal(raw, &l.Item) != nil {
+				return nil, fmt.Errorf("%s: item must be text such as ${param.next.Id}", where)
+			}
+			for _, ref := range conditionRef.FindAllString(l.Item, -1) {
+				if !strings.HasPrefix(strings.TrimSpace(ref[2:len(ref)-1]), "param.") {
+					return nil, fmt.Errorf("%s: item reads %s; it reads ${param.<name>} only", where, ref)
+				}
+			}
 		}
 		loops = append(loops, l)
 	}
@@ -245,6 +316,7 @@ func startPass(db *sql.DB, parentID string, l *SegmentLoop, st *loopRun) bool {
 	st.OutputNames = nil
 	st.Pass++
 	st.PassFailed = false
+	st.current()
 	setParentOutput(db, parentID, "loop.index", strconv.Itoa(st.Pass))
 	setParentOutput(db, parentID, "loop.failed", "false")
 	setParentOutput(db, parentID, "loop.error", "")
@@ -270,8 +342,22 @@ type loopSummary struct {
 	From         int    `json:"from"`
 	To           int    `json:"to"`
 	Passes       int    `json:"passes"`
-	FailedPasses int    `json:"failedPasses"`
-	State        string `json:"state"`
+	FailedPasses int        `json:"failedPasses"`
+	State        string     `json:"state"`
+	Item         string     `json:"item,omitempty"`
+	PassList     []passInfo `json:"passList,omitempty"`
+}
+
+// recordItem keeps the loop's item text for the current pass, with every ${param.x} filled in;
+// a name that is not set is left empty.
+func recordItem(db *sql.DB, parentID string, l *SegmentLoop, st *loopRun) {
+	if l.Item == "" {
+		return
+	}
+	params := runParams(db, parentID)
+	st.current().Item = conditionRef.ReplaceAllStringFunc(l.Item, func(ref string) string {
+		return params[strings.TrimPrefix(strings.TrimSpace(ref[2:len(ref)-1]), "param.")]
+	})
 }
 
 func loopSummaries(db *sql.DB, parentID string, s *segmentedScript) []loopSummary {
@@ -281,9 +367,9 @@ func loopSummaries(db *sql.DB, parentID string, s *segmentedScript) []loopSummar
 	state := loadLoopState(db, parentID)
 	list := make([]loopSummary, len(s.Loops))
 	for i, l := range s.Loops {
-		sum := loopSummary{Name: l.Name, From: l.From + 1, To: l.To + 1, State: "PENDING"}
+		sum := loopSummary{Name: l.Name, From: l.From + 1, To: l.To + 1, State: "PENDING", Item: l.Item}
 		if st := state[i]; st != nil {
-			sum.Passes, sum.FailedPasses = st.Pass, st.FailedPasses
+			sum.Passes, sum.FailedPasses, sum.PassList = st.Pass, st.FailedPasses, st.PassList
 			sum.State = "RUNNING"
 			if st.Ended {
 				sum.State = "ENDED"
@@ -300,12 +386,14 @@ type segmentRun struct {
 	Pass  int    `json:"pass"`
 	RunId string `json:"runId"`
 	State string `json:"state"`
+	Error string `json:"error,omitempty"`
 }
 
 // segmentRuns lists the parent's segment runs, oldest first, keeping the latest 500.
 func segmentRuns(db *sql.DB, parentID string) []segmentRun {
-	rows, err := db.Query(`SELECT * FROM (SELECT SegmentIndex,SegmentPass,Id,State,CreatedAt FROM RunRecords
-	    WHERE ParentRunId=$1 ORDER BY CreatedAt DESC LIMIT 500) r ORDER BY CreatedAt`, parentID)
+	rows, err := db.Query(`SELECT * FROM (SELECT r.SegmentIndex,r.SegmentPass,r.Id,r.State,r.CreatedAt,
+	        COALESCE(f.ErrorMessage,'') FROM RunRecords r LEFT JOIN FinalResultRecords f ON f.RunId=r.Id
+	    WHERE r.ParentRunId=$1 ORDER BY r.CreatedAt DESC LIMIT 500) x ORDER BY CreatedAt`, parentID)
 	if err != nil {
 		return nil
 	}
@@ -315,7 +403,7 @@ func segmentRuns(db *sql.DB, parentID string) []segmentRun {
 		var r segmentRun
 		var idx sql.NullInt64
 		var created any
-		if rows.Scan(&idx, &r.Pass, &r.RunId, &r.State, &created) == nil {
+		if rows.Scan(&idx, &r.Pass, &r.RunId, &r.State, &created, &r.Error) == nil {
 			r.Index = int(idx.Int64)
 			r.State = strings.ToUpper(r.State)
 			list = append(list, r)

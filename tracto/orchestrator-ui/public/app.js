@@ -42,6 +42,7 @@ function badge(state) {
         FAILED: 'b-FAILED', CANCELLED: 'b-CANCELLED', TIMEDOUT: 'b-TIMEDOUT',
         UNKNOWN: 'b-UNKNOWN', CREATED: 'b-CREATED', LEASED: 'b-LEASED',
         AVAILABLE: 'b-AVAILABLE', OFFLINE: 'b-OFFLINE', SKIPPED: 'b-SKIPPED',
+        ENDED: 'b-SUCCEEDED', PENDING: 'b-CREATED',
     }[state] || 'b-default';
     return `<span class="badge ${cls}">${state}</span>`;
 }
@@ -427,8 +428,61 @@ function renderRunLogs(logs) {
     }).join('') + `</div>`;
 }
 
+// A run with segment loops: the segments outside the loops once, then each loop as a table with
+// one row per pass. A segment that did not run in a pass (skipped after a failure, or left out
+// because the loop ended) shows a dash. A state opens that segment run's logs.
+function renderLoopRun(job) {
+    const segs = job.segments || [];
+    const runs = job.segmentRuns || [];
+    const inLoop = i => job.loops.find(l => i + 1 >= l.from && i + 1 <= l.to);
+    const stateLink = r => `<a href="#" class="seg-state" title="Open this segment run's logs"
+        onclick="openLogs('${esc(r.runId)}');return false">${badge(esc(r.state))}</a>`;
+
+    const outside = segs.filter(s => !inLoop(s.index));
+    let html = '';
+    if (outside.length) {
+        html += `<h3 class="logs-heading">Segments outside the loops</h3>
+        <table><thead><tr><th>#</th><th>Segment</th><th>Runtime</th><th>State</th></tr></thead><tbody>` +
+            outside.map(s => {
+                const r = runs.find(x => x.index === s.index && x.pass === 0);
+                return `<tr><td>${s.index + 1}</td><td>${esc(s.name)}</td><td>${esc(s.runtime)}</td>
+                    <td>${r ? stateLink(r) : badge(esc(s.state))}</td></tr>`;
+            }).join('') + `</tbody></table>`;
+    }
+
+    for (const loop of job.loops) {
+        const loopSegs = segs.filter(s => s.index + 1 >= loop.from && s.index + 1 <= loop.to);
+        const passes = new Map();
+        for (const p of (loop.passList || [])) passes.set(p.pass, { pass: p.pass, item: p.item, error: p.error });
+        for (const r of runs) {
+            if (r.pass > 0 && r.index + 1 >= loop.from && r.index + 1 <= loop.to && !passes.has(r.pass))
+                passes.set(r.pass, { pass: r.pass });
+        }
+        const rows = [...passes.values()].sort((a, b) => a.pass - b.pass);
+        const shown = rows.slice(-50);
+        html += `<h3 class="logs-heading">Loop "${esc(loop.name)}": segments ${loop.from} to ${loop.to}</h3>
+        <div class="loop-summary">${badge(esc(loop.state))} ${loop.passes} pass${loop.passes === 1 ? '' : 'es'},
+            ${loop.failedPasses} failed${rows.length > shown.length ? ` · showing the last ${shown.length}` : ''}</div>
+        <table class="loop-table"><thead><tr><th>Pass</th>${loop.item ? '<th>Item</th>' : ''}` +
+            loopSegs.map(s => `<th title="${esc(s.runtime)}">${s.index + 1}. ${esc(s.name)}</th>`).join('') +
+            `<th>Why it failed</th></tr></thead><tbody>` +
+            shown.map(p => `<tr class="${p.error ? 'loop-pass-failed' : ''}"><td>${p.pass}</td>` +
+                (loop.item ? `<td>${p.item ? esc(p.item)
+                    : (loop.state === 'ENDED' && p === rows[rows.length - 1] && !p.error
+                        ? '<span class="loop-none">nothing left: the loop ended</span>' : '')}</td>` : '') +
+                loopSegs.map(s => {
+                    const r = runs.find(x => x.index === s.index && x.pass === p.pass);
+                    return `<td>${r ? stateLink(r) : '<span class="loop-none">–</span>'}</td>`;
+                }).join('') +
+                `<td class="loop-error">${esc(p.error || '')}</td></tr>`).join('') +
+            `</tbody></table>`;
+    }
+    return html;
+}
+
 // A segmented run's segments in order, with SKIPPED for those whose condition did not hold.
-function renderSegments(segments) {
+function renderSegments(segments, job) {
+    if (job && Array.isArray(job.loops) && job.loops.length) return renderLoopRun(job);
     if (!Array.isArray(segments) || segments.length === 0) return '';
     return `<h3 class="logs-heading">Segments</h3>
         <table><thead><tr><th>#</th><th>Segment</th><th>Runtime</th><th>State</th></tr></thead><tbody>` +
@@ -488,7 +542,7 @@ async function loadLogs(runId) {
         : renderRunLogs(logs.logs);
 
     container.innerHTML = `
-        ${renderSegments(job && job.segments)}
+        ${renderSegments(job && job.segments, job)}
         <h3 class="logs-heading">What the runtimes reported</h3>
         ${logSection}
         <h3 class="logs-heading">Run lifecycle</h3>

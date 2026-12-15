@@ -8,7 +8,7 @@ website and no group variables are needed: everything is read and written throug
 
 | File | What it is |
 |---|---|
-| `nested-loop_1.0.0.json` | The script: five segments, one segment loop, one step loop |
+| `nested-loop_1.0.1.json` | The script: five segments, one segment loop, one step loop |
 | `nested-loop.xlsx` | Sheet `Invoices` (`Id`, `Customer`, `Status`, `Message`) and one lines sheet per invoice, `L<Id>` (`Line`, `Item`, `Amount`, `Status`, `Message`) |
 | `out\<Id>\lines.txt` | Written by the loops, one file per invoice (not kept in git) |
 
@@ -55,5 +55,7 @@ Inside segment 3 both loops are in play, and the prefix tells them apart:
 
 ## What to check after a run
 
+- The Logs tab of the run shows one row per pass, with the invoice it worked on (`item`), each
+  segment's state and why a pass failed.
 - The run is `SUCCEEDED`; `GET /jobs/<runId>` shows the loop `invoices` `ENDED` with 4 passes and 1 failed.
 - The sheets and `out\1001\lines.txt` and `out\1002\lines.txt` match the table above.

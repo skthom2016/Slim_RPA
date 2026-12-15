@@ -656,7 +656,7 @@
         },
         "loops": {
           "type": "array",
-          "description": "Segment loops. Each repeats the segments from..to (counted from 1), one pass per item, until breakWhen holds. Loops may not overlap or nest. In the loop's segments ${param.loop.index}, ${param.loop.failed} and ${param.loop.error} are set. See docs/loop-design.md.",
+          "description": "Segment loops. Each repeats the segments from..to (segment numbers counted from 1, or segment names), one pass per item, until breakWhen holds. Loops may not overlap or nest. In the loop's segments ${param.loop.index}, ${param.loop.failed} and ${param.loop.error} are set. See docs/loop-design.md.",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -677,16 +677,16 @@
                   "integer",
                   "string"
                 ],
-                "pattern": "^[0-9]+$",
-                "description": "First segment of the loop, counted from 1"
+                "description": "First segment of the loop: its number counted from 1, or its name",
+                "minLength": 1
               },
               "to": {
                 "type": [
                   "integer",
                   "string"
                 ],
-                "pattern": "^[0-9]+$",
-                "description": "Last segment of the loop, counted from 1"
+                "description": "Last segment of the loop: its number counted from 1, or its name",
+                "minLength": 1
               },
               "breakWhen": {
                 "type": "object",
@@ -742,16 +742,16 @@
                   "integer",
                   "string"
                 ],
-                "pattern": "^[0-9]+$",
-                "description": "The segment after which breakWhen is checked. Default: from"
+                "description": "The segment after which breakWhen is checked (number or name). Default: from",
+                "minLength": 1
               },
               "finallyFrom": {
                 "type": [
                   "integer",
                   "string"
                 ],
-                "pattern": "^[0-9]+$",
-                "description": "Segments from here to 'to' run at the end of every pass, also after a failed segment"
+                "description": "Segments from here to 'to' run at the end of every pass, also after a failed segment (number or name)",
+                "minLength": 1
               },
               "onError": {
                 "type": "string",
@@ -775,6 +775,10 @@
                   "string"
                 ],
                 "description": "After this long the run fails with LOOP_TIMEOUT"
+              },
+              "item": {
+                "type": "string",
+                "description": "Text such as \"invoice ${param.next.Id}\", filled in after checkAfter each pass and shown in the run view. Reads ${param.<name>} only."
               }
             }
           }

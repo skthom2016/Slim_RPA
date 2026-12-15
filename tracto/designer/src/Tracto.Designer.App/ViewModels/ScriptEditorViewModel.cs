@@ -23,10 +23,22 @@ public sealed class ScriptEditorViewModel : INotifyPropertyChanged
         get => _script;
         set
         {
-            if (_script is not null) _script.Segments.CollectionChanged -= OnSegmentsChanged;
+            if (_script is not null)
+            {
+                _script.Segments.CollectionChanged -= OnSegmentsChanged;
+                _script.Loops.CollectionChanged -= OnLoopsChanged;
+                foreach (var l in _script.Loops) l.PropertyChanged -= OnLoopChanged;
+            }
             _script = value;
-            if (_script is not null) _script.Segments.CollectionChanged += OnSegmentsChanged;
+            if (_script is not null)
+            {
+                _script.Segments.CollectionChanged += OnSegmentsChanged;
+                _script.Loops.CollectionChanged += OnLoopsChanged;
+                foreach (var l in _script.Loops) l.PropertyChanged += OnLoopChanged;
+            }
             _selectedSegment = _script?.Segments.FirstOrDefault();
+            _selectedLoop = _script?.Loops.FirstOrDefault();
+            RefreshLoops();
             SelectedRow = null;
             OnPropertyChanged();
             OnPropertyChanged(nameof(HasScript));
@@ -241,6 +253,148 @@ public sealed class ScriptEditorViewModel : INotifyPropertyChanged
         }
     }
 
+    // ── Segment loops ───────────────────────────────────────────────────────
+
+    private SegmentLoop? _selectedLoop;
+
+    /// <summary>A segment as a loop dropdown shows it; <see cref="Segment"/> null is "none".</summary>
+    public sealed record SegmentChoice(ScriptSegment? Segment, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    /// <summary>The segments, numbered, for the loop dropdowns.</summary>
+    public ObservableCollection<SegmentChoice> SegmentChoices { get; } = [];
+
+    /// <summary>The same with a "none" entry first, for the optional segment choices.</summary>
+    public ObservableCollection<SegmentChoice> OptionalSegmentChoices { get; } = [];
+
+    public IReadOnlyList<string> LoopOnErrorOptions => SegmentLoop.OnErrorOptions;
+
+    public ObservableCollection<SegmentLoop>? Loops => _script?.Loops;
+
+    public SegmentLoop? SelectedLoop
+    {
+        get => _selectedLoop;
+        set
+        {
+            _selectedLoop = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(HasSelectedLoop));
+            RaiseLoopChoices();
+            ((RelayCommand)DeleteLoopCommand).RaiseCanExecuteChanged();
+        }
+    }
+
+    public bool HasSelectedLoop => _selectedLoop is not null;
+    public bool HasLoops => _script is { Loops.Count: > 0 };
+
+    private SegmentChoice? Choice(ScriptSegment? g, bool optional) =>
+        (optional ? OptionalSegmentChoices : SegmentChoices).FirstOrDefault(c => ReferenceEquals(c.Segment, g));
+
+    public SegmentChoice? LoopFrom
+    {
+        get => Choice(_selectedLoop?.From, false);
+        set { if (_selectedLoop is not null && value is not null) _selectedLoop.From = value.Segment; }
+    }
+
+    public SegmentChoice? LoopTo
+    {
+        get => Choice(_selectedLoop?.To, false);
+        set { if (_selectedLoop is not null && value is not null) _selectedLoop.To = value.Segment; }
+    }
+
+    public SegmentChoice? LoopCheckAfter
+    {
+        get => Choice(_selectedLoop?.CheckAfter, true);
+        set { if (_selectedLoop is not null && value is not null) _selectedLoop.CheckAfter = value.Segment; }
+    }
+
+    public SegmentChoice? LoopFinallyFrom
+    {
+        get => Choice(_selectedLoop?.FinallyFrom, true);
+        set { if (_selectedLoop is not null && value is not null) _selectedLoop.FinallyFrom = value.Segment; }
+    }
+
+    public ICommand AddLoopCommand    { get; }
+    public ICommand DeleteLoopCommand { get; }
+
+    /// <summary>
+    /// Adds a loop over the selected segment, waiting for the usual way out: the next-row call
+    /// answering done. The author then widens the range and sets the condition.
+    /// </summary>
+    private void AddLoop()
+    {
+        if (_script is not { IsSegmented: true }) return;
+        var at = _selectedSegment ?? _script.Segments.FirstOrDefault();
+        var loop = new SegmentLoop
+        {
+            Name = _script.Loops.Count == 0 ? "items" : $"items{_script.Loops.Count + 1}",
+            From = at, To = at, BreakLeft = "${param.next.done}", BreakOp = "equals", BreakRight = "true",
+        };
+        _script.Loops.Add(loop);
+        SelectedLoop = loop;
+    }
+
+    private void DeleteLoop()
+    {
+        if (_script is null || _selectedLoop is null) return;
+        var i = _script.Loops.IndexOf(_selectedLoop);
+        _script.Loops.Remove(_selectedLoop);
+        SelectedLoop = _script.Loops.Count == 0 ? null : _script.Loops[Math.Min(i, _script.Loops.Count - 1)];
+    }
+
+    private void OnLoopsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.OldItems is not null) foreach (SegmentLoop l in e.OldItems) l.PropertyChanged -= OnLoopChanged;
+        if (e.NewItems is not null) foreach (SegmentLoop l in e.NewItems) l.PropertyChanged += OnLoopChanged;
+        RefreshLoops();
+    }
+
+    private void OnLoopChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        RefreshLoopLabels();
+        if (ReferenceEquals(sender, _selectedLoop)) RaiseLoopChoices();
+    }
+
+    /// <summary>Rebuilds the dropdowns and the "in loop" marks after segments or loops change.</summary>
+    private void RefreshLoops()
+    {
+        SegmentChoices.Clear();
+        OptionalSegmentChoices.Clear();
+        OptionalSegmentChoices.Add(new SegmentChoice(null, "(none)"));
+        if (_script is not null)
+            for (int i = 0; i < _script.Segments.Count; i++)
+            {
+                var c = new SegmentChoice(_script.Segments[i], $"{i + 1}. {_script.Segments[i].Name}");
+                SegmentChoices.Add(c);
+                OptionalSegmentChoices.Add(c);
+            }
+        if (_selectedLoop is not null && _script?.Loops.Contains(_selectedLoop) != true)
+            _selectedLoop = _script?.Loops.FirstOrDefault();
+        RefreshLoopLabels();
+        OnPropertyChanged(nameof(Loops));
+        OnPropertyChanged(nameof(HasLoops));
+        OnPropertyChanged(nameof(SelectedLoop));
+        OnPropertyChanged(nameof(HasSelectedLoop));
+        RaiseLoopChoices();
+    }
+
+    private void RaiseLoopChoices()
+    {
+        OnPropertyChanged(nameof(LoopFrom));
+        OnPropertyChanged(nameof(LoopTo));
+        OnPropertyChanged(nameof(LoopCheckAfter));
+        OnPropertyChanged(nameof(LoopFinallyFrom));
+    }
+
+    private void RefreshLoopLabels()
+    {
+        if (_script is null) return;
+        foreach (var g in _script.Segments)
+            g.LoopLabel = SegmentLoop.Holding(_script, g) is { } l ? $"in loop {l.Name}" : string.Empty;
+    }
+
     public ICommand AddStepCommand        { get; }
     public ICommand DeleteStepCommand     { get; }
     public ICommand MoveUpCommand         { get; }
@@ -274,6 +428,8 @@ public sealed class ScriptEditorViewModel : INotifyPropertyChanged
                                                   _ => SelectedRow?.SelectedParameter is not null);
         InsertReferenceCommand = new RelayCommand(p => SelectedRow?.InsertReference(p),
                                                   _ => SelectedRow?.SelectedParameter is not null);
+        AddLoopCommand         = new RelayCommand(_ => AddLoop(), _ => _script is { IsSegmented: true });
+        DeleteLoopCommand      = new RelayCommand(_ => DeleteLoop(), _ => _selectedLoop is not null);
     }
 
     public void LoadScript(Script script)
@@ -449,6 +605,7 @@ public sealed class ScriptEditorViewModel : INotifyPropertyChanged
     {
         if (_selectedSegment is not null && _script is not null && !_script.Segments.Contains(_selectedSegment))
             _selectedSegment = _script.Segments.FirstOrDefault();
+        RefreshLoops();
         RefreshSegmentState();
     }
 
@@ -487,6 +644,8 @@ public sealed class ScriptEditorViewModel : INotifyPropertyChanged
         ((RelayCommand)MoveSegmentUpCommand).RaiseCanExecuteChanged();
         ((RelayCommand)MoveSegmentDownCommand).RaiseCanExecuteChanged();
         ((RelayCommand)MergeToSingleCommand).RaiseCanExecuteChanged();
+        ((RelayCommand)AddLoopCommand).RaiseCanExecuteChanged();
+        ((RelayCommand)DeleteLoopCommand).RaiseCanExecuteChanged();
         ((RelayCommand)AddParameterCommand).RaiseCanExecuteChanged();
         ((RelayCommand)DeleteParameterCommand).RaiseCanExecuteChanged();
         ((RelayCommand)InsertReferenceCommand).RaiseCanExecuteChanged();
