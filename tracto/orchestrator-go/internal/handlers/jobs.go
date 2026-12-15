@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -169,6 +170,32 @@ func scriptRuntimeType(db *sql.DB, artifactID, version string) string {
 	return strings.ToLower(strings.TrimSpace(rt))
 }
 
+// maxPullWaitMs caps how long a pull is held; the workers' HTTP clients give up after 30 seconds.
+const maxPullWaitMs = 25_000
+
+// waitForRun waits until a run this worker could take is queued, the wait is over or the worker
+// hung up. It reports whether such a run is there.
+func waitForRun(ctx context.Context, db *sql.DB, runtimeType string, waitMs int) bool {
+	waitMs = min(waitMs, maxPullWaitMs)
+	deadline := time.Now().Add(time.Duration(waitMs) * time.Millisecond)
+	for {
+		var n int
+		db.QueryRowContext(ctx, `SELECT COUNT(*) FROM RunRecords WHERE State='Queued' AND (RuntimeType='' OR RuntimeType=$1)
+		    AND (WorkerId IS NULL OR OfferExpiresAt IS NULL OR OfferExpiresAt <= $2)`, runtimeType, time.Now().UTC()).Scan(&n)
+		if n > 0 {
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(250 * time.Millisecond):
+		}
+	}
+}
+
 // POST /jobs/pull
 func (h *JobHandler) PullJob(w http.ResponseWriter, r *http.Request) {
 	var req struct {
@@ -177,6 +204,9 @@ func (h *JobHandler) PullJob(w http.ResponseWriter, r *http.Request) {
 		CapabilityNames      []string `json:"capabilityNames"`
 		InteractiveSessionId *string  `json:"interactiveSessionId"`
 		SessionState         string   `json:"sessionState"`
+		// WaitMs holds the pull open until a run for this worker is queued or the time is up
+		// (at most maxPullWaitMs), so a run starts within a moment instead of at the next poll.
+		WaitMs int `json:"waitMs"`
 	}
 	if !decodeJSON(w, r, &req) {
 		return
@@ -244,6 +274,17 @@ func (h *JobHandler) PullJob(w http.ResponseWriter, r *http.Request) {
 	h.db.QueryRow(`SELECT COUNT(*) FROM LeaseRecords WHERE WorkerId=$1 AND State<>'Expired'`, req.WorkerId).Scan(&leaseCount)
 	if leaseCount > 0 {
 		respond(w, http.StatusOK, map[string]string{"result": "QueueFull"})
+		return
+	}
+
+	if req.WaitMs > 0 && !waitForRun(r.Context(), h.db, req.RuntimeType, req.WaitMs) {
+		respond(w, http.StatusOK, map[string]string{"result": "NoPendingJob"})
+		return
+	}
+	// A desktop machine may have locked, or be settling after an unlock, while the pull was held.
+	if req.WaitMs > 0 && strings.EqualFold(req.RuntimeType, "desktop") &&
+		(serviceSaysLocked(h.db, req.WorkerId) || stillSettling(h.db, req.WorkerId)) {
+		respond(w, http.StatusOK, map[string]string{"result": "NoPendingJob"})
 		return
 	}
 
@@ -386,6 +427,10 @@ func (h *JobHandler) GetJob(w http.ResponseWriter, r *http.Request) {
 	}
 	if runtimeType == segmentedRuntime {
 		resp["segments"] = segmentStatuses(h.db, runID, artifactID, version)
+		if s := loadSegmentedScript(h.db, artifactID, version); s != nil && len(s.Loops) > 0 {
+			resp["loops"] = loopSummaries(h.db, runID, s)
+			resp["segmentRuns"] = segmentRuns(h.db, runID)
+		}
 	}
 	if parentID.Valid && parentID.String != "" {
 		resp["parentRunId"] = parentID.String

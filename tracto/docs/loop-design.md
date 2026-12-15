@@ -4,7 +4,10 @@ Created: 2026-12-14 | Last updated: 2026-12-15
 
 Status: the step loop is built and tested in all three runtimes, with `http.get` / `http.post`
 in every runtime, JSON-safe body values and sheet-service `/row/next` and `/row/reset`. It ran live
-on ACME (`demo/acme-loop`). The segment loop is not built. It replaces sections 4 to 7 of
+on ACME (`demo/acme-loop`). The segment loop and held pulls are built in the Orchestrator and the
+three runtimes, and ran live across browser, terminal and desktop segments
+(`demo/acme-segment-loop`) and with a step loop inside a segment loop (`demo/nested-loop`). The
+run view and the Designer's loop editor are still to do. It replaces sections 4 to 7 of
 `script-control-flow-design.md` (loops, `foreach`, errors inside a loop, reporting), which planned
 loops for the desktop runtime only.
 
@@ -346,10 +349,18 @@ Refused at publish, with the loop and field named:
    Designer's block view and checks. **Done.**
 4. Live check: a browser-only invoice loop (search, read, write back) over a real sheet. **Done:** `demo/acme-loop`, 3 invoices `Done` and one unknown invoice `Failed` in one run.
 5. Orchestrator: held pulls and segment loops;
-   tests against the existing segment tests.
+   tests against the existing segment tests. **Done:** `loops` checked at publish, passes with
+   `breakWhen`, `checkAfter`, `finallyFrom`, `onError`, `LOOP_LIMIT` and `LOOP_TIMEOUT`, values
+   cleared each pass, loop state kept in the database; `waitMs` on `/jobs/pull` (at most 25 s,
+   `PULL_WAIT_MS` on the workers, default 20 s). The validators, the schema and the Designer accept
+   `loops`; the Designer keeps them on save but has no editor for them yet. A failed run's
+   `errorMessage` is sent by every runtime and kept, so `${param.loop.error}` carries the reason.
 6. UI and Designer.
 7. Live check: an invoice loop with browser download, terminal folder and file, and a desktop step,
-   over several rows, with one row made to fail.
+   over several rows, with one row made to fail. **Done:** `demo/acme-segment-loop` (browser lookup,
+   terminal folder and file, desktop write-back; 3 invoices `Done`, one `Failed` with the browser's
+   reason, 83 s for 18 segment runs) and `demo/nested-loop` (a step loop over each invoice's lines
+   inside a segment loop over invoices). A browser download inside the loop is not yet run.
 8. Skills and docs.
 
 ## Risks

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -42,6 +43,7 @@ type segmentedScript struct {
 	Version  string
 	Params   map[string]string
 	Segments []Segment
+	Loops    []SegmentLoop
 }
 
 const segmentedRuntime = "segmented"
@@ -76,6 +78,7 @@ func parseSegmentedScript(raw []byte) (*segmentedScript, error) {
 		Version  string                       `json:"version"`
 		Params   map[string]any               `json:"params"`
 		Segments []map[string]json.RawMessage `json:"segments"`
+		Loops    json.RawMessage              `json:"loops"`
 	}
 	rootJSON, _ := json.Marshal(root)
 	if err := json.Unmarshal(rootJSON, &doc); err != nil {
@@ -155,8 +158,13 @@ func parseSegmentedScript(raw []byte) (*segmentedScript, error) {
 		}
 	}
 
+	loops, err := parseLoops(doc.Loops, len(segments))
+	if err != nil {
+		return nil, err
+	}
+
 	return &segmentedScript{
-		Id: doc.Id, Name: doc.Name, Version: doc.Version, Params: params, Segments: segments,
+		Id: doc.Id, Name: doc.Name, Version: doc.Version, Params: params, Segments: segments, Loops: loops,
 	}, nil
 }
 
@@ -252,19 +260,20 @@ func startSegmentedRun(db *sql.DB, s *segmentedScript, req runSpec) (string, err
 		return "", err
 	}
 
-	if err := queueFrom(db, runID, s, 0, params); err != nil {
+	if err := queueFrom(db, runID, s, 0); err != nil {
 		finishParent(db, runID, "Failed", "the first segment could not be queued: "+err.Error())
 		return "", err
 	}
 	return runID, nil
 }
 
-// queueSegment queues the child run for one segment. It does nothing when a child for that
-// segment already exists (a duplicate result post), and it withdraws the child again when
-// the parent stopped running in the meantime (a cancel or timeout that raced this call).
-func queueSegment(db *sql.DB, parentID string, s *segmentedScript, index int, params map[string]string) error {
+// queueSegment queues the child run for one segment in one pass (0 outside a loop). It does
+// nothing when that child already exists (a duplicate result post), and it withdraws the child
+// again when the parent stopped running in the meantime (a cancel or timeout that raced this call).
+func queueSegment(db *sql.DB, parentID string, s *segmentedScript, index, pass int, params map[string]string) error {
 	var existing int
-	db.QueryRow(`SELECT COUNT(*) FROM RunRecords WHERE ParentRunId=$1 AND SegmentIndex=$2`, parentID, index).Scan(&existing)
+	db.QueryRow(`SELECT COUNT(*) FROM RunRecords WHERE ParentRunId=$1 AND SegmentIndex=$2 AND SegmentPass=$3`,
+		parentID, index, pass).Scan(&existing)
 	if existing > 0 {
 		return nil
 	}
@@ -288,14 +297,19 @@ func queueSegment(db *sql.DB, parentID string, s *segmentedScript, index int, pa
 		Params:       params,
 		ParentRunId:  &parentID,
 		SegmentIndex: &index,
+		SegmentPass:  pass,
 	})
 	if err != nil {
 		return err
 	}
-	journalParent(db, parentID, "SEGMENT_QUEUED", map[string]any{
+	queued := map[string]any{
 		"segment": index + 1, "name": s.Segments[index].Name,
 		"runtime": s.Segments[index].Runtime, "runId": childID,
-	})
+	}
+	if pass > 0 {
+		queued["pass"] = pass
+	}
+	journalParent(db, parentID, "SEGMENT_QUEUED", queued)
 
 	var parentState string
 	db.QueryRow(`SELECT State FROM RunRecords WHERE Id=$1`, parentID).Scan(&parentState)
@@ -317,22 +331,31 @@ func cancelRequested(db *sql.DB, parentID string) bool {
 }
 
 // advanceSegments runs after a child run reaches a terminal state: it copies the child's
-// outputs to the parent and queues the next segment, or closes the parent.
+// outputs to the parent and queues the next segment, or closes the parent. Inside a segment loop
+// it also checks the loop's break condition, starts the next pass, and on a failed segment moves
+// on to the loop's finally part instead of ending the run (unless onError is stop).
 func advanceSegments(db *sql.DB, runID, terminalState string) {
 	var parentID sql.NullString
 	var index sql.NullInt64
-	if err := db.QueryRow(`SELECT ParentRunId,SegmentIndex FROM RunRecords WHERE Id=$1`, runID).
-		Scan(&parentID, &index); err != nil || !parentID.Valid || parentID.String == "" {
+	var pass int
+	if err := db.QueryRow(`SELECT ParentRunId,SegmentIndex,SegmentPass FROM RunRecords WHERE Id=$1`, runID).
+		Scan(&parentID, &index, &pass); err != nil || !parentID.Valid || parentID.String == "" {
 		return
 	}
 
 	var parentState, artifactID, version string
-	var paramsJSON sql.NullString
-	if err := db.QueryRow(`SELECT State,ScriptArtifactId,ScriptVersion,ParamsJson FROM RunRecords WHERE Id=$1`,
-		parentID.String).Scan(&parentState, &artifactID, &version, &paramsJSON); err != nil {
+	if err := db.QueryRow(`SELECT State,ScriptArtifactId,ScriptVersion FROM RunRecords WHERE Id=$1`,
+		parentID.String).Scan(&parentState, &artifactID, &version); err != nil {
 		return
 	}
 	if !strings.EqualFold(parentState, "Running") {
+		return
+	}
+	// A result posted twice must not move the run on twice.
+	var seen int
+	db.QueryRow(`SELECT COUNT(*) FROM JournalEntries WHERE RunId=$1 AND EventType LIKE 'SEGMENT\_%' AND EventType<>'SEGMENT_QUEUED'
+	    AND Payload::jsonb->>'runId'=$2`, parentID.String, runID).Scan(&seen)
+	if seen > 0 {
 		return
 	}
 	s := loadSegmentedScript(db, artifactID, version)
@@ -346,41 +369,108 @@ func advanceSegments(db *sql.DB, runID, terminalState string) {
 		return
 	}
 	label := fmt.Sprintf("segment %d (%s)", idx+1, s.Segments[idx].Name)
+	event := map[string]any{"segment": idx + 1, "name": s.Segments[idx].Name, "runId": runID}
+	if pass > 0 {
+		event["pass"] = pass
+		label = fmt.Sprintf("%s in pass %d", label, pass)
+	}
 
 	if cancelRequested(db, parentID.String) {
-		journalParent(db, parentID.String, "SEGMENT_"+strings.ToUpper(terminalState),
-			map[string]any{"segment": idx + 1, "name": s.Segments[idx].Name, "runId": runID})
+		journalParent(db, parentID.String, "SEGMENT_"+strings.ToUpper(terminalState), event)
 		finishParent(db, parentID.String, "Cancelled", "cancelled while "+label+" was running")
 		return
 	}
 
+	state := loadLoopState(db, parentID.String)
+	li, loop := s.loopAt(idx)
+	var st *loopRun
+	if loop != nil {
+		if st = state[li]; st == nil {
+			st = &loopRun{}
+			state[li] = st
+		}
+	}
+
 	if !strings.EqualFold(terminalState, "Succeeded") {
-		journalParent(db, parentID.String, "SEGMENT_"+strings.ToUpper(terminalState),
-			map[string]any{"segment": idx + 1, "name": s.Segments[idx].Name, "runId": runID})
-		finishParent(db, parentID.String, canonicalState(terminalState), label+" ended "+terminalState)
+		journalParent(db, parentID.String, "SEGMENT_"+strings.ToUpper(terminalState), event)
+		failed := strings.EqualFold(terminalState, "Failed") || strings.EqualFold(terminalState, "TimedOut")
+		if loop == nil || loop.StopOnError || !failed {
+			finishParent(db, parentID.String, canonicalState(terminalState), label+" ended "+terminalState)
+			return
+		}
+		// The pass failed, the loop goes on: run its finally part, or start the next pass.
+		if !st.PassFailed {
+			st.PassFailed = true
+			st.FailedPasses++
+		}
+		reason := label + " ended " + terminalState
+		var message sql.NullString
+		db.QueryRow(`SELECT ErrorMessage FROM FinalResultRecords WHERE RunId=$1`, runID).Scan(&message)
+		if message.Valid && message.String != "" {
+			reason += ": " + message.String
+		}
+		setParentOutput(db, parentID.String, "loop.failed", "true")
+		setParentOutput(db, parentID.String, "loop.error", reason)
+		journalParent(db, parentID.String, "LOOP_PASS_FAILED", map[string]any{"loop": loop.Name, "pass": st.Pass, "error": reason})
+		next := loop.From
+		if loop.FinallyFrom >= 0 && idx < loop.FinallyFrom {
+			next = loop.FinallyFrom
+		}
+		saveLoopState(db, parentID.String, state)
+		if err := queueFrom(db, parentID.String, s, next); err != nil {
+			finishParent(db, parentID.String, "Failed", fmt.Sprintf("segment %d could not be queued: %v", next+1, err))
+		}
 		return
 	}
 
 	now := nowStr()
 	for name, value := range loadOutputs(db, runID) {
 		db.Exec(upsertRunOutput, parentID.String, name, value, now)
+		if st != nil && !slices.Contains(st.OutputNames, name) {
+			st.OutputNames = append(st.OutputNames, name)
+		}
 	}
-	journalParent(db, parentID.String, "SEGMENT_SUCCEEDED",
-		map[string]any{"segment": idx + 1, "name": s.Segments[idx].Name, "runId": runID})
+	journalParent(db, parentID.String, "SEGMENT_SUCCEEDED", event)
 
 	next := idx + 1
+	if loop != nil {
+		switch {
+		case idx == loop.CheckAfter && breakHolds(db, parentID.String, loop, st):
+			next = loop.To + 1
+		case !st.Ended && idx == loop.To:
+			next = loop.From
+		}
+		if st.Ended && next != loop.To+1 {
+			return // the break condition could not be checked; the run is closed
+		}
+		saveLoopState(db, parentID.String, state)
+	}
 
 	// The next segment sees the parent params plus every output collected so far; a later
 	// segment's output wins when names repeat. Segments whose condition does not hold are skipped;
 	// when none is left the parent succeeds.
-	params := map[string]string{}
-	if paramsJSON.Valid {
-		json.Unmarshal([]byte(paramsJSON.String), &params)
-	}
-	maps.Copy(params, loadOutputs(db, parentID.String))
-	if err := queueFrom(db, parentID.String, s, next, params); err != nil {
+	if err := queueFrom(db, parentID.String, s, next); err != nil {
 		finishParent(db, parentID.String, "Failed", fmt.Sprintf("segment %d could not be queued: %v", next+1, err))
 	}
+}
+
+// breakHolds checks a loop's break condition. When it holds the loop is marked ended; when it
+// cannot be checked the run is failed and the loop is marked ended too, so nothing more is queued.
+func breakHolds(db *sql.DB, parentID string, loop *SegmentLoop, st *loopRun) bool {
+	ok, account, err := loop.BreakWhen.evaluate(runParams(db, parentID))
+	if err != nil {
+		st.Ended = true
+		finishParent(db, parentID, "Failed", fmt.Sprintf("loop %q: the breakWhen could not be checked: %v", loop.Name, err))
+		return false
+	}
+	if !ok {
+		return false
+	}
+	st.Ended = true
+	journalParent(db, parentID, "LOOP_ENDED", map[string]any{
+		"loop": loop.Name, "passes": st.Pass, "failedPasses": st.FailedPasses, "condition": account,
+	})
+	return true
 }
 
 // finishParent moves a parent run to a terminal state and records the result.
@@ -431,6 +521,7 @@ type segmentStatus struct {
 	Name    string            `json:"name"`
 	Runtime string            `json:"runtime"`
 	RunId   string            `json:"runId,omitempty"`
+	Pass    int               `json:"pass,omitempty"` // the pass of its latest run, in a segment loop
 	State   string            `json:"state"`
 	Outputs map[string]string `json:"outputs"`
 }
@@ -450,19 +541,19 @@ func segmentStatuses(db *sql.DB, parentID, artifactID, version string) []segment
 		}
 		list[i] = segmentStatus{Index: i, Name: seg.Name, Runtime: seg.Runtime, State: state, Outputs: map[string]string{}}
 	}
-	rows, err := db.Query(`SELECT Id,SegmentIndex,State FROM RunRecords WHERE ParentRunId=$1 ORDER BY CreatedAt`, parentID)
+	rows, err := db.Query(`SELECT Id,SegmentIndex,State,SegmentPass FROM RunRecords WHERE ParentRunId=$1 ORDER BY CreatedAt`, parentID)
 	if err != nil {
 		return list
 	}
 	type child struct {
 		id, state string
-		idx       int
+		idx, pass int
 	}
 	var children []child
 	for rows.Next() {
 		var c child
 		var idx sql.NullInt64
-		if rows.Scan(&c.id, &idx, &c.state) == nil {
+		if rows.Scan(&c.id, &idx, &c.state, &c.pass) == nil {
 			c.idx = int(idx.Int64)
 			children = append(children, c)
 		}
@@ -473,6 +564,7 @@ func segmentStatuses(db *sql.DB, parentID, artifactID, version string) []segment
 			continue
 		}
 		list[c.idx].RunId = c.id
+		list[c.idx].Pass = c.pass
 		list[c.idx].State = strings.ToUpper(c.state)
 		list[c.idx].Outputs = loadOutputs(db, c.id)
 	}

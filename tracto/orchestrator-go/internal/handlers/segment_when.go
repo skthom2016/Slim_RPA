@@ -192,13 +192,32 @@ func (c SegmentCondition) evaluate(params map[string]string) (bool, string, erro
 }
 
 // queueFrom queues the first segment from index start whose condition holds. Segments whose
-// condition does not hold are recorded as skipped. When none is left the parent succeeds; a
-// condition that cannot be checked fails the parent. The error is for a queue that failed.
-func queueFrom(db *sql.DB, parentID string, s *segmentedScript, start int, params map[string]string) error {
+// condition does not hold are recorded as skipped. Reaching the first segment of a loop starts a
+// pass; passing its last segment goes back to its first. When no segment is left the parent
+// succeeds; a condition that cannot be checked fails the parent. The error is for a queue that failed.
+func queueFrom(db *sql.DB, parentID string, s *segmentedScript, start int) error {
+	state := loadLoopState(db, parentID)
 	for i := start; i < len(s.Segments); i++ {
+		pass := 0
+		if li, loop := s.loopAt(i); loop != nil {
+			st := state[li]
+			if st == nil {
+				st = &loopRun{}
+				state[li] = st
+			}
+			if i == loop.From {
+				if !startPass(db, parentID, loop, st) {
+					saveLoopState(db, parentID, state)
+					return nil
+				}
+				saveLoopState(db, parentID, state)
+			}
+			pass = st.Pass
+		}
+		params := runParams(db, parentID)
 		seg := s.Segments[i]
 		if seg.When == nil {
-			return queueSegment(db, parentID, s, i, params)
+			return queueSegment(db, parentID, s, i, pass, params)
 		}
 		ok, account, err := seg.When.evaluate(params)
 		if err != nil {
@@ -206,19 +225,24 @@ func queueFrom(db *sql.DB, parentID string, s *segmentedScript, start int, param
 				fmt.Sprintf("segment %d (%s): the condition could not be checked: %v", i+1, seg.Name, err))
 			return nil
 		}
+		event := map[string]any{"segment": i + 1, "name": seg.Name, "condition": account}
+		if pass > 0 {
+			event["pass"] = pass
+		}
 		if ok {
-			journalParent(db, parentID, "SEGMENT_CONDITION_MET", map[string]any{
-				"segment": i + 1, "name": seg.Name, "condition": account,
-			})
-			return queueSegment(db, parentID, s, i, params)
+			journalParent(db, parentID, "SEGMENT_CONDITION_MET", event)
+			return queueSegment(db, parentID, s, i, pass, params)
 		}
 		var already int
 		db.QueryRow(`SELECT COUNT(*) FROM JournalEntries WHERE RunId=$1 AND EventType='SEGMENT_SKIPPED'
-		    AND Payload::jsonb->>'segment'=$2`, parentID, strconv.Itoa(i+1)).Scan(&already)
+		    AND Payload::jsonb->>'segment'=$2 AND COALESCE(Payload::jsonb->>'pass','0')=$3`,
+			parentID, strconv.Itoa(i+1), strconv.Itoa(pass)).Scan(&already)
 		if already == 0 {
-			journalParent(db, parentID, "SEGMENT_SKIPPED", map[string]any{
-				"segment": i + 1, "name": seg.Name, "condition": account,
-			})
+			journalParent(db, parentID, "SEGMENT_SKIPPED", event)
+		}
+		// Skipping the last segment of a loop ends the pass: the next one starts at its first.
+		if _, loop := s.loopAt(i); loop != nil && i == loop.To {
+			i = loop.From - 1
 		}
 	}
 	finishParent(db, parentID, "Succeeded", "")

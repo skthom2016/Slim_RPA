@@ -47,6 +47,8 @@ public sealed class JsonScriptSerializer : IScriptSerializer
                         _                    => kv.Value.GetRawText()
                     };
             }
+            if (doc.TryGetProperty("loops", out var loopsEl) && loopsEl.ValueKind == JsonValueKind.Array)
+                s.LoopsJson = loopsEl.GetRawText();
             foreach (var segEl in segmentsEl.EnumerateArray())
             {
                 var seg = new ScriptSegment

@@ -29,14 +29,21 @@ public static class ScriptDocument
         })
     };
 
-    private static object Segmented(Script script) => new
+    // loops is written only when the script has them, so a script without loops keeps its bytes.
+    private static object Segmented(Script script)
     {
-        id       = script.Id,
-        name     = script.Name,
-        version  = script.Version,
-        @params  = script.Params,
-        segments = script.Segments.Select(Segment)
-    };
+        var doc = new Dictionary<string, object?>
+        {
+            ["id"] = script.Id,
+            ["name"] = script.Name,
+            ["version"] = script.Version,
+            ["params"] = script.Params,
+        };
+        if (!string.IsNullOrWhiteSpace(script.LoopsJson))
+            doc["loops"] = System.Text.Json.Nodes.JsonNode.Parse(script.LoopsJson);
+        doc["segments"] = script.Segments.Select(Segment);
+        return doc;
+    }
 
     // mode is written only when set, so a segment that follows the browser host's own
     // configuration stays as it was.

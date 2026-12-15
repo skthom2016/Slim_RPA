@@ -1,6 +1,6 @@
 # Terminal Runtime
 
-Created: 2026-12-07 | Last updated: 2026-12-14
+Created: 2026-12-07 | Last updated: 2026-12-15
 
 The terminal worker runs the `terminal` segments of a script: commands in Windows PowerShell,
 PowerShell 7, cmd or bash in WSL. It works like the browser and desktop workers: it registers with
@@ -28,6 +28,7 @@ of `appsettings.json`, or environment variables such as `Terminal__Shells`.
 | `RegisteredOnly` | `false` | When true, a step may only run a registered command (`commandRef`). |
 | `CommandsFile` | empty | The JSON file of registered commands. |
 | `PollIntervalMs`, `HeartbeatIntervalMs` | `5000`, `15000` | How often the worker asks for work and reports a running job. |
+| `PullWaitMs` | `20000` | How long the Orchestrator may hold a request for work open until a job is queued, so a job starts within a moment. `0` asks every `PollIntervalMs` instead. |
 
 ## A terminal step
 

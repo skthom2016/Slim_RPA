@@ -37,9 +37,10 @@ public sealed class BrowserWorker(
         while (!ct.IsCancellationRequested)
         {
             JobLease? lease;
+            var asked = System.Diagnostics.Stopwatch.StartNew();
             try
             {
-                lease = await orchestrator.PullAsync(options.WorkerId, options.InteractiveSessionId, ct).ConfigureAwait(false);
+                lease = await orchestrator.PullAsync(options.WorkerId, options.InteractiveSessionId, options.PullWaitMs, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException) { break; }
             catch (Exception ex)
@@ -51,7 +52,10 @@ public sealed class BrowserWorker(
 
             if (lease is null)
             {
-                await DelaySafe(options.PollIntervalMs, ct).ConfigureAwait(false);
+                // A pull the Orchestrator held for the whole wait is asked again at once; one it
+                // answered straight away (an older Orchestrator, or no wait set) waits as before.
+                var held = options.PullWaitMs > 0 && asked.ElapsedMilliseconds >= options.PullWaitMs - 2_000;
+                await DelaySafe(held ? 100 : options.PollIntervalMs, ct).ConfigureAwait(false);
                 continue;
             }
 
@@ -133,7 +137,8 @@ public sealed class BrowserWorker(
                 outcome.UnknownReason,
                 BrowserRunEngine.BuildResultPayload(outcome),
                 outcome.Outputs,
-                CancellationToken.None).ConfigureAwait(false);
+                CancellationToken.None,
+                outcome.TerminalState == "Succeeded" ? null : outcome.Message).ConfigureAwait(false);
 
             log.LogInformation("Run {RunId} complete — {State}{Detail}",
                 lease.RunId, outcome.TerminalState, outcome.Message is null ? string.Empty : $": {outcome.Message}");

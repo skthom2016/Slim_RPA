@@ -91,8 +91,8 @@ function validate(file) {
     report.error('This is an upload body ({"schemaVersion","payload"}). Write the flat Designer format.');
 
   const segmented = doc.segments !== undefined;
-  const top = segmented ? ['id', 'name', 'version', 'params', 'segments'] : ['id', 'name', 'version', 'targetRuntime', 'steps'];
-  const required = segmented ? ['id', 'name', 'version', 'segments'] : top;
+  const top = segmented ? ['id', 'name', 'version', 'params', 'loops', 'segments'] : ['id', 'name', 'version', 'targetRuntime', 'steps'];
+  const required = segmented ? ['id', 'name', 'version', 'segments'] : ['id', 'name', 'version', 'targetRuntime', 'steps'];
   for (const k of required) if (doc[k] === undefined) report.error(`missing top-level field "${k}"`);
   for (const k of Object.keys(doc)) {
     if (top.includes(k)) continue;
@@ -171,6 +171,7 @@ function validateSegmented(doc, report) {
 
   const produced = new Map(); // storeAs name -> { runtime, action, fields, sheetRoute, segment }
   const warnedParams = new Set();
+  const inLoop = checkLoops(doc, report);
   doc.segments.forEach((seg, i) => {
     const n = i + 1;
     const name = seg && typeof seg === 'object' && typeof seg.name === 'string' && seg.name ? ` "${seg.name}"` : '';
@@ -191,7 +192,7 @@ function validateSegmented(doc, report) {
 
     const ctx = {
       report, runtime, segmented: true, declared, produced, warnedParams,
-      local: new Map(), label: () => `${where}, `, segmentNumber: n,
+      local: new Map(), label: () => `${where}, `, segmentNumber: n, inSegmentLoop: inLoop.has(n),
     };
     checkSteps(seg.steps, ctx);
     for (const [k, v] of ctx.local) {
@@ -266,6 +267,60 @@ function checkTerminalStep(step, where, ctx, defineStore) {
   if (has('command') && shell === 'cmd' && /\$\{(env|secret):/i.test(p.command) && p.command.includes('!'))
     report.warn(`${w}: a cmd command that reads a variable runs with delayed expansion, so "!" in it marks a variable.`);
   if (has('storeAs')) defineStore(p.storeAs.trim());
+}
+
+// ── segment loops ──────────────────────────────────────────────────────────────────────────
+// "loops" at the top of a segmented script repeats segments from..to (counted from 1) until
+// breakWhen holds. The Orchestrator refuses a script whose loops break these rules when it is
+// published. Returns the numbers of the segments inside a loop.
+const LOOP_FIELDS = ['name', 'from', 'to', 'breakWhen', 'checkAfter', 'finallyFrom', 'onError', 'maxIterations', 'timeoutMinutes'];
+function wholeNumber(v) {
+  if (typeof v === 'number') return Number.isInteger(v) ? v : NaN;
+  if (typeof v === 'string' && /^\s*-?\d+\s*$/.test(v)) return parseInt(v, 10);
+  return NaN;
+}
+function checkLoops(doc, report) {
+  const inLoop = new Set();
+  if (doc.loops === undefined) return inLoop;
+  if (!Array.isArray(doc.loops)) { report.error('"loops" must be a list'); return inLoop; }
+  const count = Array.isArray(doc.segments) ? doc.segments.length : 0;
+  const ranges = [];
+  doc.loops.forEach((l, i) => {
+    let where = `loop ${i + 1}`;
+    if (l === null || typeof l !== 'object' || Array.isArray(l)) { report.error(`${where} must be an object`); return; }
+    for (const k of Object.keys(l)) if (!LOOP_FIELDS.includes(k)) report.error(`${where}: unknown field "${k}" (${LOOP_FIELDS.join(', ')})`);
+    if (typeof l.name !== 'string' || !l.name.trim()) report.error(`${where}: "name" is required`);
+    else where = `loop ${i + 1} "${l.name}"`;
+    const from = wholeNumber(l.from), to = wholeNumber(l.to);
+    if (Number.isNaN(from) || Number.isNaN(to)) { report.error(`${where}: "from" and "to" are required whole numbers (segments counted from 1)`); return; }
+    if (from < 1 || to > count || from > to) { report.error(`${where}: from ${from} and to ${to} must lie in 1..${count} with from <= to`); return; }
+    for (let n = from; n <= to; n++) inLoop.add(n);
+    ranges.push({ from, to, where });
+    if (l.breakWhen === undefined) report.error(`${where}: "breakWhen" is required; a loop needs a way out`);
+    else if (l.breakWhen === null || typeof l.breakWhen !== 'object' || Array.isArray(l.breakWhen)) report.error(`${where}: "breakWhen" must be an object with left, op and right`);
+    else checkConditionSet(l.breakWhen, `${where}: "breakWhen"`, report, (value, part) => {
+      for (const m of value.matchAll(/\$\{([^}]+)\}/g))
+        if (!m[1].trim().startsWith('param.')) report.error(`${where}: "breakWhen".${part} reads "${m[0]}"; it reads \${param.<name>} only`);
+    });
+    if (l.checkAfter !== undefined) {
+      const n = wholeNumber(l.checkAfter);
+      if (Number.isNaN(n) || n < from || n > to) report.error(`${where}: "checkAfter" must be a segment of the loop (${from}..${to})`);
+    }
+    if (l.finallyFrom !== undefined) {
+      const n = wholeNumber(l.finallyFrom);
+      if (Number.isNaN(n) || n <= from || n > to) report.error(`${where}: "finallyFrom" must be a segment of the loop after its first (${from + 1}..${to})`);
+    }
+    if (l.onError !== undefined && !['continue', 'stop'].includes(l.onError)) report.error(`${where}: "onError" must be "continue" (the default) or "stop"`);
+    if (l.maxIterations !== undefined) {
+      const n = wholeNumber(l.maxIterations);
+      if (Number.isNaN(n) || n < 1 || n > 10000000) report.error(`${where}: "maxIterations" must be a whole number from 1 to 10000000 (default 100000)`);
+    }
+    if (l.timeoutMinutes !== undefined && !(Number(l.timeoutMinutes) > 0)) report.error(`${where}: "timeoutMinutes" must be a number above 0`);
+  });
+  ranges.sort((a, b) => a.from - b.from);
+  for (let i = 1; i < ranges.length; i++)
+    if (ranges[i].from <= ranges[i - 1].to) report.error(`${ranges[i - 1].where} and ${ranges[i].where} overlap; loops may not overlap or nest`);
+  return inLoop;
 }
 
 function checkBlocks(steps, ctx) {
@@ -585,6 +640,10 @@ function checkParamRef(ref, name, where, ctx) {
   const { report } = ctx;
   if (name === '') { report.warn(`${where}: "\${${ref}}" names no parameter.`); return; }
   if (ctx.declared.has(name)) return;
+  if (LOOP_NAMES.has(name)) {
+    if (!ctx.inSegmentLoop) report.warn(`${where}: "\${${ref}}" is set only in the segments of a segment loop ("loops").`);
+    return;
+  }
   const [base, ...rest] = name.split('.');
   const field = rest.join('.');
   const src = ctx.produced.get(base);

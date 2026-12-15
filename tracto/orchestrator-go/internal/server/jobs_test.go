@@ -1,6 +1,7 @@
 package server
 
 import (
+	"time"
 	"fmt"
 	"net/http"
 	"sync"
@@ -408,5 +409,56 @@ func TestReconcile(t *testing.T) {
 	}
 	if n := e.count(`SELECT COUNT(*) FROM RunRecords WHERE Id=$1 AND NeedsAttention`, r2); n != 1 {
 		t.Error("an unconfirmed run needs attention")
+	}
+}
+
+// A pull with waitMs is held until a run is queued, so the run starts at once, not at the next poll.
+func TestPull_HeldPullTakesARunQueuedWhileItWaits(t *testing.T) {
+	e := newEnv(t)
+	e.publish("s1", "1.0.0", flatScript("s1", "1.0.0"))
+	e.register("w1")
+
+	start := time.Now()
+	out := e.must(http.StatusOK, "POST", "/jobs/pull", map[string]any{"workerId": "w1", "runtimeType": "desktop", "waitMs": 600})
+	if str(out, "result") != "NoPendingJob" || time.Since(start) < 500*time.Millisecond {
+		t.Fatalf("with nothing queued the pull must wait about waitMs, then answer NoPendingJob: %v after %v", out, time.Since(start))
+	}
+
+	go func() {
+		time.Sleep(400 * time.Millisecond)
+		e.create("s1", "1.0.0", nil)
+	}()
+	start = time.Now()
+	out = e.must(http.StatusOK, "POST", "/jobs/pull", map[string]any{"workerId": "w1", "runtimeType": "desktop", "waitMs": 10000})
+	if str(out, "result") != "JobOffered" {
+		t.Fatalf("the run queued during the wait must be offered: %v", out)
+	}
+	if took := time.Since(start); took > 3*time.Second {
+		t.Fatalf("offered after %v; it must be offered within a moment of being queued", took)
+	}
+}
+
+// A failed run's errorMessage is kept with its result; one holding secret material is withheld.
+func TestResult_ErrorMessageIsKept(t *testing.T) {
+	e := newEnv(t)
+	e.publish("s1", "1.0.0", flatScript("s1", "1.0.0"))
+	e.register("w1")
+	for _, tc := range []struct{ sent, kept string }{
+		{"No element matched #invoiceNumber", "No element matched #invoiceNumber"},
+		{"login failed: password=hunter2 at step 3", "login failed: *** at step 3"},
+		{"Variable GP100_ACME_PASSWORD: the script x is not allowed", "Variable GP100_ACME_PASSWORD: *** script x is not allowed"},
+	} {
+		runID := e.create("s1", "1.0.0", nil)
+		o := e.pull("w1")
+		e.accept("w1", o)
+		e.must(http.StatusOK, "POST", "/jobs/"+runID+"/result",
+			map[string]any{"attemptId": o.attemptID, "terminalState": "Failed", "errorMessage": tc.sent})
+		var kept string
+		if err := e.db.QueryRow(`SELECT ErrorMessage FROM FinalResultRecords WHERE RunId=$1`, runID).Scan(&kept); err != nil {
+			t.Fatal(err)
+		}
+		if kept != tc.kept {
+			t.Fatalf("sent %q, kept %q, want %q", tc.sent, kept, tc.kept)
+		}
 	}
 }

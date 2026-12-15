@@ -617,4 +617,22 @@ public class SegmentedScriptTests
 
         doc.RootElement.GetProperty("segments")[1].TryGetProperty("profile", out _).Should().BeFalse();
     }
+
+    [Fact]
+    public void Json_Roundtrip_Keeps_Segment_Loops_And_Writes_None_When_There_Are_None()
+    {
+        const string loops = "[{\"name\":\"items\",\"from\":1,\"to\":2,\"breakWhen\":{\"left\":\"${param.next.done}\",\"op\":\"equals\",\"right\":\"true\"}}]";
+        var s = TwoSegments();
+        s.LoopsJson = loops;
+        var ser = new JsonScriptSerializer();
+
+        using var doc = JsonDocument.Parse(ser.Serialize(ser.Deserialize(ser.Serialize(s))));
+        var l = doc.RootElement.GetProperty("loops")[0];
+        l.GetProperty("name").GetString().Should().Be("items");
+        l.GetProperty("to").GetInt32().Should().Be(2);
+        l.GetProperty("breakWhen").GetProperty("left").GetString().Should().Be("${param.next.done}");
+
+        using var plain = JsonDocument.Parse(ser.Serialize(TwoSegments()));
+        plain.RootElement.TryGetProperty("loops", out _).Should().BeFalse();
+    }
 }

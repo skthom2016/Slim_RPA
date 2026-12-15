@@ -22,6 +22,7 @@ type runSpec struct {
 	BusinessJobId *string
 	ParentRunId   *string // set for a segment run of a segmented script
 	SegmentIndex  *int
+	SegmentPass   int // the pass of a segment loop this run belongs to; 0 outside a loop
 }
 
 // insertRun creates a run in state Queued and journals RUN_CREATED and RUN_QUEUED.
@@ -69,13 +70,13 @@ func insertRun(db *sql.DB, s runSpec) (string, error) {
 		INSERT INTO RunRecords(Id,WorkflowId,State,AttemptId,CreatedAt,CorrelationId,
 		    ScriptArtifactId,ScriptVersion,SchemaVersion,InputRefsJson,SecretRefsJson,
 		    Deadline,EventId,TriggerType,BusinessJobId,NeedsAttention,RuntimeType,
-		    ParamsJson,ParentRunId,SegmentIndex)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,FALSE,$16,$17,$18,$19)`,
+		    ParamsJson,ParentRunId,SegmentIndex,SegmentPass)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,FALSE,$16,$17,$18,$19,$20)`,
 		runID, s.ArtifactId, "Created", attemptID, now, correlationID,
 		s.ArtifactId, s.Version, schemaVersion,
 		string(inputJSON), string(secretJSON),
 		deadline, eventId, triggerType, businessJobId,
-		runtimeType, string(paramsJSON), parentRunId, segmentIndex,
+		runtimeType, string(paramsJSON), parentRunId, segmentIndex, s.SegmentPass,
 	)
 	if err != nil {
 		return "", err

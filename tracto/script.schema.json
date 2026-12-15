@@ -654,6 +654,131 @@
             ]
           }
         },
+        "loops": {
+          "type": "array",
+          "description": "Segment loops. Each repeats the segments from..to (counted from 1), one pass per item, until breakWhen holds. Loops may not overlap or nest. In the loop's segments ${param.loop.index}, ${param.loop.failed} and ${param.loop.error} are set. See docs/loop-design.md.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "from",
+              "to",
+              "breakWhen"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Shown in the run view and the log"
+              },
+              "from": {
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "pattern": "^[0-9]+$",
+                "description": "First segment of the loop, counted from 1"
+              },
+              "to": {
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "pattern": "^[0-9]+$",
+                "description": "Last segment of the loop, counted from 1"
+              },
+              "breakWhen": {
+                "type": "object",
+                "description": "The loop ends when this holds, checked after the checkAfter segment succeeds. Same keys as when; reads ${param.<name>} only.",
+                "required": [
+                  "left",
+                  "op"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "match": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "any"
+                    ]
+                  },
+                  "ignoreCase": {
+                    "type": "string",
+                    "enum": [
+                      "true",
+                      "false"
+                    ]
+                  }
+                },
+                "patternProperties": {
+                  "^left[2-9]?$": {
+                    "type": "string"
+                  },
+                  "^op[2-9]?$": {
+                    "type": "string",
+                    "enum": [
+                      "equals",
+                      "notEquals",
+                      "contains",
+                      "startsWith",
+                      "endsWith",
+                      "isEmpty",
+                      "notEmpty",
+                      "gt",
+                      "gte",
+                      "lt",
+                      "lte"
+                    ]
+                  },
+                  "^right[2-9]?$": {
+                    "type": "string"
+                  }
+                }
+              },
+              "checkAfter": {
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "pattern": "^[0-9]+$",
+                "description": "The segment after which breakWhen is checked. Default: from"
+              },
+              "finallyFrom": {
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "pattern": "^[0-9]+$",
+                "description": "Segments from here to 'to' run at the end of every pass, also after a failed segment"
+              },
+              "onError": {
+                "type": "string",
+                "enum": [
+                  "continue",
+                  "stop"
+                ],
+                "description": "continue (default): a failed segment ends only its pass. stop: it fails the run"
+              },
+              "maxIterations": {
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "pattern": "^[0-9]+$",
+                "description": "After this many passes the run fails with LOOP_LIMIT. Default 100000"
+              },
+              "timeoutMinutes": {
+                "type": [
+                  "number",
+                  "string"
+                ],
+                "description": "After this long the run fails with LOOP_TIMEOUT"
+              }
+            }
+          }
+        },
         "segments": {
           "type": "array",
           "minItems": 1,

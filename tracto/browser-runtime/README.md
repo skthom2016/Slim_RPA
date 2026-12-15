@@ -1,6 +1,6 @@
 # Tracto Browser Runtime
 
-Created: 2026-11-03 | Last updated: 2026-12-14
+Created: 2026-11-03 | Last updated: 2026-12-15
 
 A worker that runs browser scripts with Playwright (Chromium). It registers with the
 Orchestrator as `runtimeType=browser`, pulls one job at a time, drives a fresh, isolated
@@ -41,6 +41,7 @@ Settings come from environment variables, then `appsettings.json` (`Host` sectio
 | `BROWSER_PROFILE_ROOT` | `%LOCALAPPDATA%\Tracto\browser-profiles` | Folder holding the named profiles |
 | `BROWSER_FILE_ROOTS` | `%USERPROFILE%\Downloads` | Folders `download` may save into and `upload` may read from, separated by `;`. The first is where `download` saves when a step names no folder |
 | `RUN_TIMEOUT_MS` | `600000` | Whole-run limit |
+| `PULL_WAIT_MS` | `20000` | How long the Orchestrator may hold a request for work open until a job is queued, so a job starts within a moment. `0` asks every `POLL_INTERVAL_MS` instead |
 | `TRACTO_SECRET_<NAME>` | – | Value for `${secret:NAME}` in a script |
 
 The Orchestrator reads `targetRuntime` from each published script and routes the job to a

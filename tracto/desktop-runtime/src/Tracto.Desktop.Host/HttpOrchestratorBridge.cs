@@ -159,9 +159,11 @@ internal sealed class HttpOrchestratorBridge : IOrchestratorServer, IRunSecretSo
             runtimeType          = _runtimeType,
             capabilityNames      = Array.Empty<string>(),
             interactiveSessionId = _interactiveSessionId,
-            sessionState         = CurrentSessionState()
+            sessionState         = CurrentSessionState(),
+            waitMs               = PullWaitMs
         };
 
+        var asked = System.Diagnostics.Stopwatch.StartNew();
         var resp = await _http.PostAsJsonAsync("/jobs/pull", body, JsonOpts, ct);
         resp.EnsureSuccessStatusCode();
 
@@ -184,8 +186,18 @@ internal sealed class HttpOrchestratorBridge : IOrchestratorServer, IRunSecretSo
             return new JobOffered(lease);
         }
 
-        return new NoPendingJob(new NoJobAvailable(5_000));
+        // A pull the Orchestrator held for the whole wait is asked again at once; one it answered
+        // straight away (a locked screen, an older Orchestrator, no wait set) waits as before.
+        var held = PullWaitMs > 0 && asked.ElapsedMilliseconds >= PullWaitMs - 2_000;
+        return new NoPendingJob(new NoJobAvailable(held ? 100 : 5_000));
     }
+
+    /// <summary>
+    /// How long the Orchestrator may hold a pull open until a job is queued (PULL_WAIT_MS, default
+    /// 20000); 0 asks every 5 seconds instead.
+    /// </summary>
+    private static readonly int PullWaitMs =
+        int.TryParse(Environment.GetEnvironmentVariable("PULL_WAIT_MS"), out var ms) && ms >= 0 ? ms : 20_000;
 
     // ── Lease accept ──────────────────────────────────────────────────────────
 
@@ -261,6 +273,9 @@ internal sealed class HttpOrchestratorBridge : IOrchestratorServer, IRunSecretSo
             terminalState,
             errorCategory  = run.ErrorCategory?.ToString(),
             unknownReason  = run.UnknownReason,
+            errorMessage   = run.RunState == RunState.Succeeded ? null
+                : run.StepResults?.LastOrDefault(s => s.StepState == StepState.Failed && !string.IsNullOrWhiteSpace(s.ErrorDetail))?.ErrorDetail
+                  ?? run.ErrorDetail,
             evidenceRefs   = (string[]?)null,
             outputs        = outputs ?? new Dictionary<string, string>()
         };

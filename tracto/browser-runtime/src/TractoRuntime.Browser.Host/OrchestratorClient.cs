@@ -39,14 +39,15 @@ public sealed class OrchestratorClient(HttpClient http, ILogger<OrchestratorClie
         }
     }
 
-    public async Task<JobLease?> PullAsync(string workerId, string? interactiveSessionId, CancellationToken ct)
+    public async Task<JobLease?> PullAsync(string workerId, string? interactiveSessionId, int waitMs, CancellationToken ct)
     {
         var body = new
         {
             workerId,
             runtimeType     = "browser",
             capabilityNames = Array.Empty<string>(),
-            interactiveSessionId
+            interactiveSessionId,
+            waitMs
         };
 
         using var resp = await http.PostAsJsonAsync("jobs/pull", body, Json, ct).ConfigureAwait(false);
@@ -165,7 +166,8 @@ public sealed class OrchestratorClient(HttpClient http, ILogger<OrchestratorClie
         string? unknownReason,
         string? payload,
         IReadOnlyDictionary<string, string> outputs,
-        CancellationToken ct)
+        CancellationToken ct,
+        string? errorMessage = null)
     {
         var body = new
         {
@@ -173,6 +175,7 @@ public sealed class OrchestratorClient(HttpClient http, ILogger<OrchestratorClie
             terminalState,
             errorCategory,
             unknownReason,
+            errorMessage,
             evidenceRefs  = Array.Empty<string>(),
             payload,
             outputs

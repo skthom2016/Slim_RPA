@@ -65,6 +65,10 @@ A job that spans runtimes (for example read text in Notepad, then search it in a
 - `params` are default values, overridden by the `params` of `POST /jobs`. Read them in any segment as `${param.name}`.
 - A `storeAs` output of one segment reaches later segments as `${param.<storeAs>.<field>}`. Outputs flow forward only.
 - Segments run in order, each when the previous one succeeded; a failed or cancelled segment ends the run.
+- `loops` at the top of a segmented script repeats segments `from`..`to` (counted from 1) until
+  `breakWhen` holds (keys of `when`, `${param...}` only, required). Optional `checkAfter`,
+  `finallyFrom`, `onError` (`continue`/`stop`), `maxIterations`, `timeoutMinutes`. Its segments read
+  `${param.loop.index}`, `${param.loop.failed}`, `${param.loop.error}`. See `docs/loop-design.md`.
 - A segment may have a `when` (the keys of `if`: `left`, `op`, `right`, `left2` ... `right9`, `match`, `ignoreCase`); it reads `${param.<name>}` only. The Orchestrator checks it before queueing the segment and marks the segment `SKIPPED` when it does not hold. Example: `demo/role-flow/`.
 - A browser segment may add `"mode"` (`headed`/`headless`) and `"profile"`. A profile is a named
   browser folder on the worker that keeps cookies, so a site signed into once stays signed in;

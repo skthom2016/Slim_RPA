@@ -25,6 +25,12 @@ public sealed record BrowserHostOptions
     public int ViewportWidth { get; init; } = 1280;
     public int ViewportHeight { get; init; } = 720;
     public int PollIntervalMs { get; init; } = 5_000;
+
+    /// <summary>
+    /// How long the Orchestrator may hold a pull open until a job is queued, so a job starts within
+    /// a moment instead of at the next poll. 0 asks every <see cref="PollIntervalMs"/> instead.
+    /// </summary>
+    public int PullWaitMs { get; init; } = 20_000;
     public int HeartbeatIntervalMs { get; init; } = 15_000;
     public int RunTimeoutMs { get; init; } = 600_000;
 
@@ -83,6 +89,7 @@ public sealed record BrowserHostOptions
             ViewportWidth       = Int("BROWSER_VIEWPORT_WIDTH",  "ViewportWidth",  d.ViewportWidth),
             ViewportHeight      = Int("BROWSER_VIEWPORT_HEIGHT", "ViewportHeight", d.ViewportHeight),
             PollIntervalMs      = Int("POLL_INTERVAL_MS",   "PollIntervalMs",      d.PollIntervalMs),
+            PullWaitMs          = Int("PULL_WAIT_MS",       "PullWaitMs",          d.PullWaitMs),
             HeartbeatIntervalMs = Int("HEARTBEAT_INTERVAL_MS", "HeartbeatIntervalMs", d.HeartbeatIntervalMs),
             RunTimeoutMs        = Int("RUN_TIMEOUT_MS",     "RunTimeoutMs",        d.RunTimeoutMs),
             PauseAfterRunMs     = Int("PAUSE_AFTER_RUN_MS", "PauseAfterRunMs",     d.PauseAfterRunMs),

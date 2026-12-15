@@ -51,6 +51,12 @@ public sealed class Script : INotifyPropertyChanged
     /// <summary>Default parameters, read by steps as ${param.name}. Used by segmented scripts.</summary>
     public Dictionary<string, string> Params { get; set; } = [];
 
+    /// <summary>
+    /// The segmented script's "loops" (segment loops) as written in the file, kept so opening and
+    /// saving a script does not lose them. Null when the script has none.
+    /// </summary>
+    public string? LoopsJson { get; set; }
+
     public bool IsSegmented => Segments.Count > 0;
 
     /// <summary>"segmented" for a segmented script, otherwise the TargetRuntime.</summary>
