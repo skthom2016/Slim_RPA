@@ -2,12 +2,46 @@
 
 Created: 2026-12-15 | Last updated: 2026-12-15
 
-The NeeliRPA Kit is a build-only package of this repository. The runtimes ship as ready-made `.exe`
-files without their source code. The parts people are meant to read and extend (the dashboard, the
-sheet service, scripts, demos, documents and Claude skills) ship as plain files. The kit is shared
-as a zip.
+The NeeliRPA Kit is a build-only package of this repository. Five programs ship as ready-made
+`.exe` files without their source code. Everything people are meant to read, run as source or
+extend ships as plain files. The kit is shared as a zip.
 
-This guide describes how the kit was produced on 2026-12-09 and how to produce it again.
+This guide describes how the kit was produced on 2026-12-09 and how to produce it again from
+`general-dev` (through `general`).
+
+## The rule in short
+
+**Built as `.exe`, source removed (five programs):**
+
+| Program | Source folder (removed from the kit) | In the kit |
+|---|---|---|
+| Orchestrator | `tracto\orchestrator-go` | `tracto\runtime\orchestrator\orchestrator.exe` |
+| Desktop runtime | `tracto\desktop-runtime` | `tracto\runtime\desktop\Tracto.Desktop.Host.exe` |
+| Browser runtime | `tracto\browser-runtime` | `tracto\runtime\browser\TractoRuntime.Browser.Host.exe` (a folder, with Playwright) |
+| Terminal runtime | `tracto\terminal-runtime` | `tracto\runtime\terminal\Tracto.TerminalRuntime.Host.exe` |
+| Designer | `tracto\designer` | `tracto\runtime\designer\Tracto.Designer.App.exe` |
+
+The C# code these five share is removed with them: `tracto\contract`, `tracto\shared` (`flow`, `http`,
+`net`, `testing`, linked into the runtimes at build time) and the old top-level `tracto-*` folders.
+
+**Not built; shipped as plain files:**
+
+| Part | Why it stays source |
+|---|---|
+| **Go services** (`tracto\sheet-service` today, and every service added later; section 2.4) | Run with `go run .`; a project adapts or extends them |
+| Dashboard `tracto\orchestrator-ui` | Node.js; `npm install` at setup |
+| `tracto\docker-compose.yml` | The database |
+| `setup.sh`, `start.sh`, `tracto\scripts\tab.ps1`, `demo-tools\` | Setup and start |
+| `tracto\demo`, `.claude\skills\tracto-*-rpa`, `tracto\CLAUDE.md`, `tracto\script.schema.json`, usage documents | Writing and running scripts |
+
+**Removed without a replacement:** tests, build files, specifications, internal design and planning
+documents, client project documents (section 4).
+
+**Deciding for a path not listed here:** source code of one of the five programs, or code compiled
+into them, is removed after the build. A service is kept as source and added to the kit the way
+section 2.4 says. A document is kept only when it tells a kit user how to use something; design,
+planning, specification and client documents are removed. When unsure, list it under "needs a
+decision" in Step 5 and ask; never ship it by default.
 
 | Item | Value |
 |---|---|
@@ -62,7 +96,7 @@ code. Output goes to `tracto\runtime\<name>`.
 | Browser runtime | Yes | .NET 10, folder | `tracto\runtime\browser` |
 | Terminal runtime | Yes | .NET 10, single file | `tracto\runtime\terminal` |
 | Designer | Yes | .NET 10 (WPF), single file | `tracto\runtime\designer` |
-| Sheet service | No, ships as Go source | Go | runs with `go run .` |
+| Go services (sheet-service today) | No, ship as Go source | Go | each runs with `go run .` (section 2.4) |
 | Unlock agent | No, not part of the kit | .NET | none |
 | Hello World sample API | Built once, then removed from the kit | .NET | none |
 
@@ -138,13 +172,33 @@ On 2026-12-09 the four .NET programs were published to a scratch folder and copi
 - The folder Chromium is downloaded to is not confirmed here (Playwright's default browser folder
   is expected).
 
-### 2.4 Sheet service
+### 2.4 Go services
 
-Not built. It ships as Go source and `tab.ps1` starts it with `go run .`, so Go 1.22 or newer is
-required on the machine. Only a compile check was run:
+A **service** is a Go program next to the Orchestrator that scripts call over HTTP: it answers a
+question or hands out work. Services are **not built into an `.exe`**. Each ships as Go source and
+`tab.ps1` starts it with `go run .`, so Go 1.22 or newer is required on the machine. A project can
+read and change a service, and a freshly built service `.exe` is what antivirus blocks most often.
+
+| Service | Folder | Port | Status |
+|---|---|---|---|
+| Sheet service: Excel, Google and SharePoint sheets, `/row/next`, `/update`, `/process/start` | `tracto\sheet-service` | 5090 | In the kit |
+| Decision API: business rules an inline flow asks before it branches | not built yet | to be chosen | Planned |
+| Item APIs for other sources: files in a folder, records of an API, pages of a PDF (one item per call, `done` at the end) | not built yet | to be chosen | Planned |
+| Branch API: Go picks which child job runs (main-child) | not built yet | to be chosen | Planned |
+
+**Adding a service to the kit** (do every step, or the kit will not start it):
+
+1. Keep its folder `tracto\<service>` as source, with a `.env.example` and a `.env` in which
+   `DATABASE_URL` is set and every key or secret is **empty**.
+2. `setup.sh`: fill its `.env` (database address, a new key where one is empty) the way
+   `fill_env` does for `sheet-service`.
+3. `tracto\scripts\tab.ps1`: a case for its name that runs `go run .` in its folder.
+4. `start.sh`: its tab, after `orchestrator` and before the runtimes.
+5. Section 1, the table above, section 3 and the check list (section 7) of this guide.
+6. Compile check, then Step 4: one script that calls it, run from a clean copy.
 
 ```bash
-cd H:/Neelitech/Slim_RPA-exe/tracto/sheet-service && go build -o /dev/null ./...
+cd tracto/<service> && go build -o /dev/null ./...
 ```
 
 ## 3. What ships as plain files
@@ -152,14 +206,14 @@ cd H:/Neelitech/Slim_RPA-exe/tracto/sheet-service && go build -o /dev/null ./...
 | Part | Form |
 |---|---|
 | `tracto\orchestrator-ui` | Node.js source; `setup.sh` runs `npm install` |
-| `tracto\sheet-service` | Go source and its two setup documents |
+| `tracto\sheet-service` and every other Go service (section 2.4) | Go source, `.env.example`, its setup documents |
 | `tracto\docker-compose.yml` | PostgreSQL 16 |
 | `tracto\scripts\tab.ps1`, `setup.sh`, `start.sh`, `demo-tools\` | Scripts |
 | `tracto\demo` | Example scripts and workbooks |
 | `tracto\docs` | Documents ready for use (list in section 1) |
 | `.claude\skills` | Claude skills for desktop, browser and terminal scripts |
 | `tracto\CLAUDE.md`, `tracto\README.md`, `tracto\script.schema.json` | Reference |
-| `.env.example` files | Orchestrator and sheet service |
+| `.env.example` files | Orchestrator and each Go service |
 
 ## 4. Kept, removed and changed
 
@@ -168,14 +222,14 @@ cd H:/Neelitech/Slim_RPA-exe/tracto/sheet-service && go build -o /dev/null ./...
 | Path | Kept / removed | Why |
 |---|---|---|
 | `tracto\runtime\*` | Kept (new) | The built programs |
-| `tracto\orchestrator-ui`, `tracto\sheet-service` | Kept | Meant to be read and extended |
+| `tracto\orchestrator-ui`, `tracto\sheet-service` and any other Go service | Kept | Meant to be read and extended |
 | `.claude\skills\tracto-*-rpa` | Kept | Writing scripts |
 | `tracto\demo`, `demo-tools` | Kept | Trying the platform |
 | `tracto\docs\action-catalog.md`, `designer-building-steps.md`, `main-child-architecture.md`, `scheduling.md` | Kept | Usage documents |
 | `tracto\docs\designer.md`, `README.md`, `GETTING-STARTED.md`, `setup.sh` | Kept (new) | Kit setup and use |
 | `tracto\orchestrator-go` | Removed | Source of a built program |
 | `tracto\desktop-runtime`, `tracto\browser-runtime`, `tracto\terminal-runtime`, `tracto\designer` | Removed | Source of built programs |
-| `tracto\contract`, `tracto-contract`, `tracto-designer`, `tracto-desktop-runtime` | Removed | Shared and older .NET source |
+| `tracto\contract`, `tracto\shared`, `tracto-contract`, `tracto-designer`, `tracto-desktop-runtime` | Removed | Shared and older .NET source, compiled into the five programs |
 | `tracto\hello-world`, `tracto\runtime\hello-world` | Removed | Not needed by the kit |
 | `tracto\e2e`, `tracto\run-e2e.ps1`, `tracto\tracto.slnx` | Removed | Test and build files for the source |
 | `tracto\db` (`tracto-schema.sql`, `build-schema-sql.js`) | Removed | Each service creates its own schema and tables on start |
@@ -373,9 +427,12 @@ a decision:
 
 | Path | Notes |
 |---|---|
-| `tracto\shared` | C# source compiled into the runtimes. Delete after building. |
+| `tracto\shared` | C# source compiled into the runtimes and the Designer (`flow`: if and loops; `net`: result delivery; `http`; `testing`). Delete after building. |
 | `tracto\unlock-agent` | Source of the unlock agent. Not part of the kit; delete unless the agent is added as a built program. |
-| `tracto\docs\loop-design.md`, `script-control-flow-design.md` | Design documents. |
+| `tracto\docs\loop-design.md`, `script-control-flow-design.md` | Design documents; remove. What a script author needs is in the skills' `loops-and-conditions.md`. |
+| `tracto\demo\acme-loop`, `acme-segment-loop`, `nested-loop`, `loop-restart-when`, `if-else`, `role-flow` | Inline flow demos; keep. Their absolute paths point at this machine; the skills' templates use `C:\data\...`. |
+| `tracto\docs\exe-kit-build.md` | This guide; remove from the kit. |
+| `tracto\logs`, `tracto\PROJECT-MAP.md` | Remove. |
 | `tracto\docs\unlock-tasks.md`, `unlocking-locked-machines.md` | Unlock agent documents. |
 | `tracto\docs\SAP\`, `.claude\skills\tracto-sap-rpa` | Not decided. |
 
@@ -394,7 +451,8 @@ Delete the worktree's `.git` file (or copy the folder without it), then zip. Do 
 cd H:/Neelitech/Slim_RPA-exe2
 find . -path ./.git -prune -o -path ./tracto/orchestrator-ui/node_modules -prune -o -type f \
   \( -name '*.cs' -o -name '*.csproj' -o -name '*.slnx' -o -name '*.xaml' -o -name '*.props' \) -print
-find . -path ./.git -prune -o -type f -name '*.go' -print | grep -v 'tracto/sheet-service'
+# list every .go file outside the services kept as source; add each new service to the pattern
+find . -path ./.git -prune -o -type f -name '*.go' -print | grep -v 'tracto/sheet-service/'
 find tracto/runtime \( -name '*.xml' -o -name '*.pdb' \)
 ls -d Final Tracto_Functional_Spec_Updates_v1_0 tracto-* tracto/shared tracto/unlock-agent tracto/db 2>/dev/null
 ls tracto/docs | grep -i 'fact-sheet\|SIS\|finance\|UIPATH\|PROJECT-MAP\|credential-store\|next-task\|SETUP-FROM\|ONBOARDING\|design'
@@ -409,7 +467,7 @@ The last command will list `designer.md` and `designer-building-steps.md`; those
 - [ ] `tracto\runtime\browser\TractoRuntime.Browser.Host.exe`, `appsettings.json`, `.playwright\`
 - [ ] `tracto\runtime\terminal\Tracto.TerminalRuntime.Host.exe`, `appsettings.json`
 - [ ] `tracto\runtime\designer\Tracto.Designer.App.exe`
-- [ ] `tracto\sheet-service` compiles: `go build -o /dev/null ./...`
+- [ ] Every Go service compiles: `go build -o /dev/null ./...` in each, and has a tab in `tab.ps1` and `start.sh`
 - [ ] `tracto\orchestrator-ui\package.json`, `server.js`, `public\`
 - [ ] `tracto\docker-compose.yml` has `POSTGRES_PASSWORD: Admin@123` and `name: tracto-kit`
 - [ ] `setup.sh`, `start.sh`, `tracto\scripts\tab.ps1`, `demo-tools\` present; `bash -n setup.sh && bash -n start.sh` passes
@@ -421,8 +479,8 @@ The last command will list `designer.md` and `designer-building-steps.md`; those
 ## 8. Known issues
 
 - **Antivirus.** A freshly built `.exe` can be blocked or removed by antivirus software. The source
-  setup runs the Go services with `go run .` for this reason, and the kit still runs the sheet
-  service that way. If a kit program vanishes or will not start, check the antivirus quarantine
+  setup runs the Go services with `go run .` for this reason, and the kit runs every service that
+  way. If a kit program vanishes or will not start, check the antivirus quarantine
   and add an exclusion for the kit folder.
 - **.NET Desktop Runtime.** The programs need the .NET 10 Desktop Runtime for x64
   (`https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe`). The plain .NET Runtime, the
