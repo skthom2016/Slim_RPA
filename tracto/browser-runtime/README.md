@@ -129,6 +129,7 @@ never silently takes the first. Narrow it (`nth=0`, a parent, role + name).
 | `exists` | target, `waitMs`, `storeAs` | Whether the element is there; waits up to `waitMs` (0 to 300000) and never fails. Output `${x.found}` (`true`/`false`), `${x.count}` |
 | `if`, `elseif`, `else`, `endif` | `left`, `op`, `right` | Block markers, as in desktop and terminal segments; see `docs/action-catalog.md` |
 | `delay` | `ms` | Fixed pause |
+| `http.get`, `http.post` | `url`, `body`, `contentType`, `timeoutMs`, `storeAs` | Calls an API (sheet-service, a Go service) without a page. Values put into a JSON body are escaped. Outputs `${x.statusCode}`, `${x.body}`, and the reply's top-level fields (`${x.done}`). A reply that is not 2xx fails the step. See `docs/action-catalog.md` |
 
 Full runtime names (`browser.page.navigate`, `browser.element.click`, …) are accepted too.
 Every step accepts `timeoutMs`.

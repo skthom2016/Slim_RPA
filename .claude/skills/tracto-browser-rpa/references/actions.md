@@ -29,9 +29,10 @@ Write these or the script is refused before a browser opens. "An element" means 
 | `upload` | an element (the file field or its button), `path` |
 | `click`, `dblclick`, `hover`, `scroll`, `check`, `uncheck`, `wait`, `find`, `getText`, `getValue` | an element |
 | `assert` | `kind`; an element unless `kind` is `urlEquals`; `expected` for `urlEquals` and `textEquals` |
+| `http.get`, `http.post` | `url`, absolute |
 
 Everything else is optional. `timeoutMs` works on any action; `storeAs` only publishes anything
-on `getText`, `getValue`, `getAttr`, `getTexts`, `download` and `upload`.
+on `getText`, `getValue`, `getAttr`, `getTexts`, `download`, `upload`, `exists`, `http.get` and `http.post`.
 
 ### The full table
 
@@ -58,6 +59,8 @@ on `getText`, `getValue`, `getAttr`, `getTexts`, `download` and `upload`.
 | `download` | optional | | `folder`, `expectedFileName`, `contentType`, `maxSizeBytes`, `stampName`, `timeoutMs` | `value`, `path`, `fileName`, `size` |
 | `upload` | **yes** | `path` | `timeoutMs` | `value`, `path` |
 | `delay` | no | `ms` | | |
+| `http.get` | no | `url` | `timeoutMs` | `statusCode`, `body`, `json`, the reply's top-level fields |
+| `http.post` | no | `url` | `body`, `contentType`, `timeoutMs` | `statusCode`, `body`, `json`, the reply's top-level fields |
 
 ### `ms`, `timeoutMs`, `limit` and `maxSizeBytes` must be literal numbers
 
@@ -228,6 +231,31 @@ afterwards.
 ```json
 { "stepNumber": 4, "action": "upload", "description": "Choose the import file",
   "parameters": { "label": "Import file", "path": "D:\\finance\\donations\\import.csv" } }
+```
+
+## http.get, http.post
+
+Call an API from the browser segment itself: sheet-service, a Go decision service, any REST
+endpoint. No page is involved.
+
+| Parameter | Meaning |
+|---|---|
+| `url` | Required. An absolute `http://` or `https://` URL. |
+| `body` | `http.post` only. With a JSON content type (the default), a `${...}` that lands inside a JSON string is escaped, so a quote, backslash or line break in the value cannot break the body; outside a string it goes in as written (`"row":${param.row}`). A body that is not valid JSON once filled in fails the step and nothing is sent. |
+| `contentType` | `http.post` only. Default `application/json`; any other type is sent as written. |
+| `timeoutMs` | Default 30000. |
+| `storeAs` | Name for the outputs. |
+
+Outputs: `statusCode`, `body`, `json` (the reply as text), and every top-level string, number and
+boolean field of a JSON object reply, so `{"done":false,"row":5}` gives `${x.done}` = `false`
+and `${x.row}` = `5`. Nested objects and arrays are not reachable. A reply that is not 2xx fails
+the step with the status and the start of the reply.
+
+```json
+{ "stepNumber": 5, "action": "http.post", "description": "Write the values back",
+  "parameters": { "url": "http://localhost:5090/update",
+    "body": "{\"source\":{\"path\":\"${param.sheet}\",\"sheet\":\"Invoices\"},\"rows\":[{\"row\":${param.row},\"values\":{\"Item\":\"${item}\"}}]}",
+    "storeAs": "saved" } }
 ```
 
 ## delay

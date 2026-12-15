@@ -158,17 +158,22 @@ public static class ActionCatalog
             ["value", "path", "fileName", "size"], needsElement: false),
         Browser("upload",   ["path"], ["timeoutMs"], ["value", "path"]),
         Browser("delay",    ["ms"],    [], [], targeted: false),
+        // Calls a Go API (sheet-service and others); the reply's top-level fields become outputs.
+        Browser("http.get",  ["url"], ["timeoutMs"], ["statusCode", "body", "json"], targeted: false),
+        Browser("http.post", ["url"], ["body", "contentType", "timeoutMs"], ["statusCode", "body", "json"], targeted: false),
 
         // terminal: one command in a shell, or a command registered on the worker. Exactly one
         // of command and commandRef is given, so neither is listed as required here.
         new(TerminalAction, "terminal", [],
             ["command", "shell", "workingDir", "args", "env", "okExitCodes", "timeoutMs", "commandRef"],
             ["value", "exitCode", "stdout", "stderr", "firstLine", "lineCount"]),
+        new("http.get",  "terminal", ["url"], ["timeoutMs"], ["statusCode", "body", "json"]),
+        new("http.post", "terminal", ["url"], ["body", "contentType", "timeoutMs"], ["statusCode", "body", "json"]),
 
         .. Markers("desktop"), .. Markers("browser"), .. Markers("terminal"),
     ];
 
-    /// <summary>The terminal runtime's one action.</summary>
+    /// <summary>The terminal runtime's command action.</summary>
     public const string TerminalAction = "shell.run";
 
     /// <summary>The shells a terminal step can name.</summary>

@@ -2,7 +2,8 @@
 
 Created: 2026-12-14 | Last updated: 2026-12-14
 
-Status: design. Nothing in this document is built yet. It replaces sections 4 to 7 of
+Status: design. Shared pieces 1 and 2 (`http.get` / `http.post` in every runtime, JSON-safe body
+values) are built and tested; the rest is not built yet. It replaces sections 4 to 7 of
 `script-control-flow-design.md` (loops, `foreach`, errors inside a loop, reporting), which planned
 loops for the desktop runtime only.
 
@@ -65,17 +66,19 @@ Both kinds of loop rely on these, and they are worth building first.
 
 ### 1. `http.get` and `http.post` in every runtime
 
-The desktop runtime has them today. The browser and terminal runtimes get the same actions, with
+Built. The desktop, browser and terminal runtimes have the same actions, with
 the same parameters (`url`, `body`, `contentType`, `timeoutMs`, `storeAs`) and the same outputs
-(`statusCode`, `body`, `json`, plus the top-level fields of a JSON reply). Then any segment can ask
-a Go API for the next item and write a result back, without a desktop segment in between.
+(`statusCode`, `body`, `json`, plus the top-level fields of a JSON reply, booleans as `true` /
+`false`). Any segment can ask a Go API for the next item and write a result back, without a
+desktop segment in between. A reply that is not 2xx fails the step.
 
 ### 2. Values that are safe inside a JSON body
 
 A value read from a page (`O'Brien "Ltd"`, a path with `\`) breaks a JSON body when it is put in
 as plain text. When `contentType` is `application/json`, the runtime finds each `${...}` that sits
 inside a JSON string in the body template and escapes the value it puts there. A body that is not
-valid JSON with its references stood in for is refused before the request is sent.
+valid JSON once its values are put in fails the step before the request is sent. Built in all three
+runtimes; the validators check the body template before publishing.
 
 ### 3. sheet-service `POST /row/next` and `POST /row/reset`
 
@@ -313,7 +316,7 @@ Refused at publish, with the loop and field named:
 
 ## Order of work
 
-1. `http.get` / `http.post` in the browser and terminal runtimes, JSON-safe body values.
+1. `http.get` / `http.post` in the browser and terminal runtimes, JSON-safe body values. **Done.**
 2. sheet-service `/row/next` and `/row/reset`, with tests.
 3. Step loop in the shared engine and the three runtimes, with tests; validators and schema.
 4. Live check: a browser-only invoice loop (search, read, write back) over a real sheet.

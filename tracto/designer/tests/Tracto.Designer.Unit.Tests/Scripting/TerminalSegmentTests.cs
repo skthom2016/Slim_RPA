@@ -52,7 +52,9 @@ public class TerminalSegmentTests
     [Fact]
     public void The_Catalog_Offers_Shell_Run_For_A_Terminal_Segment()
     {
-        ActionCatalog.NamesFor("terminal").Where(a => !ActionCatalog.IsMarker(a)).Should().Equal("shell.run");
+        ActionCatalog.NamesFor("terminal").Where(a => !ActionCatalog.IsMarker(a)).Should().Equal("http.get", "http.post", "shell.run");
+        ActionCatalog.NamesFor("browser").Should().Contain(["http.get", "http.post"]);
+        ActionCatalog.Find("browser", "http.post")!.NeedsElement.Should().BeFalse();
         ActionCatalog.OutputsOf("terminal", "shell.run").Should()
             .Contain(["value", "exitCode", "stdout", "stderr", "firstLine", "lineCount"]);
         ActionCatalog.Find("terminal", "shell.run")!.AllParameters.Should()
@@ -123,7 +125,7 @@ public class TerminalSegmentTests
         vm.RuntimeOptions.Should().Contain("terminal");
         vm.AddSegmentCommand.Execute(null);
         vm.SelectedSegment!.Runtime = "terminal";
-        vm.ActionOptions.Where(a => !ActionCatalog.IsMarker(a)).Should().Equal("shell.run");
+        vm.ActionOptions.Where(a => !ActionCatalog.IsMarker(a)).Should().Equal("http.get", "http.post", "shell.run");
         vm.SelectedSegment.Runtime = "desktop";
         vm.ActionOptions.Should().Contain("app.launch");
     }

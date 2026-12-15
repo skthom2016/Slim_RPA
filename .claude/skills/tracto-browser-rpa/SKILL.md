@@ -44,9 +44,8 @@ the developer names one, use it and only it.
   chose and why.
 
 In a browser segment the branch usually reads the `exists` probe, or a value an earlier
-segment stored. **A browser segment cannot call an API itself**: for a Go decision call, ask in a
-desktop (`http.post`) or terminal (`Invoke-RestMethod`) segment before it, then branch on
-`${param.<name>.<field>}` in the browser segment's `if` or its `when`.
+segment stored. For a Go decision call, the browser segment calls the API itself with an
+`http.post` step (`storeAs`) and branches on `${<name>.<field>}`; the step needs no page.
 
 Details, examples and rules for both: `references/loops-and-conditions.md`.
 

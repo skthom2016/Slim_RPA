@@ -8,6 +8,7 @@ using Tracto.Contract.Models;
 using Tracto.Contract.Models.Execution;
 using Tracto.Desktop.Actions;
 using Tracto.Flow;
+using Tracto.Http;
 using Tracto.Desktop.Protocol;
 
 namespace Tracto.Desktop.Host;
@@ -27,6 +28,9 @@ internal sealed class ScriptExecutionEngine
     // and potential camelCase variants.
     private static readonly JsonSerializerOptions _jsonOpts =
         new(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+
+    /// <summary>A variable reference, or the stand-in a variable value holds while the others are expanded.</summary>
+    private static readonly Regex BodyToken = new("\\$\\{([^}]+)\\}|\uE000([0-9]+)\uE001", RegexOptions.Compiled);
 
     // Expands ${varName} placeholders in string parameter values using the shared run variables.
     private static Dictionary<string, object?> ExpandVars(
@@ -292,8 +296,20 @@ internal sealed class ScriptExecutionEngine
                 var forExpansion = secrets.IsEmpty ? rawInputs : secrets.Protect(rawInputs, paramVars, secretValues);
                 inputs = ExpandVars(forExpansion, runVars);
                 RunSecrets.Reveal(inputs, secretValues);
+
+                // In a JSON body a value that lands inside a JSON string is escaped, so a quote or
+                // backslash in it cannot break the body; a body that is not valid JSON fails the step.
+                if (HttpStep.IsPost(step.Action) && JsonBody.IsJson(inputs.GetValueOrDefault("contentType") as string) &&
+                    forExpansion.GetValueOrDefault("body") is string bodyTemplate)
+                {
+                    var body = JsonBody.Expand(bodyTemplate, BodyToken, m => m.Groups[2].Success
+                        ? secretValues[int.Parse(m.Groups[2].Value)]
+                        : runVars.TryGetValue(m.Groups[1].Value, out var val) ? val?.ToString() ?? string.Empty : null);
+                    inputs["body"] = body;
+                    JsonBody.Check(body);
+                }
             }
-            catch (CredentialScriptException ex)
+            catch (Exception ex) when (ex is CredentialScriptException or JsonBodyException)
             {
                 var now = DateTimeOffset.UtcNow;
                 steps.Add(new StepResult(stepId, StepState.Failed, startedAt, now, 0,

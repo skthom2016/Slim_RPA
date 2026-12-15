@@ -30,8 +30,8 @@ the developer names one, use it and only it.
   chose and why.
 
 In a terminal segment the branch reads a command's output or exit code. A Go decision call
-is a `shell.run` step such as `(Invoke-RestMethod -Method Post -Uri $url -Body $json -ContentType 'application/json').action`
-with `storeAs`, so `${x.value}` is the answer.
+is an `http.post` step with `storeAs`, so the reply's fields are `${x.<field>}` (`${x.action}`);
+a command's output put into its JSON body is escaped.
 
 Details, examples and rules for both: `references/loops-and-conditions.md`.
 
@@ -82,6 +82,34 @@ Outputs of `storeAs: "x"`: `${x}` (= `${x.value}`, the output trimmed), `${x.exi
 `${x.stdout}`, `${x.stderr}`, `${x.firstLine}`, `${x.lineCount}`. A later segment reads them as
 `${param.x}`, `${param.x.firstLine}`.
 
+### Calling an API: `http.get`, `http.post`
+
+Call an API from the terminal segment itself: sheet-service, a Go decision service, any REST
+endpoint. No page is involved.
+
+| Parameter | Meaning |
+|---|---|
+| `url` | Required. An absolute `http://` or `https://` URL. |
+| `body` | `http.post` only. With a JSON content type (the default), a `${...}` that lands inside a JSON string is escaped, so a quote, backslash or line break in the value cannot break the body; outside a string it goes in as written (`"row":${param.row}`). A body that is not valid JSON once filled in fails the step and nothing is sent. |
+| `contentType` | `http.post` only. Default `application/json`; any other type is sent as written. |
+| `timeoutMs` | Default 30000. |
+| `storeAs` | Name for the outputs. |
+
+Outputs: `statusCode`, `body`, `json` (the reply as text), and every top-level string, number and
+boolean field of a JSON object reply, so `{"done":false,"row":5}` gives `${x.done}` = `false`
+and `${x.row}` = `5`. Nested objects and arrays are not reachable. A reply that is not 2xx fails
+the step with the status and the start of the reply.
+
+```json
+{ "stepNumber": 5, "action": "http.post", "description": "Write the values back",
+  "parameters": { "url": "http://localhost:5090/update",
+    "body": "{\"source\":{\"path\":\"${param.sheet}\",\"sheet\":\"Invoices\"},\"rows\":[{\"row\":${param.row},\"values\":{\"Item\":\"${item}\"}}]}",
+    "storeAs": "saved" } }
+```
+
+In an http step a group variable (`${env:GP100_X}`) may be used in `url` and `body` and is masked
+in logs; a worker secret (`${secret:...}`) may not.
+
 ## Rules the runtime follows
 
 1. **Steps run in order; `if` / `elseif` / `else` / `endif` and a segment's `when` are the only
@@ -92,7 +120,7 @@ Outputs of `storeAs: "x"`: `${x}` (= `${x.value}`, the output trimmed), `${x.exi
    other tools use non-zero codes for success: list them in `okExitCodes` (robocopy: `0,1,2,3,4,5,6,7`).
 3. **No input.** Standard input is closed: a command that asks a question gets no answer and
    usually fails. Use the tool's non-interactive switches (`-Force`, `/Y`, `-Confirm:$false`).
-4. **Checked first.** Unknown actions or parameters, a missing `command`/`commandRef`, a shell the
+4. **Checked first.** Unknown actions or parameters (a step is `shell.run`, `http.get` or `http.post`), a missing `command`/`commandRef`, a shell the
    worker does not allow, a bad `timeoutMs` or `okExitCodes` fail the run before any step runs.
 5. **`${...}` is filled in before the command runs**: `${param.x}`, `${x.value}`, `${now.date}`
    are inserted as text. A value with quotes in it can break the command's quoting. For text you
@@ -150,7 +178,7 @@ Every runtime in the flow needs a worker running. Without a terminal worker the 
 **Inline flow.** Branch with `if` / `elseif` / `else` / `endif` on a command's output or exit
 code: store it, then compare `${x.value}` or `${x.exitCode}`; list the code you branch on in
 `okExitCodes` so it does not fail the step. A `when` on the segment runs or skips it. A rule too
-hard for `if` is asked of a Go API with `Invoke-RestMethod` and the answer branched on; always
+hard for `if` is asked of a Go API with an `http.post` step and the answer branched on; always
 write the `else`. No child job is queued. Sample: `tracto/demo/if-else/branch-every-runtime_1.0.0.json`
 (segment 1: exit code 0 or 3 picks the branch).
 

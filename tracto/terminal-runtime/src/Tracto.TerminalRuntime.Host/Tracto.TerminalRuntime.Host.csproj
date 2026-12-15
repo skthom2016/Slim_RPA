@@ -20,5 +20,6 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\..\..\shared\flow\ControlFlow.cs" Link="Flow\ControlFlow.cs" />
+    <Compile Include="..\..\..\shared\http\HttpStep.cs" Link="Http\HttpStep.cs" />
   </ItemGroup>
 </Project>

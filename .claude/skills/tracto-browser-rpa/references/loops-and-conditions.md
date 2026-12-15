@@ -75,7 +75,7 @@ Build three things.
 
 The `params` default is only used when the child is run on its own; the batch overrides it for every row. A child can equally be a desktop script.
 
-**3. A main script**: one `http.post` step. It is a desktop script because only the desktop runtime has `http.post`. Give it `params` so the workbook path can be overridden when the job is submitted:
+**3. A main script**: one `http.post` step. Desktop, browser and terminal segments all have `http.post`; the examples here use a desktop script. Give it `params` so the workbook path can be overridden when the job is submitted:
 
 ```json
 { "stepNumber": 1, "action": "http.post", "description": "Start the batch; this job then ends",
@@ -253,7 +253,7 @@ When the rule is more than `if` can say (many conditions together, arithmetic, d
 { "stepNumber": 11, "action": "endif" }
 ```
 
-- **Who calls it, per runtime.** Desktop: `http.post` with `storeAs`; the top-level fields of a JSON reply become `${decision.<field>}`. Terminal: `shell.run` with `(Invoke-RestMethod ...).action` so the step's `value` is the answer. Browser: has no HTTP action, so ask in a desktop or terminal segment before it and branch on `${param.decision.action}` in the browser segment's `if` or its `when`.
+- **Who calls it, per runtime.** Every runtime the same way: an `http.post` (or `http.get`) step with `storeAs`, so the top-level fields of a JSON reply become `${decision.<field>}` in the same segment and `${param.decision.<field>}` in later ones. A value put into the JSON body is escaped, so text read off a page or out of a command cannot break it. A segment's `when` can branch on an answer an earlier segment got.
 - **The answer reaches a later segment** as `${param.decision.<field>}`, so a `when` can pick whole segments by it.
 - **Only flat fields.** Nested objects and arrays in the reply cannot be read. Design the reply as top-level strings, numbers or booleans: for example `action` and `reason`.
 - **A reply that is not 2xx fails the step**, and with it the run. A rule the API cannot decide should answer 200 with an `action` such as `unknown`, so the script's `else` handles it.

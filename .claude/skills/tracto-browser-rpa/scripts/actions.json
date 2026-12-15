@@ -351,6 +351,42 @@
       ],
       "optional": [],
       "outputs": []
+    },
+    "http.get": {
+      "canonical": "http.get",
+      "aliases": [],
+      "element": "no",
+      "required": [
+        "url"
+      ],
+      "optional": [
+        "timeoutMs"
+      ],
+      "outputs": [
+        "statusCode",
+        "body",
+        "json"
+      ],
+      "flattensJson": true
+    },
+    "http.post": {
+      "canonical": "http.post",
+      "aliases": [],
+      "element": "no",
+      "required": [
+        "url"
+      ],
+      "optional": [
+        "body",
+        "contentType",
+        "timeoutMs"
+      ],
+      "outputs": [
+        "statusCode",
+        "body",
+        "json"
+      ],
+      "flattensJson": true
     }
   }
 }

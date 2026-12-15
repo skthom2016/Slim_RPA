@@ -1,3 +1,4 @@
+using Tracto.Http;
 using TractoRuntime.Browser.Contracts;
 
 namespace TractoRuntime.Browser.Host;
@@ -55,7 +56,9 @@ public static class StepTranslator
         ExistsAction,
         DownloadAction,
         UploadAction,
-        DelayAction
+        DelayAction,
+        HttpStep.Get,
+        HttpStep.Post
     ];
 
     /// <summary>Clicks a target (or waits, without one) and saves the file the page sends.</summary>
@@ -157,6 +160,14 @@ public static class StepTranslator
             throw new ScriptValidationException($"{stepId}: unknown action '{rawAction}'.");
 
         var storeAs = Get(p, "storeAs");
+
+        // http.get / http.post call an API (a Go service) without touching the page.
+        if (HttpStep.IsHttp(action))
+        {
+            if (HttpStep.Problem(action, p) is { } problem)
+                throw new ScriptValidationException($"{stepId}: {problem}.");
+            return new TranslatedStep(stepId, action, null, null, storeAs);
+        }
 
         if (action == DelayAction)
         {

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Tracto.Flow;
+using Tracto.Http;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -43,6 +44,13 @@ public sealed partial class BrowserRunEngine(
 
     [GeneratedRegex(@"\$\{([^}]+)\}")]
     private static partial Regex VariablePattern();
+
+    /// <summary>A variable reference, or the stand-in a variable value holds while the others are expanded.</summary>
+    [GeneratedRegex("\\$\\{([^}]+)\\}|\uE000([0-9]+)\uE001")]
+    private static partial Regex BodyToken();
+
+    // One client for every http.get / http.post step of every run.
+    private static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
 
     public async Task<RunOutcome> RunAsync(JobLease lease, CancellationToken ct)
     {
@@ -288,6 +296,10 @@ public sealed partial class BrowserRunEngine(
                 var secretValues = new List<string>();
                 var forExpansion = secrets.IsEmpty ? flat.Parameters : secrets.Protect(flat.Parameters, vars, secretValues);
                 var expanded = ExpandVariables(forExpansion, vars);
+                string? bodyError = null;
+                if (HttpStep.IsPost(flat.Action) && JsonBody.IsJson(expanded.GetValueOrDefault("contentType")) &&
+                    forExpansion.GetValueOrDefault("body") is { } bodyTemplate)
+                    bodyError = JsonSafeBody(bodyTemplate, vars, secretValues, expanded);
                 ResolveSecrets(stepId, expanded, validateOnly: false);
                 RunSecrets.Reveal(expanded, secretValues);
 
@@ -298,7 +310,19 @@ public sealed partial class BrowserRunEngine(
                     stepId, translated.Action, flat.Description ?? string.Empty);
 
                 ActionResult result;
-                if (translated.DelayMs is { } ms)
+                if (bodyError is not null)
+                {
+                    result = new ActionResult
+                    {
+                        Succeeded = false, ErrorCategory = ErrorCategory.VALIDATION, DetailCode = "INVALID_JSON_BODY",
+                        ErrorMessage = SecretMask.Apply(bodyError)
+                    };
+                }
+                else if (HttpStep.IsHttp(translated.Action))
+                {
+                    result = await HttpAsync(stepId, translated.Action, expanded, ct).ConfigureAwait(false);
+                }
+                else if (translated.DelayMs is { } ms)
                 {
                     await Task.Delay(ms, ct).ConfigureAwait(false);
                     result = new ActionResult { Succeeded = true };
@@ -387,6 +411,53 @@ public sealed partial class BrowserRunEngine(
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Puts the values into a JSON body so a quote or backslash in a value cannot break it, and
+    /// writes the result into <paramref name="expanded"/>. Returns the problem when the body is
+    /// not valid JSON afterwards, else null.
+    /// </summary>
+    public static string? JsonSafeBody(
+        string template, IReadOnlyDictionary<string, string> vars, IReadOnlyList<string> secretValues,
+        Dictionary<string, string?> expanded)
+    {
+        var body = JsonBody.Expand(template, BodyToken(), m =>
+        {
+            if (m.Groups[2].Success) return secretValues[int.Parse(m.Groups[2].Value)];
+            var name = m.Groups[1].Value;
+            if (name.StartsWith("secret:", StringComparison.OrdinalIgnoreCase))
+                return System.Environment.GetEnvironmentVariable("TRACTO_SECRET_" + name["secret:".Length..].ToUpperInvariant());
+            return vars.TryGetValue(name, out var v) ? v : null;
+        });
+        expanded["body"] = body;
+        try { JsonBody.Check(body); return null; }
+        catch (JsonBodyException ex) { return ex.Message; }
+    }
+
+    /// <summary><c>http.get</c> / <c>http.post</c>: calls the API and hands back its reply as the step's evidence.</summary>
+    private async Task<ActionResult> HttpAsync(
+        string stepId, string action, IReadOnlyDictionary<string, string?> p, CancellationToken ct)
+    {
+        var r = await HttpStep.RunAsync(Http, action, p, ct).ConfigureAwait(false);
+        _log.LogInformation("[{StepId}] {Action} {Url} -> {Status}", stepId, action,
+            SecretMask.Apply(p.GetValueOrDefault("url")), r.StatusCode == 0 ? "no reply" : r.StatusCode.ToString());
+        var evidence = r.Outputs.ToDictionary(kv => kv.Key, kv => (object?)kv.Value);
+        if (r.Succeeded) return new ActionResult { Succeeded = true, Evidence = evidence };
+        if (ct.IsCancellationRequested) throw new OperationCanceledException(ct);
+        return new ActionResult
+        {
+            Succeeded = false,
+            ErrorCategory = r.ErrorCategory switch
+            {
+                "TIMEOUT" => ErrorCategory.TIMEOUT,
+                "CONFIGURATION" => ErrorCategory.VALIDATION,
+                _ => ErrorCategory.ENVIRONMENT,
+            },
+            DetailCode = r.StatusCode > 0 ? "HTTP_" + r.StatusCode : "HTTP_ERROR",
+            ErrorMessage = SecretMask.Apply(r.Error),
+            Evidence = evidence,
+        };
+    }
 
     /// <summary>
     /// Runs an if / elseif / else / endif marker and returns the position the loop continues

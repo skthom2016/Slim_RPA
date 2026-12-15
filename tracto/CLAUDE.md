@@ -71,6 +71,8 @@ A job that spans runtimes (for example read text in Notepad, then search it in a
   sign it in with `dotnet run -- --login <profile>`. Without a profile every run gets a fresh
   browser with nothing signed in. Both apply to browser segments only.
 - Browser segments use the flat browser format; see `browser-runtime/README.md`.
+- Desktop, browser and terminal segments can all call an API with `http.get` / `http.post`; a
+  value put into a JSON body is escaped, and a body that is not valid JSON fails the step.
 - Terminal segments use `shell.run` steps (`shell`, `command`, `workingDir`, `okExitCodes`,
   `storeAs`); see `terminal-runtime/README.md`. In a terminal step `${env:GP100_X}` is given to
   the command as an environment variable, never written into the command text.
@@ -102,7 +104,7 @@ All parameter values are **strings** (the runtime casts to int/bool internally).
 | `navigate` | `window` | — | `windowHandle` |
 | `focus` | — | `window`, `target` | `windowHandle` |
 | `app.launch` | `executable` | `args`, `timeoutMs`, `attachIfRunning` | `processId`, `windowTitle` |
-| `http.get` | `url` | `timeoutMs`, `storeAs` | `statusCode`, `body`, `json` |
+| `http.get` | `url` | `timeoutMs`, `storeAs` | `statusCode`, `body`, `json`, plus top-level fields of a JSON reply |
 | `http.post` | `url` | `body`, `contentType`, `timeoutMs`, `storeAs` | `statusCode`, `body`, `json`, plus top-level fields of a JSON reply |
 | `notepad.type` | `text` | `windowTitle` | `charactersTyped` |
 | `file.saveAs` | `filePath` | `windowTitle`, `overwrite`, `saveAsShortcut` | `savedPath`, `fileSizeBytes` |

@@ -109,7 +109,7 @@ Launches a Windows application (or attaches to an existing instance).
 ---
 
 ## `http.get`
-Makes an HTTP GET request and stores the response.
+Makes an HTTP GET request and stores the response. Works the same in desktop, browser and terminal segments.
 
 | Parameter | Required | Description |
 |-----------|----------|-------------|
@@ -117,7 +117,7 @@ Makes an HTTP GET request and stores the response.
 | `timeoutMs` | ❌ | Request timeout in ms (default: `"30000"`). |
 | `storeAs` | ❌ | Variable namespace prefix for outputs (e.g. `"api"`). |
 
-**Outputs:** `statusCode`, `body`, `json` (only when response is valid JSON)
+**Outputs:** `statusCode`, `body`, `json` (only when the reply is valid JSON), and every top-level string, number and boolean field of a JSON object reply (`${api.status}`). Booleans read `true` / `false`. A reply that is not 2xx fails the step.
 
 **Variable chaining example:**
 ```json
@@ -128,16 +128,25 @@ Makes an HTTP GET request and stores the response.
 ---
 
 ## `http.post`
-Makes an HTTP POST request with a body and stores the response.
+Makes an HTTP POST request with a body and stores the response. Works the same in desktop, browser and terminal segments.
 
 | Parameter | Required | Description |
 |-----------|----------|-------------|
 | `url` | ✅ | Full URL. |
-| `body` | ❌ | Request body, sent as-is. |
+| `body` | ❌ | Request body. With a JSON content type, a `${...}` value that lands inside a JSON string is escaped, so a quote, backslash or line break in it cannot break the body; a value outside a string goes in as written (`"row":${next.row}`). A body that is not valid JSON once filled in fails the step and nothing is sent. Any other content type is sent as written. |
 | `contentType` | ❌ | Default `application/json`. |
 | `timeoutMs` | ❌ | Default `"30000"`. |
 
 **Outputs:** `statusCode`, `body`, `json`, and every top-level string/number/boolean field of a JSON object reply (so `${storeAs.field}` works). A non-2xx reply fails the step.
+
+```json
+{ "action": "http.post", "parameters": {
+    "url": "http://localhost:5090/update",
+    "body": "{\"source\":{\"path\":\"${param.sheet}\",\"sheet\":\"Invoices\"},\"rows\":[{\"row\":${param.row},\"values\":{\"Item\":\"${item}\"}}]}",
+    "storeAs": "saved" } }
+```
+
+In a terminal segment `${env:GP100_X}` may be used in `url` and `body`; `${secret:...}` may not. Neither nested objects nor arrays in a reply are reachable.
 
 ---
 

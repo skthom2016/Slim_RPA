@@ -10,7 +10,8 @@ namespace Tracto.Desktop.Actions.Handlers;
 /// Action name: http.post
 /// Inputs:
 ///   url         (string, required)
-///   body        (string, optional) — request body, sent as-is
+///   body        (string, optional) — request body; with a JSON content type a value put into a
+///                 JSON string is escaped by the engine, and a body that is not valid JSON fails the step
 ///   contentType (string, optional, default application/json)
 ///   timeoutMs   (int, optional, default 30000)
 /// Outputs:
@@ -70,7 +71,7 @@ public sealed class HttpPostHandler : IActionHandler
                                 case JsonValueKind.String: outputs[p.Name] = p.Value.GetString(); break;
                                 case JsonValueKind.Number:
                                 case JsonValueKind.True:
-                                case JsonValueKind.False:  outputs[p.Name] = p.Value.ToString(); break;
+                                case JsonValueKind.False:  outputs[p.Name] = p.Value.GetRawText(); break;
                             }
                         }
                     }

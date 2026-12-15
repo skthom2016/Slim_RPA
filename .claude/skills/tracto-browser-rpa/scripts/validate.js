@@ -266,8 +266,15 @@ const TERMINAL_OUTPUTS = ['value', 'exitCode', 'stdout', 'stderr', 'firstLine', 
 function checkTerminalStep(step, where, ctx, defineStore) {
   const { report } = ctx;
   const w = `${where} (${step.action})`;
+  if (step.action === 'http.get' || step.action === 'http.post') {
+    if (step.parameters && typeof step.parameters === 'object')
+      for (const [k, v] of Object.entries(step.parameters))
+        if (typeof v === 'string' && /\$\{secret:/i.test(v))
+          report.error(`${w}: "${k}": a worker secret (\${secret:...}) cannot be used in an http step; use a group variable (\${env:...}).`);
+    checkBrowserStep(step, where, ctx); return;
+  }
   if (step.action !== 'shell.run') {
-    report.error(`${where}: unknown terminal action "${step.action}". A terminal step uses "shell.run".`); return;
+    report.error(`${where}: unknown terminal action "${step.action}". A terminal step uses "shell.run", "http.get" or "http.post".`); return;
   }
   const p = step.parameters;
   if (p === null || typeof p !== 'object' || Array.isArray(p)) { report.error(`${w}: "parameters" object is required`); return; }
@@ -329,6 +336,26 @@ function checkOtherRuntimeStep(step, where, ctx) {
     else checkRefs(v, where, ctx);
   }
   if (p.storeAs) defineStoreAs(p.storeAs, null, where, ctx);
+}
+
+
+// A JSON body with its ${...} references stood in for: inside a JSON string a reference becomes
+// text, outside one a number, which is how the runtimes put the real values in (escaped inside a
+// string). Returns the parse error, or null when the body is valid JSON.
+function jsonBodyProblem(body) {
+  let out = '', inString = false, escaped = false;
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i];
+    if (c === '$' && body[i + 1] === '{') {
+      const end = body.indexOf('}', i + 2);
+      if (end > 0) { out += inString ? 'x' : '0'; i = end; escaped = false; continue; }
+    }
+    out += c;
+    if (escaped) { escaped = false; continue; }
+    if (c === '\\' && inString) { escaped = true; continue; }
+    if (c === '"') inString = !inString;
+  }
+  try { JSON.parse(out); return null; } catch (e) { return e.message; }
 }
 
 function checkBrowserStep(step, where, ctx) {
@@ -396,6 +423,15 @@ function checkBrowserStep(step, where, ctx) {
     report.error(`${where}: "path" must be a full path (C:\\...), got "${p.path}"`);
 
   if (name === 'assert') checkAssert(p, where, report);
+
+  if (name === 'http.get' || name === 'http.post') {
+    if (p.url && !p.url.includes('${') && !/^https?:\/\//i.test(p.url))
+      report.error(`${where}: url must start with http:// or https://`);
+    if (name === 'http.post' && p.body && (!p.contentType || /json/i.test(p.contentType))) {
+      const problem = jsonBodyProblem(p.body);
+      if (problem) report.error(`${where}: "body" is not valid JSON (${problem}). Inner quotes are written \\" ; a \${...} inside a JSON string is escaped when the value goes in.`);
+    }
+  }
 
   if (p.storeAs) {
     if (!spec.outputs.length)
