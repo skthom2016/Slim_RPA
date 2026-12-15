@@ -5,7 +5,7 @@ description: Use when asked to automate SAP with Tracto (SAP GUI for Windows, SA
 
 # Tracto and SAP
 
-Created: 2026-12-14 | Last updated: 2026-12-14
+Created: 2026-12-14 | Last updated: 2026-12-15
 
 This skill is a reference. Every client has its own SAP system, its own users and its own way of
 working: other T-codes, other tables, other fields, other values. The examples here (SAP Logon,
@@ -162,9 +162,16 @@ the same. Keep the script and the PC in step: with a rule in place, the `%a` and
 go to the SAP window instead. A file name that already exists raises a "replace?" prompt, so the
 example builds the name from `${now.stamp}` (date and time, `20261214-104416`), so every run writes a new file.
 
-### 4.6 One child job per exported row
+### 4.6 Working through the exported rows
 
-Export the list to a fixed path, then let sheet-service run a child job per row (main job:
+**Inline flow (one script):** after the export, add a `Status` column to the file (a terminal
+step), then a step loop in a desktop segment: `while`, `http.post` sheet-service `/row/next` with
+`storeAs: "next"`, `break` on `${next.done}`, the SAP steps for `${next.<column>}` (`/n<T-code>`
+first, so every pass starts from a known screen), `/update` the row, and a `finally` that marks a
+failed row. SAP stays logged on between rows. See the `tracto-desktop-rpa` skill,
+`references/loops-and-conditions.md`, "Step loop". **Not run on SAP yet.**
+
+**Main-child architecture:** export the list to a fixed path, then let sheet-service run a child job per row (main job:
 `http.post` to `/process/start`; see the `tracto-desktop-rpa` skill,
 `references/loops-and-conditions.md`). The sheet needs a `Status` column; the export does not have
 one, so it is added before the batch starts. A child opens its own SAP session (or `/n` into the

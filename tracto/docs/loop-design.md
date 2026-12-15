@@ -277,7 +277,12 @@ have a `when`; a segment skipped by its `when` does not end the pass.
    set when it is checked fails the run, naming it.
 
 The loop's state (pass number, segment, failures) is stored with the run, so an Orchestrator that
-restarts carries on where it was.
+restarts carries on where it was. **Verified** with `demo/loop-restart-when`: the Orchestrator was stopped
+while a segment of pass 2 ran, and started again 25 seconds later; the loop carried on from pass 2.
+A worker that finishes while the Orchestrator is down keeps its result and sends it again (waits of
+1, 2, 4, 8, then 15 seconds, for up to 10 minutes; only for no connection, a timeout, 408, 429 or
+5xx), so the segment is not re-queued when its lease runs out and done twice. All three runtimes
+share this (`tracto/shared/net/ResultDelivery.cs`).
 
 ### Workers on one machine
 

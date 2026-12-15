@@ -280,7 +280,12 @@ internal sealed class HttpOrchestratorBridge : IOrchestratorServer, IRunSecretSo
             outputs        = outputs ?? new Dictionary<string, string>()
         };
 
-        var resp = await _http.PostAsJsonAsync($"/jobs/{runIdStr}/result", body, JsonOpts, ct);
+        // Kept trying while the Orchestrator cannot be reached (a restart), so a finished run is
+        // not re-queued and done twice.
+        using var resp = await Tracto.Net.ResultDelivery.SendAsync(
+            c => _http.PostAsJsonAsync($"/jobs/{runIdStr}/result", body, JsonOpts, c),
+            (n, why) => _log?.LogWarning("Result for run {RunId} not delivered ({Why}); try {Try} again soon", runIdStr, why, n + 1),
+            ct);
         resp.EnsureSuccessStatusCode();
         _leaseCache.TryRemove(result.LeaseId, out _);
         _params.TryRemove(result.LeaseId, out _);

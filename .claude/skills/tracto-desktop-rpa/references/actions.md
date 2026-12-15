@@ -1,8 +1,8 @@
 # Actions
 
-Created: 2026-11-02 | Last updated: 2026-12-14
+Created: 2026-11-02 | Last updated: 2026-12-15
 
-Seventeen desktop actions exist, plus the block markers `if`, `else` and `endif`. Anything else fails with `UnknownAction:<name>`. (A browser segment of a segmented script uses the browser runtime's own actions, which are not listed here.) All parameter values are strings. Every action also accepts `storeAs` (a name) to expose its outputs as `${name.output}`; without `storeAs` the outputs go to bare names such as `${statusCode}`, which collide between steps, so always set `storeAs` when you will use an output.
+Seventeen desktop actions exist, plus the block markers `if`, `elseif`, `else`, `endif` and the loop markers `while`, `break`, `continue`, `finally`, `endwhile`. Anything else fails with `UnknownAction:<name>`. (A browser segment of a segmented script uses the browser runtime's own actions, which are not listed here.) All parameter values are strings. Every action also accepts `storeAs` (a name) to expose its outputs as `${name.output}`; without `storeAs` the outputs go to bare names such as `${statusCode}`, which collide between steps, so always set `storeAs` when you will use an output.
 
 Job parameters: a job can carry named values (a segmented script's `params`, the `params` of `POST /jobs`, and the outputs of earlier segments). Any parameter value of any action may use them as `${param.name}`; the validator warns when a name is not declared.
 
@@ -199,6 +199,21 @@ Block markers; the same in desktop, browser and terminal segments. `if` and `els
 A `${...}` in `left` or `right` that is not set **fails the step** (`CONFIGURATION`), naming it. `${env:...}` and `${secret:...}` are refused. Unpaired blocks fail the run before its first step. Booleans stored by a step read as `true`/`false`. See `loops-and-conditions.md`, "Inline flow", and `tracto/demo/if-else/`.
 
 **Verified** with `window.exists` + `if` on Notepad's **Confirm Save As** dialog: both branches ran in live runs (dialog absent: `else`; dialog open: `if`, Alt+Y replaced the file).
+
+## Loop markers: `while`, `break`, `continue`, `finally`, `endwhile`
+Loop markers (a **step loop**); the same in desktop, browser and terminal segments, and they nest with `if` blocks.
+
+| Marker | Parameters | Meaning |
+|---|---|---|
+| `while` | optional condition (the keys of `if`), `maxIterations` (default `100000`), `timeoutMinutes`, `onError` (`continue` default, or `stop`) | Start of the loop; a condition is checked before each pass |
+| `break` | optional condition | Leave the loop now, without running `finally` |
+| `continue` | optional condition | End this pass, run `finally`, start the next |
+| `finally` | none | Optional; the steps from here to `endwhile` run after every pass, also after a failed step |
+| `endwhile` | none | Go back to the `while` |
+
+A loop needs a way out: a condition on `while` or a `break` inside it, or the run is refused before its first step. Inside the loop `${loop.index}` is the pass number from 1, and in `finally` `${loop.failed}` (`true`/`false`) and `${loop.error}` say whether a step of this pass failed and why. Values stored inside the loop are removed at the start of every pass. Reaching `maxIterations` fails the run with `LOOP_LIMIT`, `timeoutMinutes` with `LOOP_TIMEOUT`.
+
+The usual pass asks sheet-service `/row/next` for one row (`storeAs: "next"`), `break`s on `${next.done}` equals `true`, does the work, writes the row back with `/update`, and marks a failed row in `finally`. Full rules and examples: `loops-and-conditions.md`, "Step loop", "Segment loop" and "A loop inside a loop".
 
 ## `http.get`
 | Parameter | Required | Notes |

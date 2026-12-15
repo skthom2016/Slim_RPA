@@ -288,7 +288,9 @@ choice for a search or any public page and lets several runs go at once.
 - `references/scheduling.md`: what can start a run (a person, an Orchestrator schedule, a continuation, an event that is not built) and when the scheduler is the right choice; the schedule request, what it guarantees and what it does not, and how to write a script that runs unattended.
 - `references/credentials.md`: signing in without a password in the script: the credential store, a signed-in profile, a worker secret.
 - `references/limits.md`: what the runtime cannot do, and what to ask for.
-- `references/templates/*.json`: scripts to copy.
+- `references/templates/*.json`: scripts to copy. `inline-step-loop-sheet.json` is the inline
+  flow's step loop in one browser segment: sign in once, then every row of a sheet (`/row/next`,
+  `break`, `/update`, a `finally` that marks a failed row), copied from the verified `acme-loop`.
 - `scripts/validate.js`: offline validator (needs only Node) for flat and segmented files.
   `scripts/actions.json`: the action table it uses.
 

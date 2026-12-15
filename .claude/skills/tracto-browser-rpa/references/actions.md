@@ -1,6 +1,6 @@
 # Browser actions
 
-Created: 2026-11-06 | Last updated: 2026-11-27
+Created: 2026-11-06 | Last updated: 2026-12-15
 
 Every parameter value is a **string**. Every action also accepts `timeoutMs` (a positive whole
 number, how long to wait for its element) and `storeAs` (a name for what it publishes, though
@@ -232,6 +232,25 @@ afterwards.
 { "stepNumber": 4, "action": "upload", "description": "Choose the import file",
   "parameters": { "label": "Import file", "path": "D:\\finance\\donations\\import.csv" } }
 ```
+
+## if, elseif, else, endif
+
+Branch markers; the same as in desktop and terminal segments. `if` and `elseif` take `left`, `op`, `right`, optional `ignoreCase`, and `left2` ... `left9` with `match` (`all`/`any`). Operators: `equals`, `notEquals`, `contains`, `startsWith`, `endsWith`, `isEmpty`, `notEmpty`, `gt`, `gte`, `lt`, `lte`. A `${...}` that is not set fails the step. The usual probe is `exists` (stores `found` and `count`, never fails). Details: `loops-and-conditions.md`, "Step branch".
+
+## Loop markers: `while`, `break`, `continue`, `finally`, `endwhile`
+Loop markers (a **step loop**); the same in desktop, browser and terminal segments, and they nest with `if` blocks.
+
+| Marker | Parameters | Meaning |
+|---|---|---|
+| `while` | optional condition (the keys of `if`), `maxIterations` (default `100000`), `timeoutMinutes`, `onError` (`continue` default, or `stop`) | Start of the loop; a condition is checked before each pass |
+| `break` | optional condition | Leave the loop now, without running `finally` |
+| `continue` | optional condition | End this pass, run `finally`, start the next |
+| `finally` | none | Optional; the steps from here to `endwhile` run after every pass, also after a failed step |
+| `endwhile` | none | Go back to the `while` |
+
+A loop needs a way out: a condition on `while` or a `break` inside it, or the run is refused before its first step. Inside the loop `${loop.index}` is the pass number from 1, and in `finally` `${loop.failed}` (`true`/`false`) and `${loop.error}` say whether a step of this pass failed and why. Values stored inside the loop are removed at the start of every pass. Reaching `maxIterations` fails the run with `LOOP_LIMIT`, `timeoutMinutes` with `LOOP_TIMEOUT`.
+
+The usual pass asks sheet-service `/row/next` for one row (`storeAs: "next"`), `break`s on `${next.done}` equals `true`, does the work, writes the row back with `/update`, and marks a failed row in `finally`. Full rules and examples: `loops-and-conditions.md`, "Step loop", "Segment loop" and "A loop inside a loop".
 
 ## http.get, http.post
 

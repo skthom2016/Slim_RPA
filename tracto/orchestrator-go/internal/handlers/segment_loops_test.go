@@ -307,3 +307,42 @@ func TestLoopSegmentNamesAndItemAreChecked(t *testing.T) {
 		}
 	}
 }
+
+// A segment with a when inside a loop is checked in every pass. Skipping one in the middle goes on
+// to the next segment of the pass; skipping the last one (to) starts the next pass.
+func TestWhenInsideALoopIsCheckedEveryPass(t *testing.T) {
+	d, run := loopDBFor(t, `{"id":"lp","name":"Loop","version":"1.0.0",
+ "loops":[{"name":"items","from":2,"to":4,"breakWhen":{"left":"${param.next.done}","op":"equals","right":"true"}}],
+ "segments":[
+ {"name":"Start","runtime":"terminal","steps":[{}]},
+ {"name":"Next","runtime":"terminal","steps":[{}]},
+ {"name":"Big only","runtime":"browser","when":{"left":"${param.next.kind}","op":"equals","right":"big"},"steps":[{}]},
+ {"name":"Small only","runtime":"desktop","when":{"left":"${param.next.kind}","op":"equals","right":"small"},"steps":[{}]},
+ {"name":"End","runtime":"terminal","steps":[{}]}]}`)
+	kind := func(k string) map[string]string { return map[string]string{"next.done": "false", "next.kind": k} }
+
+	step(t, d, run, 0, 0, "Succeeded", nil)
+	step(t, d, run, 1, 1, "Succeeded", kind("big"))
+	step(t, d, run, 2, 1, "Succeeded", nil) // "Small only" (the loop's last segment) is skipped
+	step(t, d, run, 1, 2, "Succeeded", kind("small"))
+	step(t, d, run, 3, 2, "Succeeded", nil) // "Big only" is skipped
+	step(t, d, run, 1, 3, "Succeeded", kind("big"))
+	step(t, d, run, 2, 3, "Succeeded", nil)
+	step(t, d, run, 1, 4, "Succeeded", done)
+	step(t, d, run, 4, 0, "Succeeded", nil)
+
+	if state, msg := parentState(d, run); state != "Succeeded" {
+		t.Fatalf("parent %s %s", state, msg)
+	}
+	sum := loopSummaries(d, run, loadSegmentedScript(d, "lp", "1.0.0"))
+	if sum[0].Passes != 4 || sum[0].FailedPasses != 0 || sum[0].State != "ENDED" {
+		t.Fatalf("summary %+v", sum[0])
+	}
+	var skipped int
+	if err := d.QueryRow(`SELECT COUNT(*) FROM JournalEntries WHERE RunId=$1 AND EventType='SEGMENT_SKIPPED'`, run).Scan(&skipped); err != nil {
+		t.Fatal(err)
+	}
+	if skipped != 3 {
+		t.Fatalf("want 3 SEGMENT_SKIPPED entries (one per pass with an item), got %d", skipped)
+	}
+}

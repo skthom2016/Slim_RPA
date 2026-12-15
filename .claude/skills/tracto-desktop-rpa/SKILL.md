@@ -438,14 +438,18 @@ with the files checked on disk afterwards. Templates for each are in `references
 | Check whether a window, file or folder is there, without failing | `window.exists`, `file.exists` |
 | Run or skip a whole stage (inline flow) | `when` on the segment |
 | Decide by a rule too hard for `if` (inline flow) | `http.post` to a Go API with `storeAs`, then `if` on its answer |
-| Repeat for each row or item (main-child) | Main job `http.post` to sheet-service `/process/start`; one child job per item |
+| Repeat steps for each row, in one runtime (inline flow) | Step loop: `while`, `/row/next` with `storeAs`, `break` on `${next.done}`, the work, `/update`, `finally`, `endwhile` (`templates/inline-nested-loop.json`, segment 3) |
+| Repeat several segments for each item, across runtimes (inline flow) | Segment loop: `loops` with `from`, `to`, `breakWhen` (`templates/inline-segment-loop.json`) |
+| Items with sub-items (inline flow) | Segment loop for the items, step loop in one segment for the sub-items (`templates/inline-nested-loop.json`) |
+| Repeat for each row or item, each its own run (main-child) | Main job `http.post` to sheet-service `/process/start`; one child job per item |
 | Wait | `delay` |
 | Switch to a window | `navigate` or `focus` |
 | Click something | `click` with `window` + `offset`, only when no keyboard route exists |
 
 ## Files in this skill
 
-- `references/actions.md`: all 14 actions with parameters, outputs, behaviour and traps.
+- `references/actions.md`: every desktop action with parameters, outputs, behaviour and traps,
+  and the `if` and loop markers.
 - `references/recipes.md`: step-by-step patterns for common desktop jobs and for multi-segment
   flows, each marked verified or not.
 - `references/loops-and-conditions.md`: the two architectures. **Inline flow**: step branches
@@ -459,5 +463,9 @@ with the files checked on disk afterwards. Templates for each are in `references
 - `references/templates/*.json`: working scripts to copy. The verified ones from the table
   above are `skill-one-segment.json`, `skill-two-segments.json`, `skill-three-segments.json`
   and `skill-calculator.json`; `segmented-notepad-to-bing.json` is desktop then browser.
+  Inline flow, each copied from a verified demo: `inline-if-dialog.json` (`window.exists` and
+  `if` / `else` on a dialog that appears only sometimes), `inline-segment-loop.json` (a segment
+  loop over terminal, browser and desktop segments, one sheet row per pass, segments named in
+  `loops`) and `inline-nested-loop.json` (a step loop over each item's lines inside a segment loop).
 - `scripts/validate.js`: offline validator (needs only Node) for segmented and flat files.
   `scripts/actions.json`: the desktop action table it uses.

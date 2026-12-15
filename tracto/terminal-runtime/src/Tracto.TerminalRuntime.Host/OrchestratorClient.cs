@@ -180,8 +180,12 @@ public sealed class OrchestratorClient(HttpClient http, ILogger<OrchestratorClie
             outputs
         };
 
-        using var resp = await http.PostAsJsonAsync($"jobs/{lease.RunId}/result", body, Json, ct)
-            .ConfigureAwait(false);
+        // Kept trying while the Orchestrator cannot be reached (a restart), so a finished run is
+        // not re-queued and done twice.
+        using var resp = await Tracto.Net.ResultDelivery.SendAsync(
+            c => http.PostAsJsonAsync($"jobs/{lease.RunId}/result", body, Json, c),
+            (n, why) => logger.LogWarning("Result for run {RunId} not delivered ({Why}); try {Try} again soon", lease.RunId, why, n + 1),
+            ct).ConfigureAwait(false);
         if (!resp.IsSuccessStatusCode)
         {
             var detail = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);

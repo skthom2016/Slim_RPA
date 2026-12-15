@@ -233,6 +233,9 @@ When the worker sets `RegisteredOnly`, a step runs only commands an administrato
   main job calls a Go API, the API loops or picks the child and runs it.
 - `scripts/validate.js`: offline validator (needs only Node). It runs the desktop skill's
   validator, which holds the terminal checks.
+- `references/templates/inline-step-loop-rows.json`: the inline flow's step loop in a terminal
+  segment: one folder per sheet row (`/row/next`, `break`, `shell.run`, `/update`, a `finally` that
+  marks a failed row). Built from the verified pattern; this file itself has not been run.
 - `references/templates/docker-check.json`: Docker is up and a named container is running.
 - `references/templates/robocopy-move.json`: move files with robocopy, exit codes 0 to 7 allowed,
   counts before and after.

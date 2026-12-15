@@ -207,6 +207,16 @@ No child job is queued in an inline flow. Samples:
 | `tracto/demo/acme-segment-loop/` | A segment loop over browser, terminal and desktop segments, one invoice per pass |
 | `tracto/demo/nested-loop/` | A step loop inside a segment loop: invoices, and each invoice's lines |
 
+Templates to start from (in each skill's `references/templates/`):
+
+| Template | Skill | Shows |
+|---|---|---|
+| `inline-if-dialog.json` | desktop | `window.exists`, then `if` / `else` on a dialog that appears only sometimes |
+| `inline-step-loop-sheet.json` | browser | A step loop in one browser segment: sign in once, then one sheet row per pass |
+| `inline-step-loop-rows.json` | terminal | A step loop in one terminal segment: one command per sheet row |
+| `inline-segment-loop.json` | desktop | A segment loop over terminal, browser and desktop segments, segments named in `loops` |
+| `inline-nested-loop.json` | desktop | A step loop over each item's lines inside a segment loop over the items |
+
 ### Step branch: `if` / `elseif` / `else` / `endif`
 
 The same blocks work in desktop, browser and terminal segments. For a choice about what is on this PC or page now, or about a value already read. A probe stores what it sees, and `if` compares it:
@@ -474,8 +484,9 @@ Copying a block of steps N times looks like a loop but is not one. The number of
 ## Verified and not verified
 
 - **Inline flow, run live:** step branches in desktop, browser and terminal segments, `elseif` chains, `match` `all`/`any`, and segment `when` (`tracto/demo/if-else/`, `tracto/demo/role-flow/`); values read through a Go API (sheet-service `/cell`) and branched on. **Not run:** a Go decision API for business rules, because none exists yet.
-- **Inline loops, run live** on Windows 11 with a real Orchestrator and workers: a step loop in one browser segment over an ACME sheet (`acme-loop`: 3 invoices `Done`, the unknown one `Failed` by `finally`, `break` on `done`); a segment loop over browser, terminal and desktop segments (`acme-segment-loop`: 5 passes, 1 failed, 83 s for 18 segment runs, segments named in `loops`, `item` shown per pass); a step loop inside a segment loop (`nested-loop`). Step loops in desktop and terminal segments are covered by automated tests and the nested-loop run (terminal).
+- **Inline loops, run live** on Windows 11 with a real Orchestrator and workers: a step loop in one browser segment over an ACME sheet (`acme-loop`: 3 invoices `Done`, the unknown one `Failed` by `finally`, `break` on `done`); a segment loop over browser, terminal and desktop segments (`acme-segment-loop`: 5 passes, 1 failed, 83 s for 18 segment runs, segments named in `loops`, `item` shown per pass); a step loop inside a segment loop (`nested-loop`); a segment `when` inside a loop, including on the loop's last segment, and an Orchestrator restart in the middle of a loop, where the loop carried on from the same pass and no segment ran twice (`loop-restart-when`). Step loops in desktop and terminal segments are covered by automated tests and the nested-loop run (terminal).
 - **Inline loops, automated tests only:** `LOOP_LIMIT`, `onError` `stop`, two segment loops in one script with segments between them.
+- **A restart of the Orchestrator:** a worker that finishes while the Orchestrator is down keeps its result and sends it again (every 1 to 15 seconds, for up to 10 minutes), so the run is not queued and done a second time.
 - **Inline loops, not run and not tested:** `timeoutMinutes` (`LOOP_TIMEOUT`), and a browser file download inside a loop.
 - **Main-child, run live** (real Orchestrator, browser worker and workbook): starting a batch, one child per row in order, results written back into the row, a failing row marked `Failed` with the runtime's error while the next row still ran, and a second start on the same sheet refused with `409`.
 - **Main-child, automated tests only:** cancelling a batch, a child overrunning its timeout, a restart marking the batch `Interrupted`, stopping when the Orchestrator is unreachable, an unpublished child being refused.
