@@ -128,6 +128,8 @@ public static class DataFlow
             if (name.StartsWith("secret:", StringComparison.Ordinal) ||
                 name.StartsWith("env:", StringComparison.Ordinal)) continue;
             if (Builtins.Contains(name, StringComparer.Ordinal)) continue;
+            // Set by a while loop for the steps inside it.
+            if (ActionCatalog.LoopVariables.Contains(name, StringComparer.Ordinal)) continue;
             // An action outside the catalogue has outputs we cannot know, so a reference below
             // a name that is produced counts as resolved.
             if (available.Any(a => a == name || name.StartsWith(a + ".", StringComparison.Ordinal))) continue;

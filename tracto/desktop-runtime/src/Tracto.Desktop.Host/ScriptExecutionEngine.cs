@@ -253,7 +253,8 @@ internal sealed class ScriptExecutionEngine
         BlockPlan plan;
         try
         {
-            plan = ControlFlow.Plan(script.Select(s => (s.StepNumber, s.Action ?? string.Empty)).ToList());
+            plan = ControlFlow.Plan(script.Select(s => (s.StepNumber, s.Action ?? string.Empty)).ToList(),
+                i => HasCondition(script[i].Parameters));
         }
         catch (ControlFlowException ex)
         {
@@ -263,7 +264,7 @@ internal sealed class ScriptExecutionEngine
             _log.LogError("Run stopped before its first step: {Message}", ex.Message);
             return (RunState.Failed, steps);
         }
-        var blocks = new BlockRunner(plan);
+        var flow = new FlowRunner(plan, FlowVars.Over(runVars, v => (object?)v));
 
         for (var position = 0; position < script.Count; position++)
         {
@@ -271,15 +272,25 @@ internal sealed class ScriptExecutionEngine
             var step      = script[position];
             var stepId    = $"step.{step.StepNumber}";
             var startedAt = DateTimeOffset.UtcNow;
+            // Inside a loop only the first passes are logged step by step; a failure always is.
+            var detailed  = flow.Detailed(position);
 
-            _log.LogInformation("[{StepId}] action={Action}  {Desc}",
-                stepId, step.Action, step.Description ?? string.Empty);
+            if (detailed)
+                _log.LogInformation("[{StepId}] action={Action}  {Desc}",
+                    stepId, step.Action, step.Description ?? string.Empty);
 
             if (ControlFlow.IsMarker(step.Action))
             {
-                var next = RunMarker(step, position, blocks, runVars, steps, stepId, startedAt);
-                if (next is null) return (RunState.Failed, steps);
-                position = next.Value;
+                var (next, failure) = RunMarker(step, position, flow, runVars, steps, stepId, startedAt, detailed);
+                if (failure is not null)
+                {
+                    var caught = flow.Caught(position, failure, out var why);
+                    if (caught is null) return (RunState.Failed, steps);
+                    _log.LogWarning("[{StepId}] {Why}", stepId, why);
+                    position = caught.Value;
+                    continue;
+                }
+                position = next;
                 continue;
             }
 
@@ -315,7 +326,11 @@ internal sealed class ScriptExecutionEngine
                 steps.Add(new StepResult(stepId, StepState.Failed, startedAt, now, 0,
                     ErrorCategory: ErrorCategory.Validation, ErrorDetail: SecretMask.Apply(ex.Message)));
                 _log.LogError("[{StepId}] FAILED — {Detail}", stepId, ex.Message);
-                return (RunState.Failed, steps);
+                var caught = flow.Caught(position, SecretMask.Apply(ex.Message), out var why);
+                if (caught is null) return (RunState.Failed, steps);
+                _log.LogWarning("[{StepId}] {Why}", stepId, why);
+                position = caught.Value;
+                continue;
             }
 
             var ctx = new ActionContext
@@ -377,6 +392,7 @@ internal sealed class ScriptExecutionEngine
                 _                  => ErrorCategory.Unknown,
             };
 
+            if (detailed || !result.Success)
             steps.Add(new StepResult(
                 StepId:        stepId,
                 StepState:     result.Success ? StepState.Succeeded : StepState.Failed,
@@ -390,8 +406,13 @@ internal sealed class ScriptExecutionEngine
             {
                 _log.LogError("[{StepId}] FAILED — {Cat}: {Detail}",
                     stepId, result.ErrorCategory, result.ErrorDetail);
-                return (RunState.Failed, steps);
+                var caught = flow.Caught(position, SecretMask.Apply(result.ErrorDetail ?? result.ErrorCategory ?? "failed"), out var why);
+                if (caught is null) return (RunState.Failed, steps);
+                _log.LogWarning("[{StepId}] {Why}", stepId, why);
+                position = caught.Value;
+                continue;
             }
+            if (!detailed) continue;
 
             // For a step that called a service, say what came back (status, state, counts, message), so
             // a run that succeeded can still be understood from its log.
@@ -405,36 +426,44 @@ internal sealed class ScriptExecutionEngine
         return (RunState.Succeeded, steps);
     }
 
+    /// <summary>Whether a step holds a condition, so a loop's while can be its way out.</summary>
+    private static bool HasCondition(IReadOnlyDictionary<string, string?>? p) =>
+        p is not null && ((p.TryGetValue("left", out var l) && !string.IsNullOrWhiteSpace(l)) ||
+                          (p.TryGetValue("op", out var o) && !string.IsNullOrWhiteSpace(o)));
+
     /// <summary>
-    /// Runs an if, else or endif. Returns the position the loop continues from (it adds one), or
-    /// null when the condition could not be checked, which fails the run.
+    /// Runs a block marker (if family or loop). Returns the position the loop continues from (it adds
+    /// one), or the failure when the condition could not be checked or a loop reached its limit.
     /// </summary>
-    private int? RunMarker(EnvelopeStep step, int position, BlockRunner blocks,
-        Dictionary<string, object?> runVars, List<StepResult> steps, string stepId, DateTimeOffset startedAt)
+    private (int Next, string? Failure) RunMarker(EnvelopeStep step, int position, FlowRunner flow,
+        Dictionary<string, object?> runVars, List<StepResult> steps, string stepId, DateTimeOffset startedAt, bool detailed)
     {
         var p = step.Parameters ?? new Dictionary<string, string?>();
         string Raw(string name) => p.TryGetValue(name, out var v) ? v ?? string.Empty : string.Empty;
         MarkerMove move;
         try
         {
-            move = blocks.Move(position, () => Condition.EvaluateAll(Raw, runVars));
+            move = flow.Move(position, Raw, () => Condition.EvaluateAll(Raw, runVars));
         }
         catch (ControlFlowException ex)
         {
             var failedAt = DateTimeOffset.UtcNow;
+            var message = SecretMask.Apply(ex.Message);
             steps.Add(new StepResult(stepId, StepState.Failed, startedAt, failedAt,
                 (long)(failedAt - startedAt).TotalMilliseconds,
-                ErrorCategory: ErrorCategory.Validation, ErrorDetail: SecretMask.Apply(ex.Message)));
-            _log.LogError("[{StepId}] FAILED — CONFIGURATION: {Detail}", stepId, SecretMask.Apply(ex.Message));
-            return null;
+                ErrorCategory: ErrorCategory.Validation, ErrorDetail: message));
+            _log.LogError("[{StepId}] FAILED — CONFIGURATION: {Detail}", stepId, message);
+            return (position, message);
         }
-        if (move.Checked)
+        if (move.Checked && detailed)
         {
             var doneAt = DateTimeOffset.UtcNow;
             steps.Add(new StepResult(stepId, StepState.Succeeded, startedAt, doneAt,
                 (long)(doneAt - startedAt).TotalMilliseconds));
         }
-        _log.LogInformation("[{StepId}] {Log}", stepId, SecretMask.Apply(move.Log));
-        return move.Next;
+        // A loop's own lines (pass done or failed, leaving the loop) are always logged.
+        if (detailed || ControlFlow.Is(step.Action, ControlFlow.EndWhile))
+            _log.LogInformation("[{StepId}] {Log}", stepId, SecretMask.Apply(move.Log));
+        return (move.Next, null);
     }
 }

@@ -380,6 +380,11 @@
             "elseif",
             "else",
             "endif",
+            "while",
+            "endwhile",
+            "break",
+            "continue",
+            "finally",
             "file.read"
           ]
         }
@@ -588,6 +593,11 @@
                   "elseif",
                   "else",
                   "endif",
+                  "while",
+                  "endwhile",
+                  "break",
+                  "continue",
+                  "finally",
                   "file.read"
                 ],
                 "description": "Action handler name"

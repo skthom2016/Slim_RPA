@@ -68,45 +68,96 @@ public sealed class ScriptValidator : IScriptValidator
                     errors.Add(new("VAL-050", Error, $"{label}: when reads {m.Value}; a segment condition reads ${{param.<name>}} only."));
     }
 
+    private sealed class OpenBlock
+    {
+        public int Step;
+        public bool Loop;
+        public int ElseStep;
+        public int FinallyStep;
+        public bool HasCondition;
+        public bool HasBreak;
+    }
+
     /// <summary>
-    /// if / elseif / else / endif must pair up, or the runtime refuses the run before its first
-    /// step. Every runtime has them.
+    /// if / elseif / else / endif and while / finally / endwhile must pair up and nest without
+    /// overlapping, and a loop needs a way out (a condition on its while or a break inside it),
+    /// or the runtime refuses the run before its first step. Every runtime has them.
     /// </summary>
     private static void ValidateBlocks(string? runtime, IList<ScriptStep> steps, string prefix, List<ValidationError> errors)
     {
-        var open = new Stack<(int Step, int ElseStep)>();
+        var open = new List<OpenBlock>();
         foreach (var step in steps)
         {
             var action = (step.Action ?? "").Trim().ToLowerInvariant();
             if (!ActionCatalog.IsMarker(action)) continue;
             void Add(string message) => errors.Add(new("VAL-045", Error, $"{prefix}Step {step.StepNumber}: {message}", step.StepNumber));
+            var top = open.Count > 0 ? open[^1] : null;
+            var loop = open.LastOrDefault(b => b.Loop);
             switch (action)
             {
                 case ActionCatalog.IfAction:
-                    open.Push((step.StepNumber, 0));
+                    open.Add(new OpenBlock { Step = step.StepNumber });
                     break;
-                case ActionCatalog.ElseIfAction or ActionCatalog.ElseAction when open.Count == 0:
+                case ActionCatalog.ElseIfAction or ActionCatalog.ElseAction or ActionCatalog.EndIfAction when top is null:
                     Add($"'{action}' has no 'if' before it.");
                     break;
-                case ActionCatalog.ElseIfAction when open.Peek().ElseStep > 0:
-                    Add($"'elseif' comes after the 'else' at step {open.Peek().ElseStep}; it must come before it.");
+                case ActionCatalog.EndIfAction when top!.Loop:
+                    Add($"'endif' comes before the 'endwhile' of the loop at step {top.Step}.");
+                    break;
+                case ActionCatalog.ElseIfAction or ActionCatalog.ElseAction when top!.Loop:
+                    Add($"'{action}' is inside the loop of step {top.Step} but its 'if' is outside it.");
+                    break;
+                case ActionCatalog.ElseIfAction when top!.ElseStep > 0:
+                    Add($"'elseif' comes after the 'else' at step {top.ElseStep}; it must come before it.");
                     break;
                 case ActionCatalog.ElseAction:
-                    var top = open.Pop();
-                    if (top.ElseStep > 0) Add($"a second 'else' for the 'if' at step {top.Step}.");
-                    open.Push((top.Step, top.ElseStep > 0 ? top.ElseStep : step.StepNumber));
-                    break;
-                case ActionCatalog.EndIfAction when open.Count == 0:
-                    Add("'endif' has no 'if' before it.");
+                    if (top!.ElseStep > 0) Add($"a second 'else' for the 'if' at step {top.Step}.");
+                    else top.ElseStep = step.StepNumber;
                     break;
                 case ActionCatalog.EndIfAction:
-                    open.Pop();
+                    open.RemoveAt(open.Count - 1);
+                    break;
+                case ActionCatalog.WhileAction:
+                    open.Add(new OpenBlock { Step = step.StepNumber, Loop = true, HasCondition = HasCondition(step) });
+                    break;
+                case ActionCatalog.BreakAction or ActionCatalog.ContinueAction when loop is null:
+                    Add($"'{action}' is not inside a loop.");
+                    break;
+                case ActionCatalog.BreakAction:
+                    loop!.HasBreak = true;
+                    break;
+                case ActionCatalog.FinallyAction when top is null:
+                    Add("'finally' is not inside a loop.");
+                    break;
+                case ActionCatalog.FinallyAction when !top!.Loop:
+                    Add($"'finally' is inside the 'if' at step {top.Step}; it must be directly inside its loop.");
+                    break;
+                case ActionCatalog.FinallyAction:
+                    if (top!.FinallyStep > 0) Add($"a second 'finally' for the loop at step {top.Step}.");
+                    else top.FinallyStep = step.StepNumber;
+                    break;
+                case ActionCatalog.EndWhileAction when top is null:
+                    Add("'endwhile' has no 'while' before it.");
+                    break;
+                case ActionCatalog.EndWhileAction when !top!.Loop:
+                    Add($"'endwhile' comes before the 'endif' of the 'if' at step {top.Step}.");
+                    break;
+                case ActionCatalog.EndWhileAction:
+                    if (!top!.HasCondition && !top.HasBreak)
+                        errors.Add(new("VAL-045", Error,
+                            $"{prefix}Step {top.Step}: the loop has no way out; give its 'while' a condition or put a 'break' inside it.", top.Step));
+                    open.RemoveAt(open.Count - 1);
                     break;
             }
         }
-        foreach (var (stepNumber, _) in open)
-            errors.Add(new("VAL-045", Error, $"{prefix}Step {stepNumber}: 'if' has no 'endif'.", stepNumber));
+        foreach (var b in open)
+            errors.Add(new("VAL-045", Error,
+                $"{prefix}Step {b.Step}: '{(b.Loop ? "while" : "if")}' has no '{(b.Loop ? "endwhile" : "endif")}'.", b.Step));
     }
+
+    private static bool HasCondition(ScriptStep step) =>
+        (step.Parameters.TryGetValue("left", out var l) && !string.IsNullOrWhiteSpace(l)) ||
+        (step.Parameters.TryGetValue("op", out var o) && !string.IsNullOrWhiteSpace(o));
 
     private static void ValidateSegmented(Script script, List<ValidationError> errors)
     {

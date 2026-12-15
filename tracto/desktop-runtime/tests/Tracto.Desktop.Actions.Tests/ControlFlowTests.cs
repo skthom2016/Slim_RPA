@@ -200,3 +200,39 @@ public class ProbeHandlerTests
         r.ErrorCategory.Should().Be("CONFIGURATION");
     }
 }
+
+public class LoopPlanTests
+{
+    private static BlockPlan Plan(params string[] actions) =>
+        ControlFlow.Plan(actions.Select((a, i) => (i + 1, a)).ToList(), _ => false);
+
+    [Fact]
+    public void A_loop_pairs_with_its_finally_and_endwhile()
+    {
+        var plan = Plan("while", "type", "break", "finally", "type", "endwhile");
+        plan.Loop(0).Should().Be(new LoopInfo(0, 5, 3));
+        plan.LoopOf(2).Should().Be(0);
+    }
+
+    [Fact]
+    public void A_while_with_a_condition_needs_no_break()
+    {
+        var plan = ControlFlow.Plan([(1, "while"), (2, "type"), (3, "endwhile")], i => i == 0);
+        plan.Loop(0).EndWhile.Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData("no way out", "while", "type", "endwhile")]
+    [InlineData("not inside a loop", "break")]
+    [InlineData("not inside a loop", "if", "continue", "endif")]
+    [InlineData("has no 'endwhile'", "while", "break")]
+    [InlineData("has no 'while'", "endwhile")]
+    [InlineData("directly inside its loop", "while", "break", "if", "finally", "endif", "endwhile")]
+    [InlineData("a second 'finally'", "while", "break", "finally", "finally", "endwhile")]
+    [InlineData("comes before the 'endwhile'", "if", "while", "break", "endif", "endwhile")]
+    [InlineData("comes before the 'endif'", "while", "break", "if", "endwhile", "endif")]
+    [InlineData("its 'if' is outside it", "if", "while", "break", "else", "endwhile", "endif")]
+    public void Badly_placed_loop_markers_are_refused(string message, params string[] actions) =>
+        FluentActions.Invoking(() => Plan(actions))
+            .Should().Throw<ControlFlowException>().WithMessage($"*{message}*");
+}

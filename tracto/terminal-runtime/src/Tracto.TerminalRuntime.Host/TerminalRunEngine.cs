@@ -110,7 +110,8 @@ public sealed partial class TerminalRunEngine(
             plan = [];
             try
             {
-                blocks = ControlFlow.Plan(script.Steps.Select(s => (s.StepNumber, s.Action ?? string.Empty)).ToList());
+                blocks = ControlFlow.Plan(script.Steps.Select(s => (s.StepNumber, s.Action ?? string.Empty)).ToList(),
+                    i => HasCondition(script.Steps[i].Parameters));
             }
             catch (ControlFlowException ex)
             {
@@ -184,25 +185,30 @@ public sealed partial class TerminalRunEngine(
 
         try
         {
-            var blockRunner = new BlockRunner(blocks);
+            var flow = new FlowRunner(blocks, FlowVars.Over(vars, v => v));
             for (var position = 0; position < plan.Count; position++)
             {
                 var (flat, stepId, parameters) = plan[position];
                 ct.ThrowIfCancellationRequested();
                 SeedBuiltIns(vars);
+                // Inside a loop only the first passes are logged step by step; a failure always is.
+                var detailed = flow.Detailed(position);
 
                 if (ControlFlow.IsMarker(flat.Action))
                 {
                     var markerWatch = Stopwatch.StartNew();
+                    string Raw(string n) => parameters.TryGetValue(n, out var v) ? v ?? string.Empty : string.Empty;
                     try
                     {
-                        var move = blockRunner.Move(position, () =>
+                        var move = flow.Move(position, Raw, () =>
                         {
                             var view = vars.ToDictionary(kv => kv.Key, kv => (object?)kv.Value, StringComparer.OrdinalIgnoreCase);
-                            return Condition.EvaluateAll(n => parameters.TryGetValue(n, out var v) ? v ?? string.Empty : string.Empty, view);
+                            return Condition.EvaluateAll(Raw, view);
                         });
-                        steps.Add(new StepOutcome(stepId, flat.Action.Trim().ToLowerInvariant(), true, markerWatch.ElapsedMilliseconds, null));
-                        log.LogInformation("[{StepId}] {Log}", stepId, SecretMask.Apply(move.Log));
+                        if (detailed)
+                            steps.Add(new StepOutcome(stepId, flat.Action.Trim().ToLowerInvariant(), true, markerWatch.ElapsedMilliseconds, null));
+                        if (detailed || ControlFlow.Is(flat.Action, ControlFlow.EndWhile))
+                            log.LogInformation("[{StepId}] {Log}", stepId, SecretMask.Apply(move.Log));
                         position = move.Next;
                         continue;
                     }
@@ -210,15 +216,22 @@ public sealed partial class TerminalRunEngine(
                     {
                         var detail = SecretMask.Apply(ex.Message);
                         steps.Add(new StepOutcome(stepId, flat.Action.Trim().ToLowerInvariant(), false, markerWatch.ElapsedMilliseconds, "VALIDATION: " + detail));
+                        log.LogError("[{StepId}] FAILED VALIDATION: {Message}", stepId, detail);
+                        if (flow.Caught(position, detail, out var why) is int caughtAt)
+                        {
+                            log.LogWarning("[{StepId}] {Why}", stepId, why);
+                            position = caughtAt;
+                            continue;
+                        }
                         terminal = "Failed";
                         category = "VALIDATION";
                         message = $"{stepId} ({flat.Action}) failed: {detail}";
-                        log.LogError("[{StepId}] FAILED VALIDATION: {Message}", stepId, detail);
                         break;
                     }
                 }
                 var sw = Stopwatch.StartNew();
-                log.LogInformation("[{StepId}] {Action}  {Description}", stepId, flat.Action, flat.Description ?? string.Empty);
+                if (detailed)
+                    log.LogInformation("[{StepId}] {Action}  {Description}", stepId, flat.Action, flat.Description ?? string.Empty);
 
                 string? error = null, errorCategory = null;
                 Dictionary<string, string>? evidence = null;
@@ -237,7 +250,7 @@ public sealed partial class TerminalRunEngine(
                     else
                     {
                         var r = await HttpStep.RunAsync(Http, flat.Action, hp, ct).ConfigureAwait(false);
-                        log.LogInformation("[{StepId}] {Action} {Url} -> {Status}", stepId, flat.Action.Trim().ToLowerInvariant(),
+                        if (detailed) log.LogInformation("[{StepId}] {Action} {Url} -> {Status}", stepId, flat.Action.Trim().ToLowerInvariant(),
                             SecretMask.Apply(hp.GetValueOrDefault("url")), r.StatusCode == 0 ? "no reply" : r.StatusCode.ToString());
                         if (!r.Succeeded)
                         {
@@ -264,11 +277,11 @@ public sealed partial class TerminalRunEngine(
                     storeAs = Blank(p.GetValueOrDefault("storeAs"));
 
                     var request = BuildRequest(stepId, shell, p, env, usesRefs);
-                    log.LogInformation("[{StepId}] {Shell} in {Dir}: {Command}", stepId, shell, request.WorkingDir,
+                    if (detailed) log.LogInformation("[{StepId}] {Shell} in {Dir}: {Command}", stepId, shell, request.WorkingDir,
                         request.ScriptPath is null ? request.Command : $"{request.ScriptPath} {request.ScriptArgs}".TrimEnd());
 
                     var result = await runner.RunAsync(request, ct).ConfigureAwait(false);
-                    LogOutput(stepId, result);
+                    if (detailed) LogOutput(stepId, result);
 
                     if (result.TimedOut)
                     {
@@ -299,20 +312,27 @@ public sealed partial class TerminalRunEngine(
                 }
 
                 sw.Stop();
-                steps.Add(new StepOutcome(stepId, flat.Action, error is null, sw.ElapsedMilliseconds,
-                    error is null ? null : $"{errorCategory}: {error}"));
+                if (detailed || error is not null)
+                    steps.Add(new StepOutcome(stepId, flat.Action, error is null, sw.ElapsedMilliseconds,
+                        error is null ? null : $"{errorCategory}: {error}"));
 
                 if (error is not null)
                 {
+                    log.LogError("[{StepId}] FAILED {Category}: {Message}", stepId, errorCategory, error);
+                    if (flow.Caught(position, SecretMask.Apply(error), out var why) is int caughtAt)
+                    {
+                        log.LogWarning("[{StepId}] {Why}", stepId, why);
+                        position = caughtAt;
+                        continue;
+                    }
                     terminal = "Failed";
                     category = errorCategory;
                     message = $"{stepId} ({flat.Action}) failed: {error}";
-                    log.LogError("[{StepId}] FAILED {Category}: {Message}", stepId, errorCategory, error);
                     break;
                 }
 
                 StoreEvidence(storeAs, evidence!, vars, outputs);
-                log.LogInformation("[{StepId}] OK ({Ms} ms)", stepId, sw.ElapsedMilliseconds);
+                if (detailed) log.LogInformation("[{StepId}] OK ({Ms} ms)", stepId, sw.ElapsedMilliseconds);
             }
         }
         catch (OperationCanceledException)
@@ -334,6 +354,11 @@ public sealed partial class TerminalRunEngine(
     }
 
     // ── checking ─────────────────────────────────────────────────────────────
+
+    /// <summary>Whether a step holds a condition, so a loop's while can be its way out.</summary>
+    private static bool HasCondition(IReadOnlyDictionary<string, string?>? p) =>
+        p is not null && ((p.TryGetValue("left", out var l) && !string.IsNullOrWhiteSpace(l)) ||
+                          (p.TryGetValue("op", out var o) && !string.IsNullOrWhiteSpace(o)));
 
     /// <summary>Everything that can be checked before the run starts, so a mistake runs nothing.</summary>
     private void CheckStep(string stepId, string action, Dictionary<string, string?> p)

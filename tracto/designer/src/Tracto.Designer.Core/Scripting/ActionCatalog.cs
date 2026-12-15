@@ -45,6 +45,17 @@ public static class ActionCatalog
     public const string ElseIfAction = "elseif";
     public const string ElseAction = "else";
     public const string EndIfAction = "endif";
+    public const string WhileAction = "while";
+    public const string EndWhileAction = "endwhile";
+    public const string BreakAction = "break";
+    public const string ContinueAction = "continue";
+    public const string FinallyAction = "finally";
+
+    /// <summary>The options of a while, besides its condition.</summary>
+    public static readonly IReadOnlyList<string> LoopOptions = ["maxIterations", "timeoutMinutes", "onError"];
+
+    /// <summary>The variables a loop sets for the steps inside it.</summary>
+    public static readonly IReadOnlyList<string> LoopVariables = ["loop.index", "loop.failed", "loop.error"];
 
     /// <summary>What an <c>if</c> may compare with.</summary>
     public static readonly IReadOnlyList<string> ConditionOperators =
@@ -75,15 +86,21 @@ public static class ActionCatalog
 
     /// <summary>Whether <paramref name="action"/> is one of the block markers.</summary>
     public static bool IsMarker(string? action) =>
-        action?.Trim().ToLowerInvariant() is IfAction or ElseIfAction or ElseAction or EndIfAction;
+        action?.Trim().ToLowerInvariant() is IfAction or ElseIfAction or ElseAction or EndIfAction
+            or WhileAction or EndWhileAction or BreakAction or ContinueAction or FinallyAction;
 
-    /// <summary>if / elseif / else / endif, the same in every runtime.</summary>
+    /// <summary>if / elseif / else / endif and while / break / continue / finally / endwhile, the same in every runtime.</summary>
     private static IEnumerable<ActionDefinition> Markers(string runtime) =>
     [
-        new(IfAction,     runtime, ["left", "op"], ConditionOptional, []),
-        new(ElseIfAction, runtime, ["left", "op"], ConditionOptional, []),
-        new(ElseAction,   runtime, [], [], []),
-        new(EndIfAction,  runtime, [], [], []),
+        new(IfAction,       runtime, ["left", "op"], ConditionOptional, []),
+        new(ElseIfAction,   runtime, ["left", "op"], ConditionOptional, []),
+        new(ElseAction,     runtime, [], [], []),
+        new(EndIfAction,    runtime, [], [], []),
+        new(WhileAction,    runtime, [], ["left", "op", .. ConditionOptional, .. LoopOptions], []),
+        new(BreakAction,    runtime, [], ["left", "op", .. ConditionOptional], []),
+        new(ContinueAction, runtime, [], ["left", "op", .. ConditionOptional], []),
+        new(FinallyAction,  runtime, [], [], []),
+        new(EndWhileAction, runtime, [], [], []),
     ];
 
     private static ActionDefinition Desktop(string name, string[] required, string[] optional, string[] outputs) =>

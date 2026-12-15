@@ -1,7 +1,7 @@
 namespace Tracto.Designer.Core.Scripting;
 
-/// <summary>What a row is in an if / elseif / else / endif block.</summary>
-public enum BlockRole { Step, If, ElseIf, Else, EndIf }
+/// <summary>What a row is in an if / elseif / else / endif block or a while ... endwhile loop.</summary>
+public enum BlockRole { Step, If, ElseIf, Else, EndIf, While, Break, Continue, Finally, EndWhile }
 
 /// <summary>
 /// How one step sits in the blocks around it: how deep it is, which marker it is, a readable
@@ -18,7 +18,7 @@ public static class BlockLayout
     public static IReadOnlyList<BlockLine> Describe(IReadOnlyList<ScriptStep> steps)
     {
         var lines = new BlockLine[steps.Count];
-        var open = new Stack<(int Index, bool HasElse)>();
+        var open = new Stack<(int Index, bool HasElse, bool Loop)>();
 
         for (var i = 0; i < steps.Count; i++)
         {
@@ -30,10 +30,29 @@ public static class BlockLayout
             switch (role)
             {
                 case BlockRole.If:
-                    open.Push((i, false));
+                    open.Push((i, false, false));
                     break;
-                case BlockRole.ElseIf or BlockRole.Else when open.Count == 0:
+                case BlockRole.While:
+                    open.Push((i, false, true));
+                    break;
+                case BlockRole.ElseIf or BlockRole.Else when open.Count == 0 || open.Peek().Loop:
                     error = $"'{Name(role)}' has no 'if' before it.";
+                    break;
+                case BlockRole.Finally when open.Count == 0 || !open.Peek().Loop:
+                    error = "'finally' must be directly inside its loop.";
+                    break;
+                case BlockRole.Finally:
+                    depth = open.Count - 1;
+                    break;
+                case BlockRole.Break or BlockRole.Continue when !open.Any(o => o.Loop):
+                    error = $"'{(role == BlockRole.Break ? "break" : "continue")}' is not inside a loop.";
+                    break;
+                case BlockRole.EndWhile when open.Count == 0 || !open.Peek().Loop:
+                    error = "'endwhile' has no 'while' before it.";
+                    break;
+                case BlockRole.EndWhile:
+                    open.Pop();
+                    depth = open.Count;
                     break;
                 case BlockRole.ElseIf:
                     depth = open.Count - 1;
@@ -43,9 +62,9 @@ public static class BlockLayout
                     depth = open.Count - 1;
                     var top = open.Pop();
                     if (top.HasElse) error = $"a second 'else' for the 'if' at step {steps[top.Index].StepNumber}.";
-                    open.Push((top.Index, true));
+                    open.Push((top.Index, true, false));
                     break;
-                case BlockRole.EndIf when open.Count == 0:
+                case BlockRole.EndIf when open.Count == 0 || open.Peek().Loop:
                     error = "'endif' has no 'if' before it.";
                     break;
                 case BlockRole.EndIf:
@@ -57,8 +76,8 @@ public static class BlockLayout
             lines[i] = new BlockLine(depth, role, Summarise(role, step.Parameters), error);
         }
 
-        foreach (var (index, _) in open)
-            lines[index] = lines[index] with { Error = "'if' has no 'endif'." };
+        foreach (var (index, _, loop) in open)
+            lines[index] = lines[index] with { Error = loop ? "'while' has no 'endwhile'." : "'if' has no 'endif'." };
 
         return lines;
     }
@@ -69,6 +88,11 @@ public static class BlockLayout
         ActionCatalog.ElseIfAction => BlockRole.ElseIf,
         ActionCatalog.ElseAction => BlockRole.Else,
         ActionCatalog.EndIfAction => BlockRole.EndIf,
+        ActionCatalog.WhileAction => BlockRole.While,
+        ActionCatalog.BreakAction => BlockRole.Break,
+        ActionCatalog.ContinueAction => BlockRole.Continue,
+        ActionCatalog.FinallyAction => BlockRole.Finally,
+        ActionCatalog.EndWhileAction => BlockRole.EndWhile,
         _ => BlockRole.Step,
     };
 
@@ -82,10 +106,20 @@ public static class BlockLayout
         {
             case BlockRole.Else: return "else";
             case BlockRole.EndIf: return "end if";
+            case BlockRole.EndWhile: return "end loop";
+            case BlockRole.Finally: return "finally (runs after every pass)";
             case BlockRole.Step: return string.Empty;
         }
 
         string Value(string name) => p.TryGetValue(name, out var v) ? v ?? "" : "";
+        var hasCondition = Value("left").Trim().Length > 0 || Value("op").Trim().Length > 0;
+        if (role is BlockRole.While or BlockRole.Break or BlockRole.Continue && !hasCondition)
+            return role switch
+            {
+                BlockRole.While => "repeat" + LoopOptions(p),
+                BlockRole.Break => "leave the loop",
+                _ => "next pass",
+            };
         var parts = new List<string>();
         for (var n = 1; n <= ActionCatalog.MaxConditions; n++)
         {
@@ -100,7 +134,24 @@ public static class BlockLayout
         var joiner = Value("match").Trim() == "any" ? " or " : " and ";
         var text = string.Join(joiner, parts);
         if (bool.TryParse(Value("ignoreCase"), out var ic) && ic) text += " (any case)";
-        return (role == BlockRole.If ? "if " : "else if ") + text;
+        return role switch
+        {
+            BlockRole.If => "if " + text,
+            BlockRole.ElseIf => "else if " + text,
+            BlockRole.While => "while " + text + LoopOptions(p),
+            BlockRole.Break => "leave the loop if " + text,
+            _ => "next pass if " + text,
+        };
+    }
+
+    /// <summary>A while's limit and what a failed pass does, in words.</summary>
+    private static string LoopOptions(IReadOnlyDictionary<string, string?> p)
+    {
+        var parts = new List<string>();
+        if (p.TryGetValue("maxIterations", out var max) && !string.IsNullOrWhiteSpace(max)) parts.Add($"at most {max.Trim()} passes");
+        if (p.TryGetValue("timeoutMinutes", out var min) && !string.IsNullOrWhiteSpace(min)) parts.Add($"at most {min.Trim()} min");
+        if (p.TryGetValue("onError", out var on) && on?.Trim() == "stop") parts.Add("a failure stops the run");
+        return parts.Count == 0 ? "" : " (" + string.Join(", ", parts) + ")";
     }
 
     private static string Words(string op) => op switch

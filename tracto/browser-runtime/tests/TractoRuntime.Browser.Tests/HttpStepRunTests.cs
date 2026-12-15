@@ -127,6 +127,34 @@ public sealed class HttpStepRunTests : IDisposable
     }
 
     [Fact]
+    public async Task A_loop_takes_items_from_an_API_reads_the_page_for_each_and_writes_back()
+    {
+        var queue = new Queue<string>(["A", "B"]);
+        await using var api = new TinyApi
+        {
+            Reply = q => q.Path == "/next"
+                ? (200, queue.Count == 0 ? "{\"done\":true}" : "{\"done\":false,\"Id\":\"" + queue.Dequeue() + "\"}")
+                : (200, "{}")
+        };
+        var outcome = await RunAsync(Script(
+            Step(1, "navigate", new { url = Page() }),
+            Step(2, "while", new { maxIterations = "5" }),
+            Step(3, "http.post", new { url = api.Url + "/next", body = "{}", storeAs = "next" }),
+            Step(4, "break", new { left = "${next.done}", op = "equals", right = "true" }),
+            Step(5, "getText", new { css = "#name", storeAs = "name" }),
+            Step(6, "http.post", new { url = api.Url + "/update", body = "{\"id\":\"${next.Id}\",\"name\":\"${name}\"}" }),
+            Step(7, "endwhile", new { })));
+        if (outcome is null) return;
+
+        outcome.TerminalState.Should().Be("Succeeded", outcome.Message);
+        var updates = api.Requests.Where(q => q.Path == "/update").ToList();
+        updates.Should().HaveCount(2);
+        using var second = JsonDocument.Parse(updates[1].Body);
+        second.RootElement.GetProperty("id").GetString().Should().Be("B");
+        second.RootElement.GetProperty("name").GetString().Should().Be(Tricky);
+    }
+
+    [Fact]
     public async Task An_http_get_with_a_body_rejects_the_script()
     {
         var outcome = await RunAsync(Script(Step(1, "http.get", new { url = "http://127.0.0.1:1/x", body = "{}" })));

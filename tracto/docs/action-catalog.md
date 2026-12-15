@@ -1,6 +1,6 @@
 # Tracto Desktop Runtime — Action Catalog
 
-Created: 2026-10-28 | Last updated: 2026-12-14
+Created: 2026-10-28 | Last updated: 2026-12-15
 
 All parameter values are strings in JSON (the runtime casts to int/bool as needed).
 `storeAs` is a universal optional parameter on any action — it namespaces that step's outputs into variables (e.g. `storeAs: "api"` → `${api.body}`, `${api.statusCode}`).
@@ -283,6 +283,35 @@ A `${...}` that is not set fails the step (`CONFIGURATION`); `${env:...}` and `$
 ```
 
 What to branch on in each runtime: desktop `window.exists` and `file.exists`; browser `exists` (below); terminal any `shell.run` output, such as `${x.value}` or `${x.exitCode}` (list the code in `okExitCodes` so it does not fail the step).
+
+## `while`, `break`, `continue`, `finally`, `endwhile`
+Loop markers in desktop, browser and terminal segments. The steps between `while` and `endwhile` run again and again. Every loop needs a way out: a condition on its `while`, or a `break` inside it; a loop with neither is refused before the first step. Loops nest inside `if` blocks and `if` blocks inside loops, but blocks may not overlap.
+
+| Marker | Parameters | Meaning |
+|---|---|---|
+| `while` | Optional condition (the keys of `if`), `maxIterations`, `timeoutMinutes`, `onError` | Start of the loop. A condition is checked before each pass; without one the loop runs until a `break` |
+| `break` | Optional condition | Leave the loop now, without running `finally` |
+| `continue` | Optional condition | End this pass, run `finally`, start the next |
+| `finally` | none | Optional, directly inside its loop. Its steps run at the end of every pass, also after a failed step |
+| `endwhile` | none | End of the loop |
+
+| `while` option | Default | Description |
+|---|---|---|
+| `maxIterations` | `100000` | After this many passes the run fails with `LOOP_LIMIT` |
+| `timeoutMinutes` | none | After this long the run fails with `LOOP_TIMEOUT` |
+| `onError` | `continue` | `continue`: a failed step ends only its pass. `stop`: it fails the run |
+
+Inside the loop: `${loop.index}` (pass number from 1), `${loop.failed}` (`true`/`false`, for `finally`), `${loop.error}` (the failed step's error). Values stored inside the loop are removed at the start of every pass. The first 20 passes are logged step by step, later ones one line per pass; failed steps are always logged.
+
+```json
+{ "action": "while",     "parameters": { "maxIterations": "5000" } },
+{ "action": "http.post", "parameters": { "url": "http://localhost:5090/row/next", "body": "{\"source\":{\"path\":\"C:\\\\data\\\\inv.xlsx\",\"sheet\":\"Invoices\"}}", "storeAs": "next" } },
+{ "action": "break",     "parameters": { "left": "${next.done}", "op": "equals", "right": "true" } },
+{ "action": "type",      "parameters": { "value": "${next.Id}" } },
+{ "action": "endwhile" }
+```
+
+The sheet service's `/row/next` hands out one row at a time and marks it `Working`; see `sheet-service/README.md`. Design: `docs/loop-design.md`.
 
 ## Browser `exists`
 Whether an element is on the page. Takes the element as any browser step names it (`role` + `name`, `label`, `css`, ...) and `waitMs` (0 to 300000, default 0): it waits up to that long for the element to appear. It never fails when the element is missing. Outputs `found` (`true`/`false`), `count` (visible matches) and `value` (same as `found`). Full name `browser.element.exists`.

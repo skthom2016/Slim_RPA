@@ -77,3 +77,37 @@ public sealed class BlockLayoutTests
         seg.When.Should().BeNull();
     }
 }
+
+public sealed class LoopLayoutTests
+{
+    private static ScriptStep S(int n, string action, params (string K, string V)[] p) => new()
+    {
+        StepNumber = n,
+        Action = action,
+        Parameters = p.ToDictionary(x => x.K, x => (string?)x.V),
+    };
+
+    [Fact]
+    public void A_loop_indents_its_steps_and_says_what_each_marker_does()
+    {
+        var lines = BlockLayout.Describe(
+        [
+            S(1, "while", ("maxIterations", "500")),
+            S(2, "http.post"),
+            S(3, "break", ("left", "${next.done}"), ("op", "equals"), ("right", "true")),
+            S(4, "finally"),
+            S(5, "delay"),
+            S(6, "endwhile"),
+        ]);
+
+        lines.Select(l => l.Depth).Should().Equal(0, 1, 1, 0, 1, 0);
+        lines[0].Summary.Should().Be("repeat (at most 500 passes)");
+        lines[2].Summary.Should().Be("leave the loop if ${next.done} equals \"true\"");
+        lines[5].Summary.Should().Be("end loop");
+        lines.Should().OnlyContain(l => l.Error == null);
+    }
+
+    [Fact]
+    public void A_break_outside_a_loop_is_marked() =>
+        BlockLayout.Describe([S(1, "break")])[0].Error.Should().Contain("not inside a loop");
+}

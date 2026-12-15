@@ -405,6 +405,70 @@ public sealed class TerminalRunEngineTests : IDisposable
         r.Message.Should().Contain("worker secret");
     }
 
+    // ── while loops ──────────────────────────────────────────────────────────
+
+    /// <summary>An API that hands out items one at a time, like sheet-service /row/next.</summary>
+    private static TinyApi Items(params string[] ids)
+    {
+        var queue = new Queue<string>(ids);
+        var api = new TinyApi();
+        api.Reply = q => q.Path == "/next"
+            ? (200, queue.Count == 0 ? "{\"done\":true}" : "{\"done\":false,\"Id\":\"" + queue.Dequeue() + "\"}")
+            : (200, "{}");
+        return api;
+    }
+
+    [Fact]
+    public async Task A_loop_takes_items_from_an_API_until_it_says_done_and_writes_each_back()
+    {
+        await using var api = Items("A", "B", "C");
+        var r = await Run(
+            Marker(1, "while", ("maxIterations", "10")),
+            Http(2, "http.post", ("url", api.Url + "/next"), ("body", "{}"), ("storeAs", "next")),
+            Marker(3, "break", ("left", "${next.done}"), ("op", "equals"), ("right", "true")),
+            Step(4, ("command", "Write-Output \"item ${next.Id}\""), ("storeAs", "work")),
+            Http(5, "http.post", ("url", api.Url + "/update"), ("body", "{\"id\":\"${next.Id}\",\"pass\":${loop.index},\"result\":\"${work}\"}")),
+            Marker(6, "endwhile"));
+
+        r.TerminalState.Should().Be("Succeeded", r.Message);
+        var updates = api.Requests.Where(q => q.Path == "/update").Select(q => q.Body).ToList();
+        updates.Should().Equal(
+            "{\"id\":\"A\",\"pass\":1,\"result\":\"item A\"}",
+            "{\"id\":\"B\",\"pass\":2,\"result\":\"item B\"}",
+            "{\"id\":\"C\",\"pass\":3,\"result\":\"item C\"}");
+    }
+
+    [Fact]
+    public async Task A_failed_command_in_a_pass_runs_finally_and_the_loop_carries_on()
+    {
+        await using var api = Items("A", "B", "C");
+        var r = await Run(
+            Marker(1, "while"),
+            Http(2, "http.post", ("url", api.Url + "/next"), ("body", "{}"), ("storeAs", "next")),
+            Marker(3, "break", ("left", "${next.done}"), ("op", "equals"), ("right", "true")),
+            Step(4, ("command", "if ('${next.Id}' -eq 'B') { exit 5 } else { Write-Output ok }")),
+            Marker(5, "finally"),
+            Http(6, "http.post", ("url", api.Url + "/update"), ("body", "{\"id\":\"${next.Id}\",\"failed\":${loop.failed}}")),
+            Marker(7, "endwhile"));
+
+        r.TerminalState.Should().Be("Succeeded", r.Message);
+        api.Requests.Where(q => q.Path == "/update").Select(q => q.Body).Should().Equal(
+            "{\"id\":\"A\",\"failed\":false}", "{\"id\":\"B\",\"failed\":true}", "{\"id\":\"C\",\"failed\":false}");
+    }
+
+    [Fact]
+    public async Task A_loop_without_a_way_out_runs_nothing()
+    {
+        var r = await Run(
+            Step(1, ("command", "Write-Output first"), ("storeAs", "first")),
+            Marker(2, "while"),
+            Step(3, ("command", "Write-Output x")),
+            Marker(4, "endwhile"));
+        r.TerminalState.Should().Be("Failed");
+        r.Message.Should().Contain("no way out");
+        r.Outputs.Should().NotContainKey("first");
+    }
+
     private static string Step(int n, params (string Key, string Value)[] parameters) =>
         JsonSerializer.Serialize(new
         {

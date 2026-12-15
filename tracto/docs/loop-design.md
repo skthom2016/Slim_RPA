@@ -1,9 +1,10 @@
 # Loops in a script: design
 
-Created: 2026-12-14 | Last updated: 2026-12-14
+Created: 2026-12-14 | Last updated: 2026-12-15
 
-Status: design. Shared pieces 1 and 2 (`http.get` / `http.post` in every runtime, JSON-safe body
-values) are built and tested; the rest is not built yet. It replaces sections 4 to 7 of
+Status: the step loop is built and tested in all three runtimes, with `http.get` / `http.post`
+in every runtime, JSON-safe body values and sheet-service `/row/next` and `/row/reset`. It ran live
+on ACME (`demo/acme-loop`). The segment loop is not built. It replaces sections 4 to 7 of
 `script-control-flow-design.md` (loops, `foreach`, errors inside a loop, reporting), which planned
 loops for the desktop runtime only.
 
@@ -153,8 +154,8 @@ are listed in the run's log with their errors.
 | Marker | Parameters | Meaning |
 |---|---|---|
 | `while` | Optional condition (`left`, `op`, `right`, `left2` ... `right9`, `match`, `ignoreCase`), `maxIterations`, `timeoutMinutes`, `onError` | Start of the loop. The condition is checked before each pass; without one the loop runs until a `break` |
-| `break` | Optional condition | Leave the loop now. With a condition, only when it holds |
-| `continue` | Optional condition | End this pass and start the next |
+| `break` | Optional condition | Leave the loop now, without running `finally` (a break usually means there is no item left). With a condition, only when it holds |
+| `continue` | Optional condition | End this pass, run `finally`, and start the next |
 | `finally` | none | Optional. The steps from here to `endwhile` run at the end of every pass, also after a failed step |
 | `endwhile` | none | End of the loop |
 
@@ -186,6 +187,29 @@ The runtimes already plan `if` blocks before the first step and move between the
 engine (`tracto/shared/flow/ControlFlow.cs`). Loops extend the same plan: `while` and `endwhile`
 pair like `if` and `endif`, `break` and `continue` know their loop, and moving from `endwhile` goes
 back to its `while`. An unpaired or misplaced marker fails the run before the first step.
+
+### Variables inside the loop
+
+| Name | Value |
+|---|---|
+| `${loop.index}` | The pass number, from 1 |
+| `${loop.failed}` | `true` in `finally` when a step of this pass failed, else `false` |
+| `${loop.error}` | The failed step's error, else empty |
+
+A nested loop has its own values; the outer loop's come back when it ends. Values stored with
+`storeAs` inside the loop are removed at the start of every pass, so a step skipped in this pass
+never reads the last pass's value.
+
+### Errors
+
+| Code | When |
+|---|---|
+| `LOOP_LIMIT` | `maxIterations` passes ran (default 100000) and the loop did not end |
+| `LOOP_TIMEOUT` | `timeoutMinutes` passed and the loop did not end |
+
+Both fail the run. With `onError` `continue` (the default), a failed step ends only its pass: the
+run goes to `finally` if there is one, then to the next pass. A step failing inside `finally`
+also ends the pass. With `onError` `stop`, a failed step fails the run as outside a loop.
 
 ### Log size
 
@@ -317,9 +341,10 @@ Refused at publish, with the loop and field named:
 ## Order of work
 
 1. `http.get` / `http.post` in the browser and terminal runtimes, JSON-safe body values. **Done.**
-2. sheet-service `/row/next` and `/row/reset`, with tests.
-3. Step loop in the shared engine and the three runtimes, with tests; validators and schema.
-4. Live check: a browser-only invoice loop (search, read, write back) over a real sheet.
+2. sheet-service `/row/next` and `/row/reset`, with tests. **Done.**
+3. Step loop in the shared engine and the three runtimes, with tests; validators, schema and the
+   Designer's block view and checks. **Done.**
+4. Live check: a browser-only invoice loop (search, read, write back) over a real sheet. **Done:** `demo/acme-loop`, 3 invoices `Done` and one unknown invoice `Failed` in one run.
 5. Orchestrator: held pulls and segment loops;
    tests against the existing segment tests.
 6. UI and Designer.

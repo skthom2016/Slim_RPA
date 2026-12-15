@@ -114,6 +114,7 @@ All parameter values are **strings** (the runtime casts to int/bool internally).
 | `window.exists` | `window` | `waitMs` | `found` (`true`/`false`), `title`; never fails |
 | `file.exists` | `path` | `type` (`any`/`file`/`folder`), `waitMs` | `found` (`true`/`false`), `kind`, `sizeBytes`; never fails |
 | `if` / `elseif` / `else` / `endif` | `if`, `elseif`: `left`, `op` | `right`, `ignoreCase`, `left2`…`right9`, `match` (`all`/`any`) | — (block markers in desktop, browser and terminal segments; see `docs/action-catalog.md`) |
+| `while` / `break` / `continue` / `finally` / `endwhile` | — (a loop needs a condition on `while` or a `break`) | condition keys of `if`; `while`: `maxIterations`, `timeoutMinutes`, `onError` (`continue`/`stop`) | `${loop.index}`, `${loop.failed}`, `${loop.error}` inside the loop (see `docs/loop-design.md`) |
 
 Full details with examples: `tracto/docs/action-catalog.md`
 

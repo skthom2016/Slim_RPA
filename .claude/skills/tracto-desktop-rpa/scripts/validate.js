@@ -16,7 +16,11 @@ const BUILTINS = new Set(['now.iso', 'now.local', 'now.date', 'now.time', 'now.s
 const BOOL_PARAMS = new Set(['rightClick', 'attachIfRunning', 'overwrite']);
 const INT_PARAMS = new Set(['ms', 'timeoutMs', 'delta', 'maxChars', 'waitMs']);
 // Block markers of a desktop segment: handled by the engine, not by an action handler.
-const MARKERS = ['if', 'elseif', 'else', 'endif'];
+const MARKERS = ['if', 'elseif', 'else', 'endif', 'while', 'endwhile', 'break', 'continue', 'finally'];
+// The options of a while, besides its condition, and the names a loop sets for its steps.
+const LOOP_KEYS = ['maxIterations', 'timeoutMinutes', 'onError'];
+const LOOP_NAMES = new Set(['loop.index', 'loop.failed', 'loop.error']);
+const DEFAULT_MAX_ITERATIONS = 100000;
 const CONDITION_OPS = ['equals', 'notEquals', 'contains', 'startsWith', 'endsWith', 'isEmpty', 'notEmpty', 'gt', 'gte', 'lt', 'lte'];
 const RUNTIMES = ['desktop', 'browser', 'terminal'];
 const SEGMENT_FIELDS = ['name', 'runtime', 'mode', 'profile', 'when', 'steps'];
@@ -265,26 +269,49 @@ function checkTerminalStep(step, where, ctx, defineStore) {
 }
 
 function checkBlocks(steps, ctx) {
-  // Every runtime pairs if / elseif / else / endif before the first step and refuses the run when they do not match.
+  // Every runtime pairs if / elseif / else / endif and while / finally / endwhile before the first
+  // step and refuses the run when they do not match. Blocks nest but may not overlap, and a loop
+  // needs a way out: a condition on its while or a break inside it.
   const open = [];
+  const hasCond = s => !!(s && s.parameters && typeof s.parameters === 'object' &&
+    ((typeof s.parameters.left === 'string' && s.parameters.left.trim()) || (typeof s.parameters.op === 'string' && s.parameters.op.trim())));
   steps.forEach((step, i) => {
     const a = step && typeof step.action === 'string' ? step.action.toLowerCase() : '';
     const where = `${ctx.label()}step ${i + 1}`;
     const top = open[open.length - 1];
+    const loop = [...open].reverse().find(o => o.loop);
     if (a === 'if') open.push({ at: i + 1, elseAt: 0 });
-    else if (a === 'elseif') {
-      if (!top) ctx.report.error(`${where}: 'elseif' has no 'if' before it`);
-      else if (top.elseAt) ctx.report.error(`${where}: 'elseif' comes after the 'else' at step ${top.elseAt}; it must come before it`);
-    } else if (a === 'else') {
-      if (!top) ctx.report.error(`${where}: 'else' has no 'if' before it`);
-      else if (top.elseAt) ctx.report.error(`${where}: a second 'else' for the 'if' at step ${top.at}`);
-      else top.elseAt = i + 1;
-    } else if (a === 'endif') {
-      if (!top) ctx.report.error(`${where}: 'endif' has no 'if' before it`);
-      else open.pop();
+    else if (a === 'elseif' || a === 'else' || a === 'endif') {
+      if (!top) { ctx.report.error(`${where}: '${a}' has no 'if' before it`); return; }
+      if (top.loop) {
+        ctx.report.error(a === 'endif'
+          ? `${where}: 'endif' comes before the 'endwhile' of the loop at step ${top.at}`
+          : `${where}: '${a}' is inside the loop of step ${top.at} but its 'if' is outside it`);
+        return;
+      }
+      if (a === 'elseif' && top.elseAt) ctx.report.error(`${where}: 'elseif' comes after the 'else' at step ${top.elseAt}; it must come before it`);
+      else if (a === 'else' && top.elseAt) ctx.report.error(`${where}: a second 'else' for the 'if' at step ${top.at}`);
+      else if (a === 'else') top.elseAt = i + 1;
+      if (a === 'endif') open.pop();
+    } else if (a === 'while') open.push({ at: i + 1, loop: true, cond: hasCond(step), hasBreak: false, finallyAt: 0 });
+    else if (a === 'break' || a === 'continue') {
+      if (!loop) ctx.report.error(`${where}: '${a}' is not inside a loop`);
+      else if (a === 'break') loop.hasBreak = true;
+    } else if (a === 'finally') {
+      if (!top || !top.loop) ctx.report.error(top
+        ? `${where}: 'finally' is inside the 'if' at step ${top.at}; it must be directly inside its loop`
+        : `${where}: 'finally' is not inside a loop`);
+      else if (top.finallyAt) ctx.report.error(`${where}: a second 'finally' for the loop at step ${top.at}`);
+      else top.finallyAt = i + 1;
+    } else if (a === 'endwhile') {
+      if (!top) { ctx.report.error(`${where}: 'endwhile' has no 'while' before it`); return; }
+      if (!top.loop) { ctx.report.error(`${where}: 'endwhile' comes before the 'endif' of the 'if' at step ${top.at}`); return; }
+      if (!top.cond && !top.hasBreak)
+        ctx.report.error(`${ctx.label()}step ${top.at}: the loop has no way out; give its 'while' a condition or put a 'break' inside it`);
+      open.pop();
     }
   });
-  for (const o of open) ctx.report.error(`${ctx.label()}step ${o.at}: 'if' has no 'endif'`);
+  for (const o of open) ctx.report.error(`${ctx.label()}step ${o.at}: '${o.loop ? 'while' : 'if'}' has no '${o.loop ? 'endwhile' : 'endif'}'`);
 }
 
 // Conditions of an if / elseif step or a segment's "when": left, op, right, then left2/op2/right2
@@ -322,16 +349,29 @@ function checkMarker(step, where, ctx) {
   if (a !== step.action) report.error(`${where}: write '${a}' in lower case`);
   const p = step.parameters || {};
   if (typeof p !== 'object' || Array.isArray(p)) { report.error(`${where} (${a}): "parameters" must be an object`); return; }
-  if (a === 'else' || a === 'endif') {
+  if (['else', 'endif', 'endwhile', 'finally'].includes(a)) {
     for (const k of Object.keys(p)) report.warn(`${where} (${a}): "${k}" is not used by ${a} and is ignored`);
     return;
   }
-  checkConditionSet(p, `${where} (${a})`, report, v => checkRefs(v, where, ctx));
+  const cond = { ...p };
+  if (a === 'while') {
+    for (const k of LOOP_KEYS) delete cond[k];
+    if (p.maxIterations !== undefined && !/^[1-9][0-9]*$/.test(String(p.maxIterations).trim()))
+      report.error(`${where} (while): "maxIterations" must be a whole number above 0 (default ${DEFAULT_MAX_ITERATIONS})`);
+    if (p.timeoutMinutes !== undefined && !/^\s*\d+(\.\d+)?\s*$/.test(String(p.timeoutMinutes)) || Number(p.timeoutMinutes) === 0)
+      report.error(`${where} (while): "timeoutMinutes" must be a number above 0`);
+    if (p.onError !== undefined && !['continue', 'stop'].includes(p.onError))
+      report.error(`${where} (while): "onError" must be "continue" (the default) or "stop"`);
+  }
+  // A while, break or continue holds a condition only when it gives one.
+  if (a !== 'if' && a !== 'elseif' && Object.keys(cond).length === 0) return;
+  checkConditionSet(cond, `${where} (${a})`, report, v => checkRefs(v, where, ctx));
 }
 
 function checkSteps(steps, ctx) {
   const { report } = ctx;
   checkBlocks(steps, ctx);
+  ctx.loopDepth = 0;
   // Which branch of which block each step is in, so a storeAs reused in another branch of the
   // same block (only one of them runs) is not reported as overwritten.
   const path = []; let blockId = 0;
@@ -342,6 +382,8 @@ function checkSteps(steps, ctx) {
     if (act === 'elseif' || act === 'else') { if (path.length) path[path.length - 1] = [path[path.length - 1][0], path[path.length - 1][1] + 1]; }
     else if (act === 'endif') path.pop();
     ctx.path = path.map(p => p.slice());
+    if (act === 'while') ctx.loopDepth = (ctx.loopDepth || 0) + 1;
+    else if (act === 'endwhile') ctx.loopDepth = Math.max(0, (ctx.loopDepth || 0) - 1);
     if (act === 'if') path.push([++blockId, 0]);
     if (step === null || typeof step !== 'object' || Array.isArray(step)) { report.error(`${where}: must be an object`); return; }
     if (step.stepNumber !== i + 1) report.error(`${where}: stepNumber is ${JSON.stringify(step.stepNumber)}, expected ${i + 1} (1-based, in order, no gaps${ctx.segmented ? ', restarting at 1 in every segment' : ''})`);
@@ -507,6 +549,10 @@ function checkRefs(value, where, ctx) {
 function checkRef(ref, where, ctx) {
   const { report } = ctx;
   if (BUILTINS.has(ref)) return;
+  if (LOOP_NAMES.has(ref)) {
+    if (!ctx.loopDepth) report.warn(`${where}: "\${${ref}}" is set only inside a while ... endwhile loop.`);
+    return;
+  }
   const desktop = ctx.runtime === 'desktop';
 
   if (ref.startsWith('param.')) { checkParamRef(ref, ref.slice(6), where, ctx); return; }
