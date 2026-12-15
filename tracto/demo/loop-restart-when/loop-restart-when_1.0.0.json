@@ -1,0 +1,118 @@
+{
+  "id": "loop-restart-when",
+  "name": "Loop Restart When",
+  "version": "1.0.0",
+  "params": {
+    "logPath": "H:\\Neelitech\\Slim_RPA\\tracto\\demo\\loop-restart-when\\out\\log.txt",
+    "passes": "5"
+  },
+  "loops": [
+    {
+      "name": "passes",
+      "from": "Count the pass",
+      "to": "Even passes only",
+      "checkAfter": "Count the pass",
+      "item": "pass ${param.loop.index} (${param.kind.value})",
+      "onError": "continue",
+      "maxIterations": "20",
+      "breakWhen": {
+        "left": "${param.next.value}",
+        "op": "equals",
+        "right": "true"
+      }
+    }
+  ],
+  "segments": [
+    {
+      "name": "Start the log",
+      "runtime": "terminal",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "description": "Create the out folder and the log",
+          "action": "shell.run",
+          "parameters": {
+            "shell": "powershell",
+            "command": "New-Item -ItemType Directory -Force (Split-Path '${param.logPath}') | Out-Null; Set-Content -Path '${param.logPath}' -Value \"start $(Get-Date -Format HH:mm:ss)\""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Count the pass",
+      "runtime": "terminal",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "description": "Done after the last pass",
+          "action": "shell.run",
+          "parameters": {
+            "shell": "powershell",
+            "command": "if (${param.loop.index} -gt ${param.passes}) { 'true' } else { 'false' }",
+            "storeAs": "next"
+          }
+        },
+        {
+          "stepNumber": 2,
+          "description": "Odd or even pass",
+          "action": "shell.run",
+          "parameters": {
+            "shell": "powershell",
+            "command": "if (${param.loop.index} % 2 -eq 0) { 'even' } else { 'odd' }",
+            "storeAs": "kind"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Slow work",
+      "runtime": "terminal",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "description": "Wait 8 seconds, then log the pass",
+          "action": "shell.run",
+          "parameters": {
+            "shell": "powershell",
+            "command": "Start-Sleep -Seconds 8; Add-Content -Path '${param.logPath}' -Value \"pass ${param.loop.index} work $(Get-Date -Format HH:mm:ss)\""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Even passes only",
+      "runtime": "terminal",
+      "when": {
+        "left": "${param.kind.value}",
+        "op": "equals",
+        "right": "even"
+      },
+      "steps": [
+        {
+          "stepNumber": 1,
+          "description": "Log an even pass",
+          "action": "shell.run",
+          "parameters": {
+            "shell": "powershell",
+            "command": "Add-Content -Path '${param.logPath}' -Value \"pass ${param.loop.index} even $(Get-Date -Format HH:mm:ss)\""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Close the log",
+      "runtime": "terminal",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "description": "Log the end",
+          "action": "shell.run",
+          "parameters": {
+            "shell": "powershell",
+            "command": "Add-Content -Path '${param.logPath}' -Value \"end $(Get-Date -Format HH:mm:ss)\""
+          }
+        }
+      ]
+    }
+  ]
+}

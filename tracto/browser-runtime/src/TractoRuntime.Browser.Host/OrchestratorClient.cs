@@ -39,14 +39,15 @@ public sealed class OrchestratorClient(HttpClient http, ILogger<OrchestratorClie
         }
     }
 
-    public async Task<JobLease?> PullAsync(string workerId, string? interactiveSessionId, CancellationToken ct)
+    public async Task<JobLease?> PullAsync(string workerId, string? interactiveSessionId, int waitMs, CancellationToken ct)
     {
         var body = new
         {
             workerId,
             runtimeType     = "browser",
             capabilityNames = Array.Empty<string>(),
-            interactiveSessionId
+            interactiveSessionId,
+            waitMs
         };
 
         using var resp = await http.PostAsJsonAsync("jobs/pull", body, Json, ct).ConfigureAwait(false);
@@ -165,7 +166,8 @@ public sealed class OrchestratorClient(HttpClient http, ILogger<OrchestratorClie
         string? unknownReason,
         string? payload,
         IReadOnlyDictionary<string, string> outputs,
-        CancellationToken ct)
+        CancellationToken ct,
+        string? errorMessage = null)
     {
         var body = new
         {
@@ -173,13 +175,18 @@ public sealed class OrchestratorClient(HttpClient http, ILogger<OrchestratorClie
             terminalState,
             errorCategory,
             unknownReason,
+            errorMessage,
             evidenceRefs  = Array.Empty<string>(),
             payload,
             outputs
         };
 
-        using var resp = await http.PostAsJsonAsync($"jobs/{lease.RunId}/result", body, Json, ct)
-            .ConfigureAwait(false);
+        // Kept trying while the Orchestrator cannot be reached (a restart), so a finished run is
+        // not re-queued and done twice.
+        using var resp = await Tracto.Net.ResultDelivery.SendAsync(
+            c => http.PostAsJsonAsync($"jobs/{lease.RunId}/result", body, Json, c),
+            (n, why) => logger.LogWarning("Result for run {RunId} not delivered ({Why}); try {Try} again soon", lease.RunId, why, n + 1),
+            ct).ConfigureAwait(false);
         if (!resp.IsSuccessStatusCode)
         {
             var detail = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);

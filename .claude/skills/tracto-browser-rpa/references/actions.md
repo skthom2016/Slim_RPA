@@ -1,6 +1,6 @@
 # Browser actions
 
-Created: 2026-11-06 | Last updated: 2026-11-27
+Created: 2026-11-06 | Last updated: 2026-12-15
 
 Every parameter value is a **string**. Every action also accepts `timeoutMs` (a positive whole
 number, how long to wait for its element) and `storeAs` (a name for what it publishes, though
@@ -29,9 +29,10 @@ Write these or the script is refused before a browser opens. "An element" means 
 | `upload` | an element (the file field or its button), `path` |
 | `click`, `dblclick`, `hover`, `scroll`, `check`, `uncheck`, `wait`, `find`, `getText`, `getValue` | an element |
 | `assert` | `kind`; an element unless `kind` is `urlEquals`; `expected` for `urlEquals` and `textEquals` |
+| `http.get`, `http.post` | `url`, absolute |
 
 Everything else is optional. `timeoutMs` works on any action; `storeAs` only publishes anything
-on `getText`, `getValue`, `getAttr`, `getTexts`, `download` and `upload`.
+on `getText`, `getValue`, `getAttr`, `getTexts`, `download`, `upload`, `exists`, `http.get` and `http.post`.
 
 ### The full table
 
@@ -58,6 +59,8 @@ on `getText`, `getValue`, `getAttr`, `getTexts`, `download` and `upload`.
 | `download` | optional | | `folder`, `expectedFileName`, `contentType`, `maxSizeBytes`, `stampName`, `timeoutMs` | `value`, `path`, `fileName`, `size` |
 | `upload` | **yes** | `path` | `timeoutMs` | `value`, `path` |
 | `delay` | no | `ms` | | |
+| `http.get` | no | `url` | `timeoutMs` | `statusCode`, `body`, `json`, the reply's top-level fields |
+| `http.post` | no | `url` | `body`, `contentType`, `timeoutMs` | `statusCode`, `body`, `json`, the reply's top-level fields |
 
 ### `ms`, `timeoutMs`, `limit` and `maxSizeBytes` must be literal numbers
 
@@ -228,6 +231,50 @@ afterwards.
 ```json
 { "stepNumber": 4, "action": "upload", "description": "Choose the import file",
   "parameters": { "label": "Import file", "path": "D:\\finance\\donations\\import.csv" } }
+```
+
+## if, elseif, else, endif
+
+Branch markers; the same as in desktop and terminal segments. `if` and `elseif` take `left`, `op`, `right`, optional `ignoreCase`, and `left2` ... `left9` with `match` (`all`/`any`). Operators: `equals`, `notEquals`, `contains`, `startsWith`, `endsWith`, `isEmpty`, `notEmpty`, `gt`, `gte`, `lt`, `lte`. A `${...}` that is not set fails the step. The usual probe is `exists` (stores `found` and `count`, never fails). Details: `loops-and-conditions.md`, "Step branch".
+
+## Loop markers: `while`, `break`, `continue`, `finally`, `endwhile`
+Loop markers (a **step loop**); the same in desktop, browser and terminal segments, and they nest with `if` blocks.
+
+| Marker | Parameters | Meaning |
+|---|---|---|
+| `while` | optional condition (the keys of `if`), `maxIterations` (default `100000`), `timeoutMinutes`, `onError` (`continue` default, or `stop`) | Start of the loop; a condition is checked before each pass |
+| `break` | optional condition | Leave the loop now, without running `finally` |
+| `continue` | optional condition | End this pass, run `finally`, start the next |
+| `finally` | none | Optional; the steps from here to `endwhile` run after every pass, also after a failed step |
+| `endwhile` | none | Go back to the `while` |
+
+A loop needs a way out: a condition on `while` or a `break` inside it, or the run is refused before its first step. Inside the loop `${loop.index}` is the pass number from 1, and in `finally` `${loop.failed}` (`true`/`false`) and `${loop.error}` say whether a step of this pass failed and why. Values stored inside the loop are removed at the start of every pass. Reaching `maxIterations` fails the run with `LOOP_LIMIT`, `timeoutMinutes` with `LOOP_TIMEOUT`.
+
+The usual pass asks sheet-service `/row/next` for one row (`storeAs: "next"`), `break`s on `${next.done}` equals `true`, does the work, writes the row back with `/update`, and marks a failed row in `finally`. Full rules and examples: `loops-and-conditions.md`, "Step loop", "Segment loop" and "A loop inside a loop".
+
+## http.get, http.post
+
+Call an API from the browser segment itself: sheet-service, a Go decision service, any REST
+endpoint. No page is involved.
+
+| Parameter | Meaning |
+|---|---|
+| `url` | Required. An absolute `http://` or `https://` URL. |
+| `body` | `http.post` only. With a JSON content type (the default), a `${...}` that lands inside a JSON string is escaped, so a quote, backslash or line break in the value cannot break the body; outside a string it goes in as written (`"row":${param.row}`). A body that is not valid JSON once filled in fails the step and nothing is sent. |
+| `contentType` | `http.post` only. Default `application/json`; any other type is sent as written. |
+| `timeoutMs` | Default 30000. |
+| `storeAs` | Name for the outputs. |
+
+Outputs: `statusCode`, `body`, `json` (the reply as text), and every top-level string, number and
+boolean field of a JSON object reply, so `{"done":false,"row":5}` gives `${x.done}` = `false`
+and `${x.row}` = `5`. Nested objects and arrays are not reachable. A reply that is not 2xx fails
+the step with the status and the start of the reply.
+
+```json
+{ "stepNumber": 5, "action": "http.post", "description": "Write the values back",
+  "parameters": { "url": "http://localhost:5090/update",
+    "body": "{\"source\":{\"path\":\"${param.sheet}\",\"sheet\":\"Invoices\"},\"rows\":[{\"row\":${param.row},\"values\":{\"Item\":\"${item}\"}}]}",
+    "storeAs": "saved" } }
 ```
 
 ## delay

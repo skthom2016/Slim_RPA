@@ -1,6 +1,6 @@
 # Tracto Browser Runtime
 
-Created: 2026-11-03 | Last updated: 2026-11-27
+Created: 2026-11-03 | Last updated: 2026-12-15
 
 A worker that runs browser scripts with Playwright (Chromium). It registers with the
 Orchestrator as `runtimeType=browser`, pulls one job at a time, drives a fresh, isolated
@@ -41,6 +41,7 @@ Settings come from environment variables, then `appsettings.json` (`Host` sectio
 | `BROWSER_PROFILE_ROOT` | `%LOCALAPPDATA%\Tracto\browser-profiles` | Folder holding the named profiles |
 | `BROWSER_FILE_ROOTS` | `%USERPROFILE%\Downloads` | Folders `download` may save into and `upload` may read from, separated by `;`. The first is where `download` saves when a step names no folder |
 | `RUN_TIMEOUT_MS` | `600000` | Whole-run limit |
+| `PULL_WAIT_MS` | `20000` | How long the Orchestrator may hold a request for work open until a job is queued, so a job starts within a moment. `0` asks every `POLL_INTERVAL_MS` instead |
 | `TRACTO_SECRET_<NAME>` | – | Value for `${secret:NAME}` in a script |
 
 The Orchestrator reads `targetRuntime` from each published script and routes the job to a
@@ -89,7 +90,7 @@ The same flat format as desktop scripts: `id`, `name`, `version`, `targetRuntime
 `steps[]` with `stepNumber`, `action`, optional `description` and string-only `parameters`.
 Steps run in order; the first failure stops the run. `${name}` expands variables; a step with
 `storeAs` exposes its outputs as `${name.key}`; `${now.iso}`, `${now.local}`, `${now.date}`,
-`${now.time}` are built in; `${secret:NAME}` is read from the worker's environment and never logged.
+`${now.time}`, `${now.stamp}` are built in; `${secret:NAME}` is read from the worker's environment and never logged.
 
 ### Target element
 
@@ -126,7 +127,10 @@ never silently takes the first. Narrow it (`nth=0`, a parent, role + name).
 | `assert` | `kind`, `expected`, target | `visible`, `enabled`, `checked`, `urlEquals`, `textEquals` |
 | `download` | optional target, `folder`, `storeAs` | Clicks the target and saves the file the site sends; without a target waits for a download already started. The saved name gets the local date and time (`report_2026-11-27_14-14-21.csv`) unless `stampName` is `false`. Output `${x.path}`, `${x.fileName}`, `${x.size}`. Only inside `BROWSER_FILE_ROOTS` |
 | `upload` | target, `path` | Puts the file into a file field (or the button that opens the file picker). Only from inside `BROWSER_FILE_ROOTS` |
+| `exists` | target, `waitMs`, `storeAs` | Whether the element is there; waits up to `waitMs` (0 to 300000) and never fails. Output `${x.found}` (`true`/`false`), `${x.count}` |
+| `if`, `elseif`, `else`, `endif` | `left`, `op`, `right` | Block markers, as in desktop and terminal segments; see `docs/action-catalog.md` |
 | `delay` | `ms` | Fixed pause |
+| `http.get`, `http.post` | `url`, `body`, `contentType`, `timeoutMs`, `storeAs` | Calls an API (sheet-service, a Go service) without a page. Values put into a JSON body are escaped. Outputs `${x.statusCode}`, `${x.body}`, and the reply's top-level fields (`${x.done}`). A reply that is not 2xx fails the step. See `docs/action-catalog.md` |
 
 Full runtime names (`browser.page.navigate`, `browser.element.click`, …) are accepted too.
 Every step accepts `timeoutMs`.

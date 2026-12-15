@@ -30,6 +30,9 @@ public static class StepRules
         CheckStoreAs(definition, step, issues);
         CheckNumbers(runtime, step, issues);
         if (definition.Name == ActionCatalog.TerminalAction) CheckTerminal(step, issues);
+        if (definition.Name is ActionCatalog.IfAction or ActionCatalog.ElseIfAction) CheckCondition(step, issues);
+        if (definition.Name is ActionCatalog.WhileAction or ActionCatalog.BreakAction or ActionCatalog.ContinueAction)
+            CheckLoopMarker(definition.Name, step, issues);
         return issues;
     }
 
@@ -54,6 +57,72 @@ public static class StepRules
         foreach (var name in new[] { "workingDir", "timeoutMs", "okExitCodes", "shell", "commandRef" })
             if (Value(name).Contains("${secret:", StringComparison.OrdinalIgnoreCase))
                 issues.Add(new("VAL-044", true, $"a secret can only be used in command, args or env, not in '{name}'."));
+    }
+
+    /// <summary>
+    /// A while, break or continue checks a condition only when it gives one; a while's own options
+    /// are a limit on passes, a time limit and what a failed pass does.
+    /// </summary>
+    private static void CheckLoopMarker(string action, ScriptStep step, List<StepIssue> issues)
+    {
+        var condition = step.Parameters
+            .Where(kv => !ActionCatalog.LoopOptions.Contains(kv.Key))
+            .ToDictionary(kv => kv.Key, kv => kv.Value);
+        if (condition.Count > 0)
+            foreach (var (rule, message) in ConditionProblems(condition))
+                issues.Add(new(rule, true, message));
+        if (action != ActionCatalog.WhileAction) return;
+
+        string Value(string name) =>
+            step.Parameters.TryGetValue(name, out var v) && v is not null ? v.Trim() : "";
+        var max = Value("maxIterations");
+        if (max.Length > 0 && (!int.TryParse(max, out var n) || n < 1))
+            issues.Add(new("VAL-046", true, "'maxIterations' must be a whole number above 0 (default 100000)."));
+        var minutes = Value("timeoutMinutes");
+        if (minutes.Length > 0 && (!double.TryParse(minutes, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var m) || m <= 0))
+            issues.Add(new("VAL-046", true, "'timeoutMinutes' must be a number above 0."));
+        var onError = Value("onError");
+        if (onError.Length > 0 && onError is not ("continue" or "stop"))
+            issues.Add(new("VAL-046", true, "'onError' must be continue (the default) or stop."));
+    }
+
+    private static void CheckCondition(ScriptStep step, List<StepIssue> issues)
+    {
+        foreach (var (rule, message) in ConditionProblems(step.Parameters))
+            issues.Add(new(rule, true, message));
+    }
+
+    /// <summary>
+    /// What is wrong with a set of conditions: an if or elseif step's parameters, or a segment's
+    /// when. Each problem comes with its rule id.
+    /// </summary>
+    public static IEnumerable<(string Rule, string Message)> ConditionProblems(IReadOnlyDictionary<string, string?> p)
+    {
+        string Value(string name) => p.TryGetValue(name, out var v) ? v ?? "" : "";
+        var match = Value("match").Trim();
+        if (match.Length > 0 && match is not ("all" or "any"))
+            yield return ("VAL-049", "'match' must be all or any.");
+        var ignoreCase = Value("ignoreCase").Trim();
+        if (ignoreCase.Length > 0 && !bool.TryParse(ignoreCase, out _))
+            yield return ("VAL-049", "'ignoreCase' must be true or false.");
+
+        for (var n = 1; n <= ActionCatalog.MaxConditions; n++)
+        {
+            var (l, o, r) = ActionCatalog.ConditionNames(n);
+            if (n > 1 && !p.ContainsKey(l) && !p.ContainsKey(o) && !p.ContainsKey(r)) continue;
+            var op = Value(o).Trim();
+            if (!ActionCatalog.ConditionOperators.Contains(op))
+                yield return ("VAL-046", $"'{o}' must be one of {string.Join(", ", ActionCatalog.ConditionOperators)}.");
+            if (Value(l).Trim().Length == 0)
+                yield return ("VAL-047", $"'{l}' is required.");
+            if (op is not ("isEmpty" or "notEmpty") && Value(r).Length == 0)
+                yield return ("VAL-047", $"'{r}' is needed to compare with when '{o}' is '{op}'.");
+            foreach (var name in new[] { l, r })
+                if (Value(name).Contains("${env:", StringComparison.OrdinalIgnoreCase) ||
+                    Value(name).Contains("${secret:", StringComparison.OrdinalIgnoreCase))
+                    yield return ("VAL-048", $"a condition may not read a variable or secret ('{name}').");
+        }
     }
 
     private static void CheckRequired(ActionDefinition definition, ScriptStep step, List<StepIssue> issues)

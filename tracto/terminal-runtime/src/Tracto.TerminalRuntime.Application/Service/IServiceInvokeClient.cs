@@ -11,7 +11,7 @@ namespace Tracto.TerminalRuntime.Application.Service;
 /// calls from terminal commands.  No direct third-party API, DB, or HTTP calls may
 /// bypass this interface.
 ///
-/// CEC v1.0.1 invariant #4: no plaintext secrets may appear in <paramref name="serviceRef"/>
+/// CEC v1.0.1 invariant #4: no plaintext secrets may appear in <c>serviceRef</c>
 /// or in any serialised payload field.
 /// </summary>
 public interface IServiceInvokeClient

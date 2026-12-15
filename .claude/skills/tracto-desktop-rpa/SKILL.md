@@ -1,11 +1,11 @@
 ---
 name: tracto-desktop-rpa
-description: Use when asked to create, edit, clean, review or validate a Tracto desktop RPA script (the JSON flow the Desktop Runtime executes on Windows): opening apps, typing, keyboard shortcuts, clicks, saving files, copying/moving/deleting files, calling APIs, reading Excel/Google/SharePoint sheets, moving data between apps, and typing or sending a stored password without putting it in the script. Covers a flow built from several desktop segments that hand values to each other, and a single-segment flow. Contains everything needed to write a correct script without reading the project's code or schema. Use it for the desktop segments of a flow. A flow may also contain browser segments; this skill covers only how they join on, and the tracto-browser-rpa skill covers the browser segment itself. A flow may also contain terminal segments (PowerShell, cmd or bash commands, docker and other command-line tools); write those with the tracto-terminal-rpa skill. Not for publishing or running.
+description: Use when asked to create, edit, clean, review or validate a Tracto desktop RPA script (the JSON flow the Desktop Runtime executes on Windows): opening apps, typing, keyboard shortcuts, clicks, saving files, copying/moving/deleting files, calling APIs, reading Excel/Google/SharePoint sheets, moving data between apps, and typing or sending a stored password without putting it in the script. Covers a flow built from several desktop segments that hand values to each other, and a single-segment flow. Contains everything needed to write a correct script without reading the project's code or schema. Use it for the desktop segments of a flow. A flow may also contain browser segments; this skill covers only how they join on, and the tracto-browser-rpa skill covers the browser segment itself. A flow may also contain terminal segments (PowerShell, cmd or bash commands, docker and other command-line tools); write those with the tracto-terminal-rpa skill. Covers the inline flow (if / elseif / else / endif, a segment when, a Go API answer branched on, while loops inside a segment and loops over segments, all in one script with no child jobs) and the main-child architecture (a Go service running one child job per item). Not for publishing or running.
 ---
 
 # Tracto desktop RPA scripts
 
-Created: 2026-11-02 | Last updated: 2026-12-07
+Created: 2026-11-02 | Last updated: 2026-12-15
 
 A script is one JSON file. It holds an ordered list of **segments**, and each segment holds an
 ordered list of **steps**. The Desktop Runtime (Windows) runs a desktop segment's steps top to
@@ -35,9 +35,37 @@ You do not need to read the repository to write one. This skill is the reference
 Everything here was checked against the runtime code and, where marked **verified**, by running
 it on a Windows 11 machine. Where something was not verified, it says so.
 
+## Inline flow or main-child architecture
+
+Before writing anything that decides or repeats, pick one of the two ways Tracto builds it. When
+the developer names one, use it and only it.
+
+| Name | Use it for | How |
+|---|---|---|
+| **Inline flow** | One script that decides and repeats for itself: a dialog that appears only sometimes, a role that picks different stages, a rule answered by a Go API, every row of a sheet, every invoice with its lines | Branches: `if` / `elseif` / `else` / `endif` in a segment, `when` on a segment. Loops: `while` ... `endwhile` in a segment (**step loop**), `loops` over segments (**segment loop**). Go APIs answer a question or hand out the next item (`http.post` + `storeAs`). **No child jobs.** |
+| **Main-child architecture** | Items that must each be their own run (own retry, own line in the Orchestrator), or Go picking which script runs | A short main job calls a Go service (sheet-service `/process/start`) and ends; Go runs one child job per item |
+
+- **"Use inline flow":** one script only. Never start a batch, queue a child or write a child
+  script.
+- **"Use main-child":** main job, child script and the Go call, as in
+  `references/loops-and-conditions.md`, "Main-child architecture".
+- **Neither named:** inline flow. Say which you chose and why.
+
+Which loop, in an inline flow:
+
+| The work for one item | Loop |
+|---|---|
+| One runtime can do it (plus `http.post` calls) | **Step loop** in that segment: fastest, the app or browser stays open |
+| Needs several runtimes (browser, then terminal, then desktop) | **Segment loop** over those segments |
+| Items with sub-items (invoices and lines) | **Segment loop** for the items, **step loop** inside one segment for the sub-items. An inner loop stays in one runtime |
+
+Every loop needs a way out: a `break` (or a condition on `while`) in a step loop, a `breakWhen`
+in a segment loop. For a sheet, each pass asks sheet-service `/row/next` for one row and leaves
+when it answers `done`. Details, examples and rules: `references/loops-and-conditions.md`.
+
 ## How to work
 
-1. Decide the **segments**: one per stage that can stand on its own. One segment is fine.
+1. Decide the **architecture** (above) and the **segments**: one per stage that can stand on its own. One segment is fine.
 2. Break each segment into small desktop steps (open, wait, act, save, close). If a step needs a
    password, key or per-installation value, read `references/credentials.md` first. When the
    group does not exist yet, give the user its setup checklist and wait for the group number.
@@ -92,13 +120,16 @@ it on a Windows 11 machine. Where something was not verified, it says so.
   **There is no top-level `targetRuntime` and no top-level `steps`.** The runtime is named
   inside each segment.
 - A segment has `runtime` (`desktop`, `browser` or `terminal`, lower case), `steps`, an optional
-  `name`, and — **browser segments only** — optional `mode` and `profile`. No other fields.
+  `name`, an optional `when` (any runtime: the segment runs only when its condition holds, see
+  `references/loops-and-conditions.md`, "Segment branch"), and — **browser segments only** —
+  optional `mode` and `profile`. No other fields.
 - `id`: lowercase letters, digits and hyphens, not starting or ending with a hyphen.
   `version`: `1.0.0` style.
 - Each step has `stepNumber` (1, 2, 3, no gaps, **restarting at 1 in every segment**), `action`,
-  `parameters`, and optionally `description`. There is no `if`, `loop`, `onError`, `retry`,
-  `timeout` or `label`. A `condition` field is accepted and **ignored** by every runtime; the
-  Designer writes it, so leave it alone if it is there and never rely on it.
+  `parameters`, and optionally `description`. Any segment may branch with the marker steps
+  `if`, `elseif`, `else` and `endif`, and loop with `while`, `break`, `continue`, `finally` and
+  `endwhile` (rule 1); there is no `retry`, `timeout` or `label` on a step. A `condition` field is accepted and **ignored** by every runtime; the Designer writes
+  it, so leave it alone if it is there and never rely on it.
 - **Every parameter value is a string**, including numbers and booleans: `"ms": "1500"`,
   `"overwrite": "true"`.
 - `params` are defaults that a job can override. Read them in any segment as `${param.name}`.
@@ -286,30 +317,56 @@ with the files checked on disk afterwards. Templates for each are in `references
 
 ## Core rules (the runtime behaves exactly like this)
 
-1. **Straight line only.** Steps run in order. The first failed step stops the run, and the
-   segments after it never start. There are no loops, conditions, branches or error handlers,
-   and a script never gets them. **A loop is not written in the script:** a short main job asks
-   sheet-service (Go) to start a batch and ends, and sheet-service runs one child job per row.
-   **A decision is not written in the script either:** it is made outside it, by choosing which
-   published script runs. Read `references/loops-and-conditions.md` before writing anything
-   that repeats or branches. Do not copy a block of steps N times when N can change.
-   **A repeat over any source of items (rows of a sheet, invoices in a PDF, files in a folder, records from an API) is a main job and a child job with a Go API between them.** If no API reads that kind of source yet, say so and create the matching API first; see `references/loops-and-conditions.md`, "Any other source of items". **A decision that depends on a value (if this, run that) is also a main job and a child job: the main job passes the values to a Go API and ends, and the API checks the condition and queues the appropriate child.** No branch API exists yet; if the task needs one, say so and create it first; see `references/loops-and-conditions.md`, "Conditions". **A script that must run at a time or on a repeating pattern (daily, hourly, weekly, on the 1st) is started by an Orchestrator schedule, not by anything inside the script.** Read `references/scheduling.md` for when a schedule, a continuation or a batch is the right choice.
+1. **Steps run in order, except where a branch or a loop says otherwise.** Branches: `if` /
+   `elseif` / `else` / `endif` and a segment's `when`. Loops: `while` ... `endwhile` and the
+   script's `loops`. The first failed step stops the run and the segments after it never start,
+   unless it is inside a loop with `onError` `continue` (then only that pass ends). There are no
+   retries. Read
+   `references/loops-and-conditions.md` before writing anything that repeats or branches, and
+   pick **inline flow** or **main-child architecture** (see "Inline flow or main-child
+   architecture" above).
+   - **Inline flow (one script decides):** a probe (`window.exists`, `file.exists`) or any
+     earlier output stores a value, and `if` compares it: a dialog that appears only
+     sometimes, a file that may already exist, a role that picks a few different steps. A
+     `when` on a segment runs or skips a whole stage (`SKIPPED`), often in another runtime.
+     A rule too hard for `if` (many conditions, arithmetic, dates, lookups) is asked of a Go
+     API with `http.post` + `storeAs`, and an `if` or `when` acts on its answer. Always write
+     the `else`, so an unexpected answer is handled. No child job is queued.
+   - **Inline flow, loops:** `while` ... `endwhile` repeats steps in this segment (**step loop**);
+     `loops` at the top of the script repeats a range of segments in any runtimes (**segment loop**).
+     Each pass asks a Go API for one item (sheet-service `/row/next`, stored as `next`) and a
+     `break` on `${next.done}` (or the segment loop's `breakWhen`) leaves when none is left. A
+     `finally` part (or `finallyFrom` segment) marks a failed item; a failed item ends only its pass.
+   - **Main-child architecture (Go runs the items):** when each item must be its own run, a loop
+     over any source of items (rows of a sheet, invoices in a PDF, files in a folder, records
+     from an API) is a short main job
+     that asks sheet-service (Go) to start a batch and ends; Go runs one child job per item. If
+     no API reads that kind of source yet, say so and create the matching API first (see
+     "Any other source of items"). Go may also pick which child runs; no such branch API exists
+     yet, so say so and design it first.
+   - Do not copy a block of steps N times when N can change.
+   - **A script that must run at a time or on a repeating pattern (daily, hourly, weekly, on
+     the 1st) is started by an Orchestrator schedule, not by anything inside the script.** Read
+     `references/scheduling.md` for when a schedule, a continuation or a batch is the right
+     choice.
 2. **Success does not mean it worked.** The runtime reports a step as succeeded when the
    keystrokes were sent. Many actions are silent when something is wrong (see rule 3), and
    dialogs can swallow keys. The run state alone proves nothing; design for observable effects
    (a saved file, a changed cell) and tell the developer how to check them.
 3. **Silent no-ops.** `navigate` and `focus` succeed even when the window is not found. `type`,
    `key`, `click` and `scroll` with an unmatched `window` carry on and act on whatever window is
-   active. Only `notepad.type` and `file.saveAs` fail when their window is missing. Put a
-   `delay` after anything that opens a window, and use specific window titles.
+   active. Only `notepad.type`, `file.saveAs` and `window.wait` fail when their window is missing. Put a
+   `window.wait` after anything that opens a window (it fails the run if the window never
+   comes), and use specific window titles.
 4. **Window matching.** `window` is a case-insensitive **substring** of the title; the first
-   matching window wins (Windows' own z-order enumeration, hidden windows included, except
-   `click`, which matches visible windows only). `"Notepad"` matches every Notepad window and
+   matching window wins (Windows' own z-order enumeration). Hidden windows and tool windows
+   (tooltips, floating palettes) are skipped: SAP GUI keeps a visible tooltip titled
+   `SAP Easy Access Logon Screen` above the real window, and matching it lost every keystroke. `"Notepad"` matches every Notepad window and
    any window with Notepad in its title. Use the most specific title you can, for example the
    file name: `"report.txt - Notepad"`.
 5. **Variables.** `${name}` in any parameter value is replaced before the step runs. Built-ins:
    `${now.iso}` (UTC), `${now.local}` (`2026-11-02 16:04:33`), `${now.date}` (`2026-11-02`),
-   `${now.time}`; all but `now.iso` are the machine's local time. They are read when each step
+   `${now.time}`, `${now.stamp}` (`20261102-160433`, for file names: `now.time` has colons, which Windows refuses in a name); all but `now.iso` are the machine's local time. They are read when each step
    starts, so a name built from `${now.date}` in two steps can differ if the run crosses
    midnight. Substituted values are inserted as plain text and never expanded again, so braces in
    an API reply are safe. An unresolved `${...}` is **left as literal text**, not an error. The
@@ -377,18 +434,28 @@ with the files checked on disk afterwards. Templates for each are in `references
 | Create / copy / move / delete files and folders | A terminal segment (`tracto-terminal-rpa`), or the Run dialog with `cmd /c ...` (**verified**) or File Explorer keystrokes (**verified**) |
 | Run a command and use its output or exit code | A terminal segment with `shell.run` (`tracto-terminal-rpa` skill) |
 | Call a REST API or sheet-service | `http.get` / `http.post` |
+| Do some steps only when something is true (inline flow) | `if` / `elseif` / `else` / `endif`, with a probe or an earlier output |
+| Check whether a window, file or folder is there, without failing | `window.exists`, `file.exists` |
+| Run or skip a whole stage (inline flow) | `when` on the segment |
+| Decide by a rule too hard for `if` (inline flow) | `http.post` to a Go API with `storeAs`, then `if` on its answer |
+| Repeat steps for each row, in one runtime (inline flow) | Step loop: `while`, `/row/next` with `storeAs`, `break` on `${next.done}`, the work, `/update`, `finally`, `endwhile` (`templates/inline-nested-loop.json`, segment 3) |
+| Repeat several segments for each item, across runtimes (inline flow) | Segment loop: `loops` with `from`, `to`, `breakWhen` (`templates/inline-segment-loop.json`) |
+| Items with sub-items (inline flow) | Segment loop for the items, step loop in one segment for the sub-items (`templates/inline-nested-loop.json`) |
+| Repeat for each row or item, each its own run (main-child) | Main job `http.post` to sheet-service `/process/start`; one child job per item |
 | Wait | `delay` |
 | Switch to a window | `navigate` or `focus` |
 | Click something | `click` with `window` + `offset`, only when no keyboard route exists |
 
 ## Files in this skill
 
-- `references/actions.md`: all 14 actions with parameters, outputs, behaviour and traps.
+- `references/actions.md`: every desktop action with parameters, outputs, behaviour and traps,
+  and the `if` and loop markers.
 - `references/recipes.md`: step-by-step patterns for common desktop jobs and for multi-segment
   flows, each marked verified or not.
-- `references/loops-and-conditions.md`: how a loop ("for each row") and a decision ("if this, run
-  that") are done in Tracto: not in the script, but by sheet-service running a child job per row
-  from a main job that ends at once. The request, the rules, what is verified and what is not built.
+- `references/loops-and-conditions.md`: the two architectures. **Inline flow**: step branches
+  (`if` / `elseif` / `else` / `endif`), segment branches (`when`), a Go decision call, step loops
+  (`while` ... `endwhile`), segment loops (`loops`) and a loop inside a loop, in one script. **Main-child architecture**: sheet-service running a child job per row from a main
+  job that ends at once. Requests, rules, what is verified and what is not built.
 - `references/scheduling.md`: what can start a run (a person, an Orchestrator schedule, a continuation, an event that is not built) and when the scheduler is the right choice; the schedule request, what it guarantees and what it does not, and how to write a script that runs unattended.
 - `references/credentials.md`: typing or sending a password without putting it in the script: `${env:GP100_NAME}` (a group variable kept in the Orchestrator database, plain or backed by a secret; 100 is the group's number), the `GP<number>_` naming, masking.
 - `references/limits.md`: what the runtime cannot do, workarounds, and what to ask the core team
@@ -396,5 +463,9 @@ with the files checked on disk afterwards. Templates for each are in `references
 - `references/templates/*.json`: working scripts to copy. The verified ones from the table
   above are `skill-one-segment.json`, `skill-two-segments.json`, `skill-three-segments.json`
   and `skill-calculator.json`; `segmented-notepad-to-bing.json` is desktop then browser.
+  Inline flow, each copied from a verified demo: `inline-if-dialog.json` (`window.exists` and
+  `if` / `else` on a dialog that appears only sometimes), `inline-segment-loop.json` (a segment
+  loop over terminal, browser and desktop segments, one sheet row per pass, segments named in
+  `loops`) and `inline-nested-loop.json` (a step loop over each item's lines inside a segment loop).
 - `scripts/validate.js`: offline validator (needs only Node) for segmented and flat files.
   `scripts/actions.json`: the desktop action table it uses.

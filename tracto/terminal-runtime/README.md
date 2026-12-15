@@ -1,6 +1,6 @@
 # Terminal Runtime
 
-Created: 2026-12-07 | Last updated: 2026-12-07
+Created: 2026-12-07 | Last updated: 2026-12-15
 
 The terminal worker runs the `terminal` segments of a script: commands in Windows PowerShell,
 PowerShell 7, cmd or bash in WSL. It works like the browser and desktop workers: it registers with
@@ -28,10 +28,12 @@ of `appsettings.json`, or environment variables such as `Terminal__Shells`.
 | `RegisteredOnly` | `false` | When true, a step may only run a registered command (`commandRef`). |
 | `CommandsFile` | empty | The JSON file of registered commands. |
 | `PollIntervalMs`, `HeartbeatIntervalMs` | `5000`, `15000` | How often the worker asks for work and reports a running job. |
+| `PullWaitMs` | `20000` | How long the Orchestrator may hold a request for work open until a job is queued, so a job starts within a moment. `0` asks every `PollIntervalMs` instead. |
 
 ## A terminal step
 
-Every step uses the action `shell.run`. Parameter values are strings.
+A step runs a command with the action `shell.run`, or calls an API with `http.get` / `http.post`
+(see "Calling an API" below). Parameter values are strings.
 
 | Parameter | Meaning |
 |---|---|
@@ -58,6 +60,36 @@ step 5 runs nothing.
   { "stepNumber": 1, "action": "shell.run", "parameters": { "command": "docker ps --format '{{.Names}}'", "storeAs": "containers" } },
   { "stepNumber": 2, "action": "shell.run", "parameters": { "shell": "cmd", "command": "dir /b", "workingDir": "C:\\Reports", "storeAs": "files" } }
 ] }
+```
+
+### Choosing steps: `if` / `elseif` / `else` / `endif`
+
+A terminal segment may branch on a command's output or exit code, with the same block markers as
+desktop and browser segments (`docs/action-catalog.md`). List the exit codes you branch on in
+`okExitCodes`, or a non-zero code fails the step before the `if` is reached.
+
+```json
+{ "stepNumber": 1, "action": "shell.run", "parameters": { "command": "Test-Path -LiteralPath C:\\Reports", "storeAs": "probe" } },
+{ "stepNumber": 2, "action": "if",        "parameters": { "left": "${probe.value}", "op": "equals", "right": "true", "ignoreCase": "true" } },
+{ "stepNumber": 3, "action": "shell.run", "parameters": { "command": "Get-ChildItem C:\\Reports", "storeAs": "files" } },
+{ "stepNumber": 4, "action": "else" },
+{ "stepNumber": 5, "action": "shell.run", "parameters": { "command": "New-Item -ItemType Directory C:\\Reports" } },
+{ "stepNumber": 6, "action": "endif" }
+```
+
+### Calling an API: `http.get` / `http.post`
+
+The same actions as in desktop and browser segments, run by the terminal worker itself:
+`url`, `body`, `contentType`, `timeoutMs`, `storeAs`. A value put into a JSON body is
+escaped, so command output with quotes or backslashes cannot break it. Outputs are
+`statusCode`, `body`, `json` and the reply's top-level fields; a reply that is not 2xx fails
+the step. A group variable (`${env:GP100_X}`) may be used in `url` and `body` and is masked
+in logs; a worker secret (`${secret:...}`) may not.
+
+```json
+{ "stepNumber": 3, "action": "http.post", "parameters": {
+    "url": "http://localhost:5090/update",
+    "body": "{\"source\":{\"path\":\"${param.sheet}\",\"sheet\":\"Invoices\"},\"rows\":[{\"row\":${param.row},\"values\":{\"Folder\":\"${folder}\"}}]}" } }
 ```
 
 ## Variables and secrets

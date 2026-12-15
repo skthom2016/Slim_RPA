@@ -1,0 +1,256 @@
+{
+  "id": "acme-segment-loop",
+  "name": "ACME Invoices, Loop Across Browser, Terminal and Desktop Segments",
+  "version": "1.0.1",
+  "params": {
+    "sheetApi": "http://localhost:5090",
+    "excelPath": "H:\\Neelitech\\Slim_RPA\\tracto\\demo\\acme-segment-loop\\acme-segment-loop-invoices.xlsx",
+    "sheet": "Invoices",
+    "outFolder": "H:\\Neelitech\\Slim_RPA\\tracto\\demo\\acme-segment-loop\\out"
+  },
+  "loops": [
+    {
+      "name": "invoices",
+      "from": "Take the next invoice row",
+      "to": "Write the result back to Excel",
+      "checkAfter": "Take the next invoice row",
+      "finallyFrom": "Write the result back to Excel",
+      "item": "invoice ${param.next.Id}",
+      "onError": "continue",
+      "maxIterations": "1000",
+      "breakWhen": {
+        "left": "${param.next.done}",
+        "op": "equals",
+        "right": "true"
+      }
+    }
+  ],
+  "segments": [
+    {
+      "name": "Reset rows a stopped run left Working",
+      "runtime": "terminal",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "http.post",
+          "description": "Hand out again any row left Working",
+          "parameters": {
+            "url": "${param.sheetApi}/row/reset",
+            "body": "{\"source\":{\"path\":\"${param.excelPath}\",\"sheet\":\"${param.sheet}\"}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Take the next invoice row",
+      "runtime": "terminal",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "http.post",
+          "description": "Take the next row that is not Done or Failed; it is marked Working",
+          "parameters": {
+            "url": "${param.sheetApi}/row/next",
+            "body": "{\"source\":{\"path\":\"${param.excelPath}\",\"sheet\":\"${param.sheet}\"}}",
+            "storeAs": "next"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Look up the invoice in ACME",
+      "runtime": "browser",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "navigate",
+          "description": "Open the ACME login page in an empty browser",
+          "parameters": {
+            "url": "https://acme-test.uipath.com/login"
+          }
+        },
+        {
+          "stepNumber": 2,
+          "action": "fill",
+          "description": "Enter the ACME e-mail (a group variable)",
+          "parameters": {
+            "css": "#email",
+            "value": "${env:GP100_ACME_USERNAME}"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "action": "fill",
+          "description": "Enter the ACME password (a secret behind a group variable)",
+          "parameters": {
+            "css": "#password",
+            "value": "${env:GP100_ACME_PASSWORD}"
+          }
+        },
+        {
+          "stepNumber": 4,
+          "action": "click",
+          "description": "Click Login",
+          "parameters": {
+            "role": "button",
+            "name": "Login"
+          }
+        },
+        {
+          "stepNumber": 5,
+          "action": "delay",
+          "description": "Let the sign-in finish before leaving the page",
+          "parameters": {
+            "ms": "3000"
+          }
+        },
+        {
+          "stepNumber": 6,
+          "action": "navigate",
+          "description": "Open the invoice search page",
+          "parameters": {
+            "url": "https://acme-test.uipath.com/invoices/search"
+          }
+        },
+        {
+          "stepNumber": 7,
+          "action": "wait",
+          "description": "Wait for the search box (not there means the sign-in failed)",
+          "parameters": {
+            "css": "#invoiceNumber",
+            "timeoutMs": "15000"
+          }
+        },
+        {
+          "stepNumber": 8,
+          "action": "fill",
+          "description": "Type this row's invoice number",
+          "parameters": {
+            "css": "#invoiceNumber",
+            "value": "${param.next.Id}"
+          }
+        },
+        {
+          "stepNumber": 9,
+          "action": "click",
+          "description": "Click Search",
+          "parameters": {
+            "role": "button",
+            "name": "Search"
+          }
+        },
+        {
+          "stepNumber": 10,
+          "action": "wait",
+          "description": "Wait for the result row (not there means no such invoice)",
+          "parameters": {
+            "css": "table.table td:nth-child(3)",
+            "timeoutMs": "15000"
+          }
+        },
+        {
+          "stepNumber": 11,
+          "action": "getText",
+          "description": "Read Invoice Item",
+          "parameters": {
+            "css": "table.table td:nth-child(3)",
+            "storeAs": "invItem"
+          }
+        },
+        {
+          "stepNumber": 12,
+          "action": "getText",
+          "description": "Read Total",
+          "parameters": {
+            "css": "table.table td:nth-child(4)",
+            "storeAs": "invTotal"
+          }
+        },
+        {
+          "stepNumber": 13,
+          "action": "getText",
+          "description": "Read Date",
+          "parameters": {
+            "css": "table.table td:nth-child(5)",
+            "storeAs": "invDate"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create the invoice folder and file",
+      "runtime": "terminal",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "shell.run",
+          "description": "Make out\\<invoice> and write invoice.txt into it",
+          "parameters": {
+            "shell": "powershell",
+            "command": "$d = Join-Path '${param.outFolder}' '${param.next.Id}'; New-Item -ItemType Directory -Force -Path $d | Out-Null; $f = Join-Path $d 'invoice.txt'; Set-Content -Path $f -Value @('Invoice: ${param.next.Id}','Item: ${param.invItem.value}','Total: ${param.invTotal.value}','Date: ${param.invDate.value}','Pass: ${param.loop.index}'); Write-Output $f",
+            "storeAs": "file"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Write the result back to Excel",
+      "runtime": "desktop",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "if",
+          "description": "A segment of this pass failed",
+          "parameters": {
+            "left": "${param.loop.failed}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 2,
+          "action": "http.post",
+          "description": "Mark the row Failed with the reason",
+          "parameters": {
+            "url": "${param.sheetApi}/update",
+            "body": "{\"source\":{\"path\":\"${param.excelPath}\",\"sheet\":\"${param.sheet}\"},\"rows\":[{\"row\":${param.next.row},\"values\":{\"Status\":\"Failed\",\"Message\":\"${param.loop.error}\"}}]}"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "action": "else",
+          "description": "Every segment of this pass succeeded"
+        },
+        {
+          "stepNumber": 4,
+          "action": "http.post",
+          "description": "Write the details and Done",
+          "parameters": {
+            "url": "${param.sheetApi}/update",
+            "body": "{\"source\":{\"path\":\"${param.excelPath}\",\"sheet\":\"${param.sheet}\"},\"rows\":[{\"row\":${param.next.row},\"values\":{\"InvoiceItem\":\"${param.invItem.value}\",\"Total\":\"${param.invTotal.value}\",\"Date\":\"${param.invDate.value}\",\"Status\":\"Done\",\"Message\":\"pass ${param.loop.index}, file ${param.file.firstLine}\"}}]}"
+          }
+        },
+        {
+          "stepNumber": 5,
+          "action": "endif",
+          "description": "End of the result check"
+        }
+      ]
+    },
+    {
+      "name": "Report the end of the loop",
+      "runtime": "terminal",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "shell.run",
+          "description": "Say the loop finished",
+          "parameters": {
+            "shell": "powershell",
+            "command": "Write-Output 'All invoice rows processed'"
+          }
+        }
+      ]
+    }
+  ]
+}

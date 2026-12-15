@@ -16,9 +16,203 @@ const path = require('path');
 
 const META = JSON.parse(fs.readFileSync(path.join(__dirname, 'actions.json'), 'utf8'));
 const ACTIONS = META.actions;
-const BUILTINS = new Set(['now.iso', 'now.local', 'now.date', 'now.time']);
+const BUILTINS = new Set(['now.iso', 'now.local', 'now.date', 'now.time', 'now.stamp']);
 const RUNTIMES = ['desktop', 'browser', 'terminal'];
-const SEGMENT_FIELDS = ['name', 'runtime', 'mode', 'profile', 'steps'];
+const SEGMENT_FIELDS = ['name', 'runtime', 'mode', 'profile', 'when', 'steps'];
+// A segment's "when" is checked by the Orchestrator just before it would queue the segment;
+// the segment is skipped when it does not hold. It reads ${param.name} values only: the job's
+// params and the outputs of earlier segments (not this segment's own, which do not exist yet).
+const MARKERS = ['if', 'elseif', 'else', 'endif', 'while', 'endwhile', 'break', 'continue', 'finally'];
+// The options of a while, besides its condition, and the names a loop sets for its steps.
+const LOOP_KEYS = ['maxIterations', 'timeoutMinutes', 'onError'];
+const LOOP_NAMES = new Set(['loop.index', 'loop.failed', 'loop.error']);
+const DEFAULT_MAX_ITERATIONS = 100000;
+const CONDITION_OPS = ['equals', 'notEquals', 'contains', 'startsWith', 'endsWith', 'isEmpty', 'notEmpty', 'gt', 'gte', 'lt', 'lte'];
+function checkWhen(when, where, report, refCheck) {
+  if (when === undefined) return;
+  const w = `${where}: "when"`;
+  if (when === null || typeof when !== 'object' || Array.isArray(when)) { report.error(`${w} must be an object with left, op and right`); return; }
+  checkConditionSet(when, w, report, (value, part) => {
+    for (const m of value.matchAll(/\$\{([^}]+)\}/g)) {
+      const ref = m[1].trim();
+      if (!ref.startsWith('param.')) report.error(`${w}.${part} reads "${m[0]}"; a segment condition reads \${param.<name>} only (a value that is not set fails the run)`);
+      else if (refCheck) refCheck(ref, `${w}.${part}`);
+    }
+  });
+}
+
+// ── segment loops ──────────────────────────────────────────────────────────────────────────
+// "loops" at the top of a segmented script repeats segments from..to until breakWhen holds. A
+// segment is named by its number counted from 1 or by its name. The Orchestrator refuses a script whose loops break these rules when it is
+// published. Returns the numbers of the segments inside a loop.
+const LOOP_FIELDS = ['name', 'from', 'to', 'breakWhen', 'checkAfter', 'finallyFrom', 'onError', 'maxIterations', 'timeoutMinutes', 'item'];
+// A segment named by number (1, "1") or by name; NaN when it is neither.
+function segmentRef(v, names, where, field, report) {
+  const n = wholeNumber(v);
+  if (!Number.isNaN(n) || typeof v !== 'string') return n;
+  const hits = [];
+  names.forEach((name, i) => { if (String(name || '').trim().toLowerCase() === v.trim().toLowerCase()) hits.push(i + 1); });
+  if (hits.length === 1) return hits[0];
+  report.error(`${where}: "${field}" names ${hits.length ? 'two segments' : 'no segment'} called "${v}"${hits.length ? '; use the segment number' : ''}`);
+  return -1;
+}
+function wholeNumber(v) {
+  if (typeof v === 'number') return Number.isInteger(v) ? v : NaN;
+  if (typeof v === 'string' && /^\s*-?\d+\s*$/.test(v)) return parseInt(v, 10);
+  return NaN;
+}
+function checkLoops(doc, report) {
+  const inLoop = new Set();
+  if (doc.loops === undefined) return inLoop;
+  if (!Array.isArray(doc.loops)) { report.error('"loops" must be a list'); return inLoop; }
+  const count = Array.isArray(doc.segments) ? doc.segments.length : 0;
+  const names = Array.isArray(doc.segments) ? doc.segments.map(s => (s && typeof s === 'object' ? s.name : '')) : [];
+  const ranges = [];
+  doc.loops.forEach((l, i) => {
+    let where = `loop ${i + 1}`;
+    if (l === null || typeof l !== 'object' || Array.isArray(l)) { report.error(`${where} must be an object`); return; }
+    for (const k of Object.keys(l)) if (!LOOP_FIELDS.includes(k)) report.error(`${where}: unknown field "${k}" (${LOOP_FIELDS.join(', ')})`);
+    if (typeof l.name !== 'string' || !l.name.trim()) report.error(`${where}: "name" is required`);
+    else where = `loop ${i + 1} "${l.name}"`;
+    const from = segmentRef(l.from, names, where, 'from', report), to = segmentRef(l.to, names, where, 'to', report);
+    if (from === -1 || to === -1) return;
+    if (Number.isNaN(from) || Number.isNaN(to)) { report.error(`${where}: "from" and "to" are required (a segment number counted from 1, or a segment name)`); return; }
+    if (from < 1 || to > count || from > to) { report.error(`${where}: from ${from} and to ${to} must lie in 1..${count} with from <= to`); return; }
+    for (let n = from; n <= to; n++) inLoop.add(n);
+    ranges.push({ from, to, where });
+    if (l.breakWhen === undefined) report.error(`${where}: "breakWhen" is required; a loop needs a way out`);
+    else if (l.breakWhen === null || typeof l.breakWhen !== 'object' || Array.isArray(l.breakWhen)) report.error(`${where}: "breakWhen" must be an object with left, op and right`);
+    else checkConditionSet(l.breakWhen, `${where}: "breakWhen"`, report, (value, part) => {
+      for (const m of value.matchAll(/\$\{([^}]+)\}/g))
+        if (!m[1].trim().startsWith('param.')) report.error(`${where}: "breakWhen".${part} reads "${m[0]}"; it reads \${param.<name>} only`);
+    });
+    if (l.checkAfter !== undefined) {
+      const n = segmentRef(l.checkAfter, names, where, 'checkAfter', report);
+      if (n !== -1 && (Number.isNaN(n) || n < from || n > to)) report.error(`${where}: "checkAfter" must be a segment of the loop (${from}..${to})`);
+    }
+    if (l.finallyFrom !== undefined) {
+      const n = segmentRef(l.finallyFrom, names, where, 'finallyFrom', report);
+      if (n !== -1 && (Number.isNaN(n) || n <= from || n > to)) report.error(`${where}: "finallyFrom" must be a segment of the loop after its first (${from + 1}..${to})`);
+    }
+    if (l.onError !== undefined && !['continue', 'stop'].includes(l.onError)) report.error(`${where}: "onError" must be "continue" (the default) or "stop"`);
+    if (l.maxIterations !== undefined) {
+      const n = wholeNumber(l.maxIterations);
+      if (Number.isNaN(n) || n < 1 || n > 10000000) report.error(`${where}: "maxIterations" must be a whole number from 1 to 10000000 (default 100000)`);
+    }
+    if (l.timeoutMinutes !== undefined && !(Number(l.timeoutMinutes) > 0)) report.error(`${where}: "timeoutMinutes" must be a number above 0`);
+    if (l.item !== undefined) {
+      if (typeof l.item !== 'string') report.error(`${where}: "item" must be text such as "\${param.next.Id}"`);
+      else for (const m of l.item.matchAll(/\$\{([^}]+)\}/g))
+        if (!m[1].trim().startsWith('param.')) report.error(`${where}: "item" reads "${m[0]}"; it reads \${param.<name>} only`);
+    }
+  });
+  ranges.sort((a, b) => a.from - b.from);
+  for (let i = 1; i < ranges.length; i++)
+    if (ranges[i].from <= ranges[i - 1].to) report.error(`${ranges[i - 1].where} and ${ranges[i].where} overlap; loops may not overlap or nest`);
+  return inLoop;
+}
+
+function checkBlocks(steps, ctx) {
+  // Every runtime pairs if / elseif / else / endif and while / finally / endwhile before the first
+  // step and refuses the run when they do not match. Blocks nest but may not overlap, and a loop
+  // needs a way out: a condition on its while or a break inside it.
+  const open = [];
+  const hasCond = s => !!(s && s.parameters && typeof s.parameters === 'object' &&
+    ((typeof s.parameters.left === 'string' && s.parameters.left.trim()) || (typeof s.parameters.op === 'string' && s.parameters.op.trim())));
+  steps.forEach((step, i) => {
+    const a = step && typeof step.action === 'string' ? step.action.toLowerCase() : '';
+    const where = `${ctx.label()}step ${i + 1}`;
+    const top = open[open.length - 1];
+    const loop = [...open].reverse().find(o => o.loop);
+    if (a === 'if') open.push({ at: i + 1, elseAt: 0 });
+    else if (a === 'elseif' || a === 'else' || a === 'endif') {
+      if (!top) { ctx.report.error(`${where}: '${a}' has no 'if' before it`); return; }
+      if (top.loop) {
+        ctx.report.error(a === 'endif'
+          ? `${where}: 'endif' comes before the 'endwhile' of the loop at step ${top.at}`
+          : `${where}: '${a}' is inside the loop of step ${top.at} but its 'if' is outside it`);
+        return;
+      }
+      if (a === 'elseif' && top.elseAt) ctx.report.error(`${where}: 'elseif' comes after the 'else' at step ${top.elseAt}; it must come before it`);
+      else if (a === 'else' && top.elseAt) ctx.report.error(`${where}: a second 'else' for the 'if' at step ${top.at}`);
+      else if (a === 'else') top.elseAt = i + 1;
+      if (a === 'endif') open.pop();
+    } else if (a === 'while') open.push({ at: i + 1, loop: true, cond: hasCond(step), hasBreak: false, finallyAt: 0 });
+    else if (a === 'break' || a === 'continue') {
+      if (!loop) ctx.report.error(`${where}: '${a}' is not inside a loop`);
+      else if (a === 'break') loop.hasBreak = true;
+    } else if (a === 'finally') {
+      if (!top || !top.loop) ctx.report.error(top
+        ? `${where}: 'finally' is inside the 'if' at step ${top.at}; it must be directly inside its loop`
+        : `${where}: 'finally' is not inside a loop`);
+      else if (top.finallyAt) ctx.report.error(`${where}: a second 'finally' for the loop at step ${top.at}`);
+      else top.finallyAt = i + 1;
+    } else if (a === 'endwhile') {
+      if (!top) { ctx.report.error(`${where}: 'endwhile' has no 'while' before it`); return; }
+      if (!top.loop) { ctx.report.error(`${where}: 'endwhile' comes before the 'endif' of the 'if' at step ${top.at}`); return; }
+      if (!top.cond && !top.hasBreak)
+        ctx.report.error(`${ctx.label()}step ${top.at}: the loop has no way out; give its 'while' a condition or put a 'break' inside it`);
+      open.pop();
+    }
+  });
+  for (const o of open) ctx.report.error(`${ctx.label()}step ${o.at}: '${o.loop ? 'while' : 'if'}' has no '${o.loop ? 'endwhile' : 'endif'}'`);
+}
+
+// Conditions of an if / elseif step or a segment's "when": left, op, right, then left2/op2/right2
+// ... up to 9, combined by match (all, the default, or any); ignoreCase applies to all of them.
+const MAX_CONDITIONS = 9;
+const conditionNames = n => n === 1 ? ['left', 'op', 'right'] : [`left${n}`, `op${n}`, `right${n}`];
+const CONDITION_KEYS = ['match', 'ignoreCase', ...Array.from({ length: MAX_CONDITIONS }, (_, i) => conditionNames(i + 1)).flat()];
+
+function checkConditionSet(p, w, report, refCheck) {
+  for (const k of Object.keys(p)) if (!CONDITION_KEYS.includes(k)) report.error(`${w}: unknown field "${k}" (left, op, right, left2 ... right9, match, ignoreCase)`);
+  for (const [k, v] of Object.entries(p)) if (typeof v !== 'string') report.error(`${w}: "${k}" must be a string`);
+  if (p.match !== undefined && !['all', 'any'].includes(p.match)) report.error(`${w}: "match" must be "all" or "any"`);
+  if (p.ignoreCase !== undefined && !/^(true|false)$/.test(p.ignoreCase)) report.error(`${w}: "ignoreCase" must be "true" or "false"`);
+  for (let n = 1; n <= MAX_CONDITIONS; n++) {
+    const [l, o, r] = conditionNames(n);
+    if (n > 1 && p[l] === undefined && p[o] === undefined && p[r] === undefined) continue;
+    const op = typeof p[o] === 'string' ? p[o].trim() : '';
+    if (!op) report.error(`${w}: "${o}" is required (${CONDITION_OPS.join(', ')})`);
+    else if (!CONDITION_OPS.includes(op)) report.error(`${w}: "${o}" is "${op}"; it must be one of ${CONDITION_OPS.join(', ')}`);
+    if (typeof p[l] !== 'string' || !p[l].trim()) report.error(`${w}: "${l}" is required`);
+    if (op && !['isEmpty', 'notEmpty'].includes(op) && (typeof p[r] !== 'string' || p[r] === '')) report.error(`${w}: "${r}" is required for ${op}`);
+    for (const k of [l, r]) {
+      if (typeof p[k] !== 'string') continue;
+      if (/\$\{(env|secret):/i.test(p[k])) report.error(`${w}: "${k}" reads a variable or secret; a condition may not`);
+      else refCheck(p[k], k);
+      if (['gt', 'gte', 'lt', 'lte'].includes(op) && !p[k].includes('${') && !/^\s*-?\d+(\.\d+)?\s*$/.test(p[k]))
+        report.error(`${w}: "${k}" is "${p[k]}", which is not a number`);
+    }
+  }
+}
+
+function checkMarker(step, where, ctx) {
+  const { report } = ctx;
+  const a = step.action.toLowerCase();
+  if (a !== step.action) report.error(`${where}: write '${a}' in lower case`);
+  const p = step.parameters || {};
+  if (typeof p !== 'object' || Array.isArray(p)) { report.error(`${where} (${a}): "parameters" must be an object`); return; }
+  if (['else', 'endif', 'endwhile', 'finally'].includes(a)) {
+    for (const k of Object.keys(p)) report.warn(`${where} (${a}): "${k}" is not used by ${a} and is ignored`);
+    return;
+  }
+  const cond = { ...p };
+  if (a === 'while') {
+    for (const k of LOOP_KEYS) delete cond[k];
+    if (p.maxIterations !== undefined && !/^[1-9][0-9]*$/.test(String(p.maxIterations).trim()))
+      report.error(`${where} (while): "maxIterations" must be a whole number above 0 (default ${DEFAULT_MAX_ITERATIONS})`);
+    if (p.timeoutMinutes !== undefined && !/^\s*\d+(\.\d+)?\s*$/.test(String(p.timeoutMinutes)) || Number(p.timeoutMinutes) === 0)
+      report.error(`${where} (while): "timeoutMinutes" must be a number above 0`);
+    if (p.onError !== undefined && !['continue', 'stop'].includes(p.onError))
+      report.error(`${where} (while): "onError" must be "continue" (the default) or "stop"`);
+  }
+  // A while, break or continue holds a condition only when it gives one.
+  if (a !== 'if' && a !== 'elseif' && Object.keys(cond).length === 0) return;
+  checkConditionSet(cond, `${where} (${a})`, report, v => checkRefs(v, where, ctx));
+}
+
+
 const STEP_FIELDS = ['stepNumber', 'action', 'description', 'parameters', 'condition'];
 const BROWSER_MODES = ['headed', 'headless'];
 const PROFILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -117,7 +311,7 @@ function validateFlat(doc, report) {
 
 function validateSegmented(doc, report) {
   for (const k of Object.keys(doc)) {
-    if (!['id', 'name', 'version', 'params', 'segments'].includes(k))
+    if (!['id', 'name', 'version', 'params', 'loops', 'segments'].includes(k))
       report.error(`unknown top-level field "${k}" (a segmented file has no targetRuntime and no steps)`);
   }
   if (!Array.isArray(doc.segments) || doc.segments.length === 0) {
@@ -125,6 +319,7 @@ function validateSegmented(doc, report) {
   }
 
   const produced = new Map();           // storeAs -> {segment}
+  const inLoop = checkLoops(doc, report);
   doc.segments.forEach((seg, i) => {
     const where = `segment ${i + 1}${seg && seg.name ? ` "${seg.name}"` : ''}`;
     if (seg === null || typeof seg !== 'object' || Array.isArray(seg)) {
@@ -134,6 +329,7 @@ function validateSegmented(doc, report) {
       if (!SEGMENT_FIELDS.includes(k))
         report.error(`${where}: unknown field "${k}" (allowed: ${SEGMENT_FIELDS.join(', ')})`);
     }
+    checkWhen(seg.when, where, report);
     const runtime = String(seg.runtime || '').toLowerCase();
     if (!runtime) report.error(`${where}: "runtime" is required`);
     else if (!RUNTIMES.includes(runtime)) report.error(`${where}: runtime must be one of ${RUNTIMES.join(', ')}`);
@@ -147,6 +343,7 @@ function validateSegmented(doc, report) {
     const ctx = {
       report, runtime, segmented: true, produced,
       segmentIndex: i + 1, label: () => `${where}, `, params: doc.params || {},
+      inSegmentLoop: inLoop.has(i + 1),
     };
     checkSteps(seg.steps, ctx);
   });
@@ -181,8 +378,15 @@ const TERMINAL_OUTPUTS = ['value', 'exitCode', 'stdout', 'stderr', 'firstLine', 
 function checkTerminalStep(step, where, ctx, defineStore) {
   const { report } = ctx;
   const w = `${where} (${step.action})`;
+  if (step.action === 'http.get' || step.action === 'http.post') {
+    if (step.parameters && typeof step.parameters === 'object')
+      for (const [k, v] of Object.entries(step.parameters))
+        if (typeof v === 'string' && /\$\{secret:/i.test(v))
+          report.error(`${w}: "${k}": a worker secret (\${secret:...}) cannot be used in an http step; use a group variable (\${env:...}).`);
+    checkBrowserStep(step, where, ctx); return;
+  }
   if (step.action !== 'shell.run') {
-    report.error(`${where}: unknown terminal action "${step.action}". A terminal step uses "shell.run".`); return;
+    report.error(`${where}: unknown terminal action "${step.action}". A terminal step uses "shell.run", "http.get" or "http.post".`); return;
   }
   const p = step.parameters;
   if (p === null || typeof p !== 'object' || Array.isArray(p)) { report.error(`${w}: "parameters" object is required`); return; }
@@ -211,6 +415,8 @@ function checkTerminalStep(step, where, ctx, defineStore) {
 
 function checkSteps(steps, ctx) {
   const { report } = ctx;
+  checkBlocks(steps, ctx);
+  ctx.loopDepth = 0;
   steps.forEach((step, i) => {
     const where = `${ctx.label()}step ${i + 1}`;
     if (step === null || typeof step !== 'object' || Array.isArray(step)) {
@@ -224,6 +430,11 @@ function checkSteps(steps, ctx) {
     if (typeof step.action !== 'string' || step.action === '') {
       report.error(`${where}: "action" is required`); return;
     }
+    const act = step.action.toLowerCase();
+    if (act === 'while') ctx.loopDepth = (ctx.loopDepth || 0) + 1;
+    if (MARKERS.includes(act)) checkMarker(step, where, ctx);
+    if (act === 'endwhile') ctx.loopDepth = Math.max(0, (ctx.loopDepth || 0) - 1);
+    if (MARKERS.includes(act)) return;
     if (ctx.runtime === 'browser') checkBrowserStep(step, where, ctx);
     else if (ctx.runtime === 'terminal') checkTerminalStep(step, where, ctx, (name) => defineStoreAs(name, TERMINAL_OUTPUTS, where, ctx));
     else checkOtherRuntimeStep(step, where, ctx);
@@ -242,6 +453,26 @@ function checkOtherRuntimeStep(step, where, ctx) {
     else checkRefs(v, where, ctx);
   }
   if (p.storeAs) defineStoreAs(p.storeAs, null, where, ctx);
+}
+
+
+// A JSON body with its ${...} references stood in for: inside a JSON string a reference becomes
+// text, outside one a number, which is how the runtimes put the real values in (escaped inside a
+// string). Returns the parse error, or null when the body is valid JSON.
+function jsonBodyProblem(body) {
+  let out = '', inString = false, escaped = false;
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i];
+    if (c === '$' && body[i + 1] === '{') {
+      const end = body.indexOf('}', i + 2);
+      if (end > 0) { out += inString ? 'x' : '0'; i = end; escaped = false; continue; }
+    }
+    out += c;
+    if (escaped) { escaped = false; continue; }
+    if (c === '\\' && inString) { escaped = true; continue; }
+    if (c === '"') inString = !inString;
+  }
+  try { JSON.parse(out); return null; } catch (e) { return e.message; }
 }
 
 function checkBrowserStep(step, where, ctx) {
@@ -291,6 +522,8 @@ function checkBrowserStep(step, where, ctx) {
     if (!/^\d+$/.test(p.ms)) report.error(`${where}: "ms" must be a whole number in a string, got "${p.ms}"`);
     else if (Number(p.ms) > META.maxDelayMs) report.warn(`${where}: a browser delay is capped at ${META.maxDelayMs} ms`);
   }
+  if (p.waitMs !== undefined && !String(p.waitMs).includes('${') && (!/^\d+$/.test(p.waitMs) || Number(p.waitMs) > 300000))
+    report.error(`${where} (${step.action}): "waitMs" must be a whole number from 0 to 300000.`);
   if (p.timeoutMs && !p.timeoutMs.includes('${') && !/^[1-9]\d*$/.test(p.timeoutMs))
     report.error(`${where}: "timeoutMs" must be a positive whole number in a string, got "${p.timeoutMs}"`);
   if (p.limit && !p.limit.includes('${') && !/^\d+$/.test(p.limit))
@@ -307,6 +540,15 @@ function checkBrowserStep(step, where, ctx) {
     report.error(`${where}: "path" must be a full path (C:\\...), got "${p.path}"`);
 
   if (name === 'assert') checkAssert(p, where, report);
+
+  if (name === 'http.get' || name === 'http.post') {
+    if (p.url && !p.url.includes('${') && !/^https?:\/\//i.test(p.url))
+      report.error(`${where}: url must start with http:// or https://`);
+    if (name === 'http.post' && p.body && (!p.contentType || /json/i.test(p.contentType))) {
+      const problem = jsonBodyProblem(p.body);
+      if (problem) report.error(`${where}: "body" is not valid JSON (${problem}). Inner quotes are written \\" ; a \${...} inside a JSON string is escaped when the value goes in.`);
+    }
+  }
 
   if (p.storeAs) {
     if (!spec.outputs.length)
@@ -425,7 +667,15 @@ function checkRefs(value, where, ctx) {
     if (!ref) { ctx.report.error(`${where}: empty "\${}" reference`); continue; }
     if (/^secret:/i.test(ref)) continue;
     if (BUILTINS.has(ref)) continue;
+    if (LOOP_NAMES.has(ref)) {
+      if (!ctx.loopDepth) ctx.report.warn(`${where}: "\${${ref}}" is set only inside a while ... endwhile loop.`);
+      continue;
+    }
 
+    if (ref.startsWith('param.') && LOOP_NAMES.has(ref.slice('param.'.length))) {
+      if (!ctx.inSegmentLoop) ctx.report.warn(`${where}: "\${${ref}}" is set only in the segments of a segment loop ("loops").`);
+      continue;
+    }
     if (ref.startsWith('param.')) {
       const rest = ref.slice('param.'.length);
       const root = rest.split('.')[0];

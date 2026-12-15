@@ -1,6 +1,6 @@
 # Recipes
 
-Created: 2026-11-02 | Last updated: 2026-11-27
+Created: 2026-11-02 | Last updated: 2026-12-15
 
 Each recipe says whether it was **verified** (run on a Windows 11 machine with the real runtime) or only follows from how the runtime works. Step JSON is shown compactly; every value is a string in the real file.
 
@@ -195,7 +195,7 @@ Outputs: `${invoice.value}`, `${invoice.row}`, `${invoice.column}`, `${invoice.f
 Show a result on screen: add `app.launch notepad.exe`, `delay`, then `notepad.type` with `${read.text}`.
 
 ## 12. Repeat something N times
-There are no loops. Write the steps out N times (generate them in code if N is large), or use a set-based call (recipe 11). Number the steps continuously.
+Use a step loop: `while` with `maxIterations` N, the steps, `endwhile`. `${loop.index}` is the pass number from 1; `break` with a condition leaves early. For one pass per sheet row, ask sheet-service `/row/next` in each pass and `break` on `${next.done}` (`loops-and-conditions.md`, "Step loop"). A set-based call (recipe 11) is better when one call can change every row.
 
 ## 13. Paste a table into Excel
 **Not run.** Excel splits tab-separated text across cells when it is pasted. The `text` from `/batch` is tab-separated, so: open Excel with the workbook (recipe 6), `delay` 5000, `notepad.type` with `windowTitle` `"Excel"` and the text (`notepad.type` pastes into any window it can match by title), or set the clipboard through a `notepad.type` into Notepad and copy it. Position the cursor first with `key Ctrl+Home` or `Ctrl+G` and a cell address. Verify on the target machine before relying on it.

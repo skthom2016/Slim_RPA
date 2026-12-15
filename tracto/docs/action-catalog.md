@@ -1,5 +1,7 @@
 # Tracto Desktop Runtime — Action Catalog
 
+Created: 2026-10-28 | Last updated: 2026-12-15
+
 All parameter values are strings in JSON (the runtime casts to int/bool as needed).
 `storeAs` is a universal optional parameter on any action — it namespaces that step's outputs into variables (e.g. `storeAs: "api"` → `${api.body}`, `${api.statusCode}`).
 
@@ -107,7 +109,7 @@ Launches a Windows application (or attaches to an existing instance).
 ---
 
 ## `http.get`
-Makes an HTTP GET request and stores the response.
+Makes an HTTP GET request and stores the response. Works the same in desktop, browser and terminal segments.
 
 | Parameter | Required | Description |
 |-----------|----------|-------------|
@@ -115,7 +117,7 @@ Makes an HTTP GET request and stores the response.
 | `timeoutMs` | ❌ | Request timeout in ms (default: `"30000"`). |
 | `storeAs` | ❌ | Variable namespace prefix for outputs (e.g. `"api"`). |
 
-**Outputs:** `statusCode`, `body`, `json` (only when response is valid JSON)
+**Outputs:** `statusCode`, `body`, `json` (only when the reply is valid JSON), and every top-level string, number and boolean field of a JSON object reply (`${api.status}`). Booleans read `true` / `false`. A reply that is not 2xx fails the step.
 
 **Variable chaining example:**
 ```json
@@ -126,16 +128,25 @@ Makes an HTTP GET request and stores the response.
 ---
 
 ## `http.post`
-Makes an HTTP POST request with a body and stores the response.
+Makes an HTTP POST request with a body and stores the response. Works the same in desktop, browser and terminal segments.
 
 | Parameter | Required | Description |
 |-----------|----------|-------------|
 | `url` | ✅ | Full URL. |
-| `body` | ❌ | Request body, sent as-is. |
+| `body` | ❌ | Request body. With a JSON content type, a `${...}` value that lands inside a JSON string is escaped, so a quote, backslash or line break in it cannot break the body; a value outside a string goes in as written (`"row":${next.row}`). A body that is not valid JSON once filled in fails the step and nothing is sent. Any other content type is sent as written. |
 | `contentType` | ❌ | Default `application/json`. |
 | `timeoutMs` | ❌ | Default `"30000"`. |
 
 **Outputs:** `statusCode`, `body`, `json`, and every top-level string/number/boolean field of a JSON object reply (so `${storeAs.field}` works). A non-2xx reply fails the step.
+
+```json
+{ "action": "http.post", "parameters": {
+    "url": "http://localhost:5090/update",
+    "body": "{\"source\":{\"path\":\"${param.sheet}\",\"sheet\":\"Invoices\"},\"rows\":[{\"row\":${param.row},\"values\":{\"Item\":\"${item}\"}}]}",
+    "storeAs": "saved" } }
+```
+
+In a terminal segment `${env:GP100_X}` may be used in `url` and `body`; `${secret:...}` may not. Neither nested objects nor arrays in a reply are reachable.
 
 ---
 
@@ -199,6 +210,121 @@ Fails with `EXECUTION_FAILED` when the clipboard holds no text.
 
 ---
 
+## `window.wait`
+Waits until a window whose title contains `window` is open, then brings it to the front. Fails the step, and so the run, with `WINDOW_NOT_FOUND` when it does not appear within `timeoutMs`. Put it after every step that opens a screen or a dialog, so the next keys are not sent blind.
+
+| Parameter | Required | Description |
+|-----------|----------|-------------|
+| `window` | ✅ | Part of the window title, case-insensitive |
+| `timeoutMs` | ❌ | How long to wait. Default `30000`, at most `300000`. A value that is not a whole number in that range fails the step with `CONFIGURATION` |
+| `activate` | ❌ | `"false"` leaves the window where it is. Default `"true"` |
+| `storeAs` | ❌ | Variable namespace prefix for outputs |
+
+**Outputs:** `windowTitle` (the full title found), `waitedMs` (how long it took).
+
+```json
+{ "action": "window.wait", "parameters": { "window": "General Table Display", "timeoutMs": "30000" } }
+```
+
+It sees only that the window exists, not that its content has loaded; a short `delay` after it still helps on slow screens. It cannot wait for a window to close.
+
+All actions that take a `window` skip hidden windows and tool windows (tooltips, floating palettes).
+
+---
+
+## `window.exists`
+Stores whether a window whose title contains `window` is open. Never fails because it is absent, so an `if` can act on the answer.
+
+| Parameter | Required | Description |
+|-----------|----------|-------------|
+| `window` | ✅ | Part of the window title, case-insensitive |
+| `waitMs` | ❌ | Keep looking this long before answering `false`. Default `0`, at most `300000` |
+| `storeAs` | ❌ | Variable namespace prefix for outputs |
+
+**Outputs:** `found` (`"true"` or `"false"`), `title` (the full title, or empty).
+
+---
+
+## `file.exists`
+Stores whether a file or folder is at `path` (`%VARIABLES%` expanded). Never fails because the path is missing.
+
+| Parameter | Required | Description |
+|-----------|----------|-------------|
+| `path` | ✅ | Full path of the file or folder |
+| `type` | ❌ | What counts: `any` (default), `file` or `folder` |
+| `waitMs` | ❌ | Keep looking this long before answering `false`. Default `0`, at most `300000` |
+| `storeAs` | ❌ | Variable namespace prefix for outputs |
+
+**Outputs:** `found` (`"true"` or `"false"`), `kind` (`file`, `folder` or empty), `sizeBytes` (a file's size; empty for a folder).
+
+---
+
+## `if`, `elseif`, `else`, `endif`
+Block markers in desktop, browser and terminal segments. The steps after `if`, up to its next `elseif`, `else` or `endif`, run only when its condition holds. An `elseif` is checked only when every `if` and `elseif` above it in the same block did not hold. The steps between `else` and `endif` run when none held. Blocks nest; `elseif` and `else` are optional, `else` comes last. Every runtime pairs the markers before the first step and fails the run if they do not match.
+
+| Parameter (`if`, `elseif`) | Required | Description |
+|-----------|----------|-------------|
+| `left` | ✅ | Value to test, usually a `${...}` |
+| `op` | ✅ | `equals`, `notEquals`, `contains`, `startsWith`, `endsWith`, `isEmpty`, `notEmpty`, `gt`, `gte`, `lt`, `lte` |
+| `right` | ❌ | Value to compare with; not used by `isEmpty` and `notEmpty` |
+| `ignoreCase` | ❌ | `"true"` compares text without case, for every condition. Default `"false"` |
+| `left2` … `left9`, `op2` … `op9`, `right2` … `right9` | ❌ | More conditions, numbered from 2 |
+| `match` | ❌ | `all` (default: every condition must hold) or `any` (one is enough) |
+
+A `${...}` that is not set fails the step (`CONFIGURATION`); `${env:...}` and `${secret:...}` are refused. `gt`, `gte`, `lt` and `lte` fail the step when a side is not a number. Steps in the branch not taken are neither run nor reported.
+
+```json
+{ "action": "window.exists", "parameters": { "window": "Confirm Save As", "waitMs": "2000", "storeAs": "replace" } },
+{ "action": "if",    "parameters": { "left": "${replace.found}", "op": "equals", "right": "true" } },
+{ "action": "key",   "parameters": { "key": "%y", "window": "Confirm Save As" } },
+{ "action": "else" },
+{ "action": "delay", "parameters": { "ms": "200" } },
+{ "action": "endif" }
+```
+
+What to branch on in each runtime: desktop `window.exists` and `file.exists`; browser `exists` (below); terminal any `shell.run` output, such as `${x.value}` or `${x.exitCode}` (list the code in `okExitCodes` so it does not fail the step).
+
+## `while`, `break`, `continue`, `finally`, `endwhile`
+Loop markers in desktop, browser and terminal segments. The steps between `while` and `endwhile` run again and again. Every loop needs a way out: a condition on its `while`, or a `break` inside it; a loop with neither is refused before the first step. Loops nest inside `if` blocks and `if` blocks inside loops, but blocks may not overlap.
+
+| Marker | Parameters | Meaning |
+|---|---|---|
+| `while` | Optional condition (the keys of `if`), `maxIterations`, `timeoutMinutes`, `onError` | Start of the loop. A condition is checked before each pass; without one the loop runs until a `break` |
+| `break` | Optional condition | Leave the loop now, without running `finally` |
+| `continue` | Optional condition | End this pass, run `finally`, start the next |
+| `finally` | none | Optional, directly inside its loop. Its steps run at the end of every pass, also after a failed step |
+| `endwhile` | none | End of the loop |
+
+| `while` option | Default | Description |
+|---|---|---|
+| `maxIterations` | `100000` | After this many passes the run fails with `LOOP_LIMIT` |
+| `timeoutMinutes` | none | After this long the run fails with `LOOP_TIMEOUT` |
+| `onError` | `continue` | `continue`: a failed step ends only its pass. `stop`: it fails the run |
+
+Inside the loop: `${loop.index}` (pass number from 1), `${loop.failed}` (`true`/`false`, for `finally`), `${loop.error}` (the failed step's error). Values stored inside the loop are removed at the start of every pass. The first 20 passes are logged step by step, later ones one line per pass; failed steps are always logged.
+
+```json
+{ "action": "while",     "parameters": { "maxIterations": "5000" } },
+{ "action": "http.post", "parameters": { "url": "http://localhost:5090/row/next", "body": "{\"source\":{\"path\":\"C:\\\\data\\\\inv.xlsx\",\"sheet\":\"Invoices\"}}", "storeAs": "next" } },
+{ "action": "break",     "parameters": { "left": "${next.done}", "op": "equals", "right": "true" } },
+{ "action": "type",      "parameters": { "value": "${next.Id}" } },
+{ "action": "endwhile" }
+```
+
+The sheet service's `/row/next` hands out one row at a time and marks it `Working`; see `sheet-service/README.md`. Design: `docs/loop-design.md`.
+
+## Browser `exists`
+Whether an element is on the page. Takes the element as any browser step names it (`role` + `name`, `label`, `css`, ...) and `waitMs` (0 to 300000, default 0): it waits up to that long for the element to appear. It never fails when the element is missing. Outputs `found` (`true`/`false`), `count` (visible matches) and `value` (same as `found`). Full name `browser.element.exists`.
+
+```json
+{ "action": "exists", "parameters": { "role": "button", "name": "Accept", "waitMs": "2000", "storeAs": "banner" } },
+{ "action": "if",     "parameters": { "left": "${banner.found}", "op": "equals", "right": "true" } },
+{ "action": "click",  "parameters": { "role": "button", "name": "Accept" } },
+{ "action": "endif" }
+```
+
+---
+
 ## Built-in Variables (always available, no `storeAs` needed)
 
 | Variable | Value |
@@ -207,6 +333,7 @@ Fails with `EXECUTION_FAILED` when the clipboard holds no text.
 | `${now.local}` | Local datetime — `2026-10-26 14:30:00` |
 | `${now.date}` | Local date — `2026-10-26` |
 | `${now.time}` | Local time — `14:30:00` |
+| `${now.stamp}` | Local date and time for file names — `20261026-143000` |
 
 ---
 

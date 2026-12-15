@@ -16,7 +16,7 @@ namespace Tracto.TerminalRuntime.Infrastructure.Process;
 ///   <item>Uses <c>ProcessStartInfo.ArgumentList</c> (typed API, no shell-string concat).</item>
 ///   <item>Tracks the root PID via <see cref="IProcessTracker"/> before reading output.</item>
 ///   <item>Deadline enforcement via <see cref="System.Diagnostics.Process.WaitForExitAsync"/>
-///         raced against a <see cref="Task.Delay"/> derived from <c>TimeoutMs</c>.</item>
+///         raced against a <see cref="Task.Delay(int, System.Threading.CancellationToken)"/> derived from <c>TimeoutMs</c>.</item>
 ///   <item>Process-tree termination via <c>Process.Kill(entireProcessTree: true)</c> (.NET 5+).</item>
 ///   <item>Verification: polls each tracked PID after the cleanup grace period and
 ///         force-kills any survivors.</item>

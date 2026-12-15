@@ -24,6 +24,17 @@ var secretPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)aws[_-]?(secret[_-]?access[_-]?key|secret|access[_-]?key)`),
 }
 
+// lastWord is the value part of a secret-looking match: its last run of non-space characters.
+var lastWord = regexp.MustCompile(`\S+$`)
+
+// redactSecretValues replaces the value in every part of s that looks like secret material with ***.
+func redactSecretValues(s string) string {
+	for _, p := range secretPatterns {
+		s = p.ReplaceAllStringFunc(s, func(m string) string { return lastWord.ReplaceAllString(m, "***") })
+	}
+	return s
+}
+
 func containsSecret(s string) bool {
 	for _, p := range secretPatterns {
 		if p.MatchString(s) {
@@ -51,6 +62,9 @@ func (h *ResultHandler) CommitResult(w http.ResponseWriter, r *http.Request) {
 		UnknownReason   *string           `json:"unknownReason"`
 		Payload         *string           `json:"payload"`
 		Outputs         map[string]string `json:"outputs"`
+		// ErrorMessage is why a run failed, in words (already masked by the worker). A segment loop
+		// passes it on as ${param.loop.error}.
+		ErrorMessage *string `json:"errorMessage"`
 	}
 	if !decodeJSON(w, r, &req) {
 		return
@@ -66,6 +80,15 @@ func (h *ResultHandler) CommitResult(w http.ResponseWriter, r *http.Request) {
 		errResp(w, http.StatusUnprocessableEntity, "UNKNOWN_REASON_REQUIRED",
 			"unknownReason is required when terminalState is Unknown")
 		return
+	}
+	if req.ErrorMessage != nil {
+		// The worker has already masked the secret values it knew. What still looks like
+		// "password: xyz" loses its value, not the whole message, so the reason stays readable.
+		msg := redactSecretValues(noNUL(*req.ErrorMessage))
+		if len(msg) > 2000 {
+			msg = msg[:2000]
+		}
+		req.ErrorMessage = &msg
 	}
 	if req.Payload != nil && containsSecret(*req.Payload) {
 		errResp(w, http.StatusUnprocessableEntity, "SENSITIVE_PAYLOAD",
@@ -145,11 +168,11 @@ func (h *ResultHandler) CommitResult(w http.ResponseWriter, r *http.Request) {
 	frID := uuid.NewString()
 	x.exec(`
 		INSERT INTO FinalResultRecords(Id,RunId,AttemptId,TerminalState,NeedsAttention,UnknownReason,
-		    ErrorCategory,BusinessOutcome,EvidenceRefsJson,BusinessJobId,CompletedAt)
-		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+		    ErrorCategory,BusinessOutcome,EvidenceRefsJson,BusinessJobId,CompletedAt,ErrorMessage)
+		VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
 		frID, runID, req.AttemptId, dbState, needsAttention,
 		nullStr(req.UnknownReason), nullStr(req.ErrorCategory), nullStr(req.BusinessOutcome),
-		string(evidenceJSON), nullStr(req.BusinessJobId), now,
+		string(evidenceJSON), nullStr(req.BusinessJobId), now, nullStr(req.ErrorMessage),
 	)
 
 	// Store the run's outputs for later segments and for GET /jobs/{runId}

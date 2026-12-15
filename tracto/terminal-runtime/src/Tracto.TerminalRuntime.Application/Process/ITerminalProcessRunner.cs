@@ -6,7 +6,7 @@ namespace Tracto.TerminalRuntime.Application.Execution;
 
 /// <summary>
 /// Launches a terminal process from a validated <see cref="ProcessStartSpec"/>,
-/// captures its stdout and stderr, applies output redaction via <see cref="IOutputRedactor"/>
+/// captures its stdout and stderr, applies output redaction via <see cref="Tracto.TerminalRuntime.Application.Redaction.IOutputRedactor"/>
 /// before any storage or forwarding, and returns the sanitised result.
 ///
 /// CEC invariant #4: no plaintext secret values may appear in any downstream artifact,

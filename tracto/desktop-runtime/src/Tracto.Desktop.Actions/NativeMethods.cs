@@ -162,23 +162,41 @@ internal static class NativeMethods
 
     // ── Window helpers ────────────────────────────────────────────────────────
 
-    /// <summary>Returns the first visible top-level window whose title contains <paramref name="titleHint"/>.</summary>
-    internal static IntPtr FindWindowByTitle(string titleHint)
+    /// <summary>
+    /// Returns the first top-level window, in z-order, whose title contains
+    /// <paramref name="titleHint"/> and that a script can type into: visible and not a tool
+    /// window. Tool windows are tooltips and floating palettes; SAP GUI, for one, keeps a visible
+    /// tooltip titled "SAP Easy Access Logon Screen" above the real "SAP Easy Access" window,
+    /// and activating it sends the next keystrokes nowhere.
+    /// </summary>
+    internal static IntPtr FindWindowByTitle(string titleHint) => FindWindowByTitle(titleHint, out _);
+
+    /// <inheritdoc cref="FindWindowByTitle(string)"/>
+    internal static IntPtr FindWindowByTitle(string titleHint, out string title)
     {
         IntPtr found = IntPtr.Zero;
+        string foundTitle = string.Empty;
         EnumWindows((hwnd, _) =>
         {
             var buf = new StringBuilder(512);
             GetWindowText(hwnd, buf, buf.Capacity);
-            if (buf.ToString().Contains(titleHint, StringComparison.OrdinalIgnoreCase))
+            var text = buf.ToString();
+            if (WindowFilter.IsScriptTarget(IsWindowVisible(hwnd), GetWindowLongPtr(hwnd, GWL_EXSTYLE).ToInt64(), text, titleHint))
             {
                 found = hwnd;
+                foundTitle = text;
                 return false; // stop
             }
             return true;
         }, IntPtr.Zero);
+        title = foundTitle;
         return found;
     }
+
+    private const int GWL_EXSTYLE = -20;
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")]
+    private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex);
 
     [DllImport("user32.dll")]
     private static extern bool IsWindowVisible(IntPtr hWnd);
@@ -189,24 +207,8 @@ internal static class NativeMethods
     [StructLayout(LayoutKind.Sequential)]
     internal struct Rect { public int Left, Top, Right, Bottom; }
 
-    /// <summary>Like <see cref="FindWindowByTitle"/> but ignores hidden windows.</summary>
-    internal static IntPtr FindVisibleWindowByTitle(string titleHint)
-    {
-        IntPtr found = IntPtr.Zero;
-        EnumWindows((hwnd, _) =>
-        {
-            if (!IsWindowVisible(hwnd)) return true;
-            var buf = new StringBuilder(512);
-            GetWindowText(hwnd, buf, buf.Capacity);
-            if (buf.Length > 0 && buf.ToString().Contains(titleHint, StringComparison.OrdinalIgnoreCase))
-            {
-                found = hwnd;
-                return false;
-            }
-            return true;
-        }, IntPtr.Zero);
-        return found;
-    }
+    /// <summary>Same as <see cref="FindWindowByTitle(string)"/>; kept for the click handler.</summary>
+    internal static IntPtr FindVisibleWindowByTitle(string titleHint) => FindWindowByTitle(titleHint);
 
     internal static bool TryGetWindowOrigin(IntPtr hwnd, out int left, out int top)
     {

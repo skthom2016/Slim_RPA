@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using Tracto.Flow;
+using Tracto.Http;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -43,6 +45,13 @@ public sealed partial class BrowserRunEngine(
     [GeneratedRegex(@"\$\{([^}]+)\}")]
     private static partial Regex VariablePattern();
 
+    /// <summary>A variable reference, or the stand-in a variable value holds while the others are expanded.</summary>
+    [GeneratedRegex("\\$\\{([^}]+)\\}|\uE000([0-9]+)\uE001")]
+    private static partial Regex BodyToken();
+
+    // One client for every http.get / http.post step of every run.
+    private static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
+
     public async Task<RunOutcome> RunAsync(JobLease lease, CancellationToken ct)
     {
         var steps = new List<StepOutcome>();
@@ -78,6 +87,7 @@ public sealed partial class BrowserRunEngine(
         // ── 2. Parse and validate before any browser side effect ─────────────
         FlatScript script;
         List<(FlatStep Flat, string StepId)> plan;
+        BlockPlan blocks;
         try
         {
             script = FlatScript.Parse(raw);
@@ -90,9 +100,19 @@ public sealed partial class BrowserRunEngine(
                 throw new ScriptValidationException("Script has no steps.");
 
             plan = [];
+            try
+            {
+                blocks = ControlFlow.Plan(script.Steps.Select(s => (s.StepNumber, s.Action ?? string.Empty)).ToList(),
+                    i => HasCondition(script.Steps[i].Parameters));
+            }
+            catch (ControlFlowException ex)
+            {
+                throw new ScriptValidationException(ex.Message);
+            }
             foreach (var flat in script.Steps)
             {
                 var stepId = $"step.{flat.StepNumber}";
+                if (ControlFlow.IsMarker(flat.Action)) { plan.Add((flat, stepId)); continue; }
                 StepTranslator.Translate(stepId, flat.Action, flat.Parameters, options.AllowCss, DownloadFolder);
                 ResolveSecrets(stepId, flat.Parameters, validateOnly: true);
                 plan.Add((flat, stepId));
@@ -248,30 +268,79 @@ public sealed partial class BrowserRunEngine(
 
         try
         {
-            foreach (var (flat, stepId) in plan)
+            var flow = new FlowRunner(blocks, FlowVars.Over(vars, v => v));
+            for (var position = 0; position < plan.Count; position++)
             {
+                var (flat, stepId) = plan[position];
                 ct.ThrowIfCancellationRequested();
                 SeedBuiltIns(vars);
+                // Inside a loop only the first passes are logged step by step; a failure always is.
+                var detailed = flow.Detailed(position);
+
+                if (ControlFlow.IsMarker(flat.Action))
+                {
+                    var markerWatch = Stopwatch.StartNew();
+                    var move = RunMarker(flat, stepId, position, flow, vars, detailed, out var markerError);
+                    if (detailed || markerError is not null)
+                        steps.Add(new StepOutcome(stepId, flat.Action.Trim().ToLowerInvariant(), markerError is null, markerWatch.ElapsedMilliseconds, markerError));
+                    if (markerError is not null)
+                    {
+                        _log.LogError("[{StepId}] FAILED VALIDATION: {Message}", stepId, markerError);
+                        if (flow.Caught(position, markerError, out var why) is int caughtAt)
+                        {
+                            _log.LogWarning("[{StepId}] {Why}", stepId, why);
+                            position = caughtAt;
+                            continue;
+                        }
+                        terminal = "Failed";
+                        category = "VALIDATION";
+                        message  = $"{stepId} ({flat.Action}) failed: {markerError}";
+                        break;
+                    }
+                    position = move;
+                    continue;
+                }
 
                 // Variable references become stand-ins first, so that expanding the
                 // other variables (and ${secret:...}) never touches the real values.
                 var secretValues = new List<string>();
                 var forExpansion = secrets.IsEmpty ? flat.Parameters : secrets.Protect(flat.Parameters, vars, secretValues);
                 var expanded = ExpandVariables(forExpansion, vars);
+                string? bodyError = null;
+                if (HttpStep.IsPost(flat.Action) && JsonBody.IsJson(expanded.GetValueOrDefault("contentType")) &&
+                    forExpansion.GetValueOrDefault("body") is { } bodyTemplate)
+                    bodyError = JsonSafeBody(bodyTemplate, vars, secretValues, expanded);
                 ResolveSecrets(stepId, expanded, validateOnly: false);
                 RunSecrets.Reveal(expanded, secretValues);
 
                 var translated = StepTranslator.Translate(stepId, flat.Action, expanded, options.AllowCss, DownloadFolder);
                 var sw = Stopwatch.StartNew();
 
-                _log.LogInformation("[{StepId}] {Action}  {Description}",
-                    stepId, translated.Action, flat.Description ?? string.Empty);
+                if (detailed)
+                    _log.LogInformation("[{StepId}] {Action}  {Description}",
+                        stepId, translated.Action, flat.Description ?? string.Empty);
 
                 ActionResult result;
-                if (translated.DelayMs is { } ms)
+                if (bodyError is not null)
+                {
+                    result = new ActionResult
+                    {
+                        Succeeded = false, ErrorCategory = ErrorCategory.VALIDATION, DetailCode = "INVALID_JSON_BODY",
+                        ErrorMessage = SecretMask.Apply(bodyError)
+                    };
+                }
+                else if (HttpStep.IsHttp(translated.Action))
+                {
+                    result = await HttpAsync(stepId, translated.Action, expanded, ct).ConfigureAwait(false);
+                }
+                else if (translated.DelayMs is { } ms)
                 {
                     await Task.Delay(ms, ct).ConfigureAwait(false);
                     result = new ActionResult { Succeeded = true };
+                }
+                else if (translated.Action == StepTranslator.ExistsAction)
+                {
+                    result = await ExistsAsync(page, translated, listStrategy, ct).ConfigureAwait(false);
                 }
                 else if (translated.Action == StepTranslator.GetTextsAction)
                 {
@@ -298,22 +367,29 @@ public sealed partial class BrowserRunEngine(
                 if (!result.Succeeded && ct.IsCancellationRequested)
                     throw new OperationCanceledException(ct);
 
-                steps.Add(new StepOutcome(stepId, translated.Action, result.Succeeded, sw.ElapsedMilliseconds,
-                    result.Succeeded ? null : $"{result.ErrorCategory}/{result.DetailCode}: {result.ErrorMessage}"));
+                if (detailed || !result.Succeeded)
+                    steps.Add(new StepOutcome(stepId, translated.Action, result.Succeeded, sw.ElapsedMilliseconds,
+                        result.Succeeded ? null : $"{result.ErrorCategory}/{result.DetailCode}: {result.ErrorMessage}"));
 
                 if (!result.Succeeded)
                 {
-                    terminal = "Failed";
-                    category = result.ErrorCategory?.ToString() ?? "INTERNAL";
-                    message  = $"{stepId} ({translated.Action}) failed: {result.ErrorMessage} [{result.DetailCode}]";
                     _log.LogError("[{StepId}] FAILED {Category} {Detail}: {Message}",
                         stepId, result.ErrorCategory, result.DetailCode, result.ErrorMessage);
                     await CaptureFailureEvidenceAsync(page, lease.RunId, stepId).ConfigureAwait(false);
+                    if (flow.Caught(position, SecretMask.Apply(result.ErrorMessage ?? result.DetailCode ?? "failed"), out var why) is int caughtAt)
+                    {
+                        _log.LogWarning("[{StepId}] {Why}", stepId, why);
+                        position = caughtAt;
+                        continue;
+                    }
+                    terminal = "Failed";
+                    category = result.ErrorCategory?.ToString() ?? "INTERNAL";
+                    message  = $"{stepId} ({translated.Action}) failed: {result.ErrorMessage} [{result.DetailCode}]";
                     break;
                 }
 
                 StoreEvidence(translated.StoreAs, FileOutputs(translated.Action, result.Evidence), vars, outputs);
-                _log.LogInformation("[{StepId}] OK ({Ms} ms)", stepId, sw.ElapsedMilliseconds);
+                if (detailed) _log.LogInformation("[{StepId}] OK ({Ms} ms)", stepId, sw.ElapsedMilliseconds);
             }
         }
         catch (OperationCanceledException)
@@ -353,6 +429,122 @@ public sealed partial class BrowserRunEngine(
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Puts the values into a JSON body so a quote or backslash in a value cannot break it, and
+    /// writes the result into <paramref name="expanded"/>. Returns the problem when the body is
+    /// not valid JSON afterwards, else null.
+    /// </summary>
+    public static string? JsonSafeBody(
+        string template, IReadOnlyDictionary<string, string> vars, IReadOnlyList<string> secretValues,
+        Dictionary<string, string?> expanded)
+    {
+        var body = JsonBody.Expand(template, BodyToken(), m =>
+        {
+            if (m.Groups[2].Success) return secretValues[int.Parse(m.Groups[2].Value)];
+            var name = m.Groups[1].Value;
+            if (name.StartsWith("secret:", StringComparison.OrdinalIgnoreCase))
+                return System.Environment.GetEnvironmentVariable("TRACTO_SECRET_" + name["secret:".Length..].ToUpperInvariant());
+            return vars.TryGetValue(name, out var v) ? v : null;
+        });
+        expanded["body"] = body;
+        try { JsonBody.Check(body); return null; }
+        catch (JsonBodyException ex) { return ex.Message; }
+    }
+
+    /// <summary><c>http.get</c> / <c>http.post</c>: calls the API and hands back its reply as the step's evidence.</summary>
+    private async Task<ActionResult> HttpAsync(
+        string stepId, string action, IReadOnlyDictionary<string, string?> p, CancellationToken ct)
+    {
+        var r = await HttpStep.RunAsync(Http, action, p, ct).ConfigureAwait(false);
+        _log.LogInformation("[{StepId}] {Action} {Url} -> {Status}", stepId, action,
+            SecretMask.Apply(p.GetValueOrDefault("url")), r.StatusCode == 0 ? "no reply" : r.StatusCode.ToString());
+        var evidence = r.Outputs.ToDictionary(kv => kv.Key, kv => (object?)kv.Value);
+        if (r.Succeeded) return new ActionResult { Succeeded = true, Evidence = evidence };
+        if (ct.IsCancellationRequested) throw new OperationCanceledException(ct);
+        return new ActionResult
+        {
+            Succeeded = false,
+            ErrorCategory = r.ErrorCategory switch
+            {
+                "TIMEOUT" => ErrorCategory.TIMEOUT,
+                "CONFIGURATION" => ErrorCategory.VALIDATION,
+                _ => ErrorCategory.ENVIRONMENT,
+            },
+            DetailCode = r.StatusCode > 0 ? "HTTP_" + r.StatusCode : "HTTP_ERROR",
+            ErrorMessage = SecretMask.Apply(r.Error),
+            Evidence = evidence,
+        };
+    }
+
+    /// <summary>
+    /// Runs an if / elseif / else / endif marker and returns the position the loop continues
+    /// from (it then moves one on). A condition that cannot be checked sets <paramref name="error"/>.
+    /// </summary>
+    private int RunMarker(FlatStep step, string stepId, int position, FlowRunner flow,
+        Dictionary<string, string> vars, bool detailed, out string? error)
+    {
+        error = null;
+        var p = step.Parameters;
+        string Raw(string n) => p.TryGetValue(n, out var v) ? v ?? string.Empty : string.Empty;
+        try
+        {
+            var move = flow.Move(position, Raw, () =>
+            {
+                var view = vars.ToDictionary(kv => kv.Key, kv => (object?)kv.Value, StringComparer.OrdinalIgnoreCase);
+                return Condition.EvaluateAll(Raw, view);
+            });
+            // A loop's pass line (endwhile) is always logged, so later passes show one line each.
+            if (detailed || ControlFlow.Is(step.Action, ControlFlow.EndWhile))
+                _log.LogInformation("[{StepId}] {Log}", stepId, SecretMask.Apply(move.Log));
+            return move.Next;
+        }
+        catch (ControlFlowException ex)
+        {
+            error = SecretMask.Apply(ex.Message);
+            return position;
+        }
+    }
+
+    /// <summary>Whether a step holds a condition, so a loop's while can be its way out.</summary>
+    private static bool HasCondition(IReadOnlyDictionary<string, string?>? p) =>
+        p is not null && ((p.TryGetValue("left", out var l) && !string.IsNullOrWhiteSpace(l)) ||
+                          (p.TryGetValue("op", out var o) && !string.IsNullOrWhiteSpace(o)));
+
+    /// <summary>
+    /// <c>exists</c>: whether the target is on the page and visible, looking for up to
+    /// <c>waitMs</c>. Outputs <c>found</c> (true/false) and <c>count</c>; never fails because the
+    /// target is missing, so an <c>if</c> can act on the answer.
+    /// </summary>
+    public static async Task<ActionResult> ExistsAsync(
+        IPage page, TranslatedStep step, SelectorStrategy strategy, CancellationToken ct)
+    {
+        var deadline = DateTime.UtcNow + (step.Timeout ?? TimeSpan.Zero);
+        var visible = 0;
+        while (true)
+        {
+            // A missing element is a count of 0, not an error; anything Playwright does throw (a
+            // selector it cannot parse, a closed page) fails the step instead of reading as "not found".
+            var locator = await strategy.ResolveAsync(page, step.ListSelector!, ct).ConfigureAwait(false);
+            var count = await locator.CountAsync().ConfigureAwait(false);
+            visible = 0;
+            for (var i = 0; i < Math.Min(count, 50); i++)
+                if (await locator.Nth(i).IsVisibleAsync().ConfigureAwait(false)) visible++;
+            if (visible > 0 || DateTime.UtcNow >= deadline) break;
+            await Task.Delay(200, ct).ConfigureAwait(false);
+        }
+        return new ActionResult
+        {
+            Succeeded = true,
+            Evidence = new Dictionary<string, object?>
+            {
+                ["value"] = visible > 0 ? "true" : "false",
+                ["found"] = visible > 0 ? "true" : "false",
+                ["count"] = visible.ToString(System.Globalization.CultureInfo.InvariantCulture)
+            }
+        };
+    }
+
 
     /// <summary>Where <c>download</c> saves when a step names no folder: the first file root.</summary>
     private string? DownloadFolder => options.FileRootList.FirstOrDefault();
@@ -468,6 +660,7 @@ public sealed partial class BrowserRunEngine(
         vars["now.local"] = now.ToString("yyyy-MM-dd HH:mm:ss");
         vars["now.date"]  = now.ToString("yyyy-MM-dd");
         vars["now.time"]  = now.ToString("HH:mm:ss");
+        vars["now.stamp"] = now.ToString("yyyyMMdd-HHmmss");
     }
 
     private static Dictionary<string, string?> ExpandVariables(

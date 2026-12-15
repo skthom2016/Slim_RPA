@@ -210,6 +210,7 @@ tbody tr:hover td { background: #fafbff; }
 .b-LEASED    { background: #eff6ff; color: #1e40af; }
 .b-AVAILABLE { background: #d1fae5; color: #065f46; }
 .b-OFFLINE   { background: #f3f4f6; color: #374151; }
+.b-SKIPPED   { background: #f8fafc; color: #64748b; border: 1px dashed #cbd5e1; }
 .b-default   { background: #f3f4f6; color: #374151; }
 
 /* ── Buttons ──────────────────────────────────────────────────────────────── */
@@ -240,7 +241,7 @@ tbody tr:hover td { background: #fafbff; }
 .btn-sm { padding: 3px 10px; font-size: 12px; }
 
 /* ── Form controls ────────────────────────────────────────────────────────── */
-select, input[type="text"], input[type="number"] {
+select, input[type="text"], input[type="number"], input[type="time"], input[type="datetime-local"] {
     padding: 7px 10px;
     border: 1px solid var(--border);
     border-radius: 6px;
@@ -371,6 +372,10 @@ code {
     display: flex;
     flex-direction: column;
     gap: 14px;
+    /* A tall dialog never runs off the screen: it stops short of the edges and scrolls inside. */
+    max-width: 94vw;
+    max-height: 88vh;
+    overflow-y: auto;
 }
 .modal-title { font-size: 16px; font-weight: 600; }
 .modal-desc  { font-size: 13px; color: var(--text-muted); word-break: break-all; }
@@ -523,6 +528,21 @@ code {
 .sched-when { font-weight: 600; white-space: nowrap; }
 .sched-sub  { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
 .sched-cron { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+.sched-desc { min-width: 200px; }
+.form-row input[type="time"],
+.form-row input[type="datetime-local"] { width: 100%; box-sizing: border-box; }
+.inline-fields { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.form-row .inline-fields select { width: auto; flex: 1; }
+.form-row .inline-fields input[type="number"] { width: 70px; flex: none; }
+.day-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.form-row label.day-pick {
+    display: flex; align-items: center; gap: 5px; margin: 0; padding: 5px 10px;
+    border: 1px solid var(--border); border-radius: 6px; font-weight: 500; font-size: 13px; cursor: pointer;
+}
+.form-row label.day-pick:has(input:checked) { border-color: var(--accent); background: #eef4ff; }
+.sched-summary-row { padding: 10px 12px; border-radius: 6px; background: #f6f8fb; border: 1px solid var(--border); }
+.sched-summary { font-weight: 600; font-size: 13px; }
+.sched-summary-row .sched-sub { white-space: normal; margin-top: 4px; }
 
 
 /* ── Sign-in, secrets pages ───────────────────────────────────────────────── */
@@ -621,3 +641,16 @@ tr.group-row:hover { background: #f9fafb; }
 .script-item-meta { margin-top: 2px; font-size: 12px; color: #6b7280; font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
 .script-item-none { padding: 10px 12px; color: #6b7280; font-size: 13px; }
 .group-card { overflow: visible; }
+
+/* Unlock dialog: tighter spacing so the form fits better, the buttons stay in view. */
+#unlock-overlay .modal { width: 520px; gap: 10px; padding: 22px 24px; }
+#unlock-overlay .modal-note { margin-top: 0; }
+#unlock-overlay .modal-actions { position: sticky; bottom: -22px; background: #fff; padding: 12px 0 4px; }
+
+/* Segment loop run view */
+.loop-summary { margin: -4px 0 8px; font-size: 13px; color: var(--text-muted); }
+.loop-table td, .loop-table th { white-space: nowrap; }
+.loop-table .loop-error { white-space: normal; max-width: 420px; font-size: 12px; color: #991b1b; }
+.loop-pass-failed { background: #fff7f7; }
+.loop-none { color: #cbd5e1; }
+.seg-state { text-decoration: none; }

@@ -1,6 +1,6 @@
 # Browser recipes
 
-Created: 2026-11-06 | Last updated: 2026-11-27
+Created: 2026-11-06 | Last updated: 2026-12-15
 
 Worked patterns. Each says whether it has been run on a live worker (**verified**) or only
 checked against the runtime code (**not verified**).
@@ -255,11 +255,27 @@ When a step does fail, the host logs the page URL and title and saves a screensh
 
 ## 11. Repeating something
 
-There is no loop in a script. For each row of a sheet, write a child script for one item and let a
-main job start a sheet-service batch that runs it once per row: see `loops-and-conditions.md`,
-which has a verified child. To read many matches on one page, use `getTexts` and let whatever
-consumes the result split it. A page of fifty rows cannot be walked by a script; that is a limit,
-not a gap to work around. See `limits.md`.
+For each row of a sheet, use a step loop in the browser segment (**verified**,
+`tracto/demo/acme-loop/`): sign in once, then
+
+```
+while  maxIterations 1000
+  http.post  sheet-service /row/next            storeAs next
+  break      ${next.done} equals true
+  ...search ${next.Id}, getText the results...
+  http.post  sheet-service /update  row ${next.row}: values, Status Done
+finally
+  if ${loop.failed} equals true → /update Status Failed, Message ${loop.error}
+endwhile
+```
+
+Call `/row/reset` once before the `while`. Full rules: `loops-and-conditions.md`, "Step loop". When each
+row must be its own run, use the main-child batch instead (same file).
+
+To read many matches on one page, use `getTexts` and let whatever consumes the result split it.
+To walk the rows of a table one by one, a step loop can name the row by its pass number
+(`css: "table tbody tr:nth-child(${loop.index}) td:nth-child(2)"`) and `break` when an `exists`
+on that row finds nothing. **Not run**; check the selector on the real page first.
 
 ---
 

@@ -1,0 +1,203 @@
+{
+  "id": "sap-login-tables",
+  "name": "SAP Login And Tables",
+  "version": "1.0.0",
+  "params": {
+    "saplogonPath": "H:\\Program Files\\SAP\\FrontEnd\\SAPGUI\\saplogon.exe",
+    "table1": "T001"
+  },
+  "segments": [
+    {
+      "name": "Log on to SAP and open table T001",
+      "runtime": "desktop",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "app.launch",
+          "description": "Open SAP Logon (uses the open one if it is running)",
+          "parameters": {
+            "executable": "${param.saplogonPath}",
+            "attachIfRunning": "true"
+          }
+        },
+        {
+          "stepNumber": 2,
+          "action": "delay",
+          "description": "Wait for SAP Logon",
+          "parameters": {
+            "ms": "3000"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "action": "navigate",
+          "description": "Bring SAP Logon to the front",
+          "parameters": {
+            "window": "SAP Logon"
+          }
+        },
+        {
+          "stepNumber": 4,
+          "action": "delay",
+          "description": "Let the window settle",
+          "parameters": {
+            "ms": "1000"
+          }
+        },
+        {
+          "stepNumber": 5,
+          "action": "key",
+          "description": "Press Log On (Alt+L) for the selected system",
+          "parameters": {
+            "key": "%l",
+            "window": "SAP Logon"
+          }
+        },
+        {
+          "stepNumber": 6,
+          "action": "delay",
+          "description": "Wait for the sign-in screen",
+          "parameters": {
+            "ms": "6000"
+          }
+        },
+        {
+          "stepNumber": 7,
+          "action": "type",
+          "description": "User (the cursor starts in the User box)",
+          "parameters": {
+            "value": "${env:GP105_SAP_USERNAME}"
+          }
+        },
+        {
+          "stepNumber": 8,
+          "action": "key",
+          "description": "Move to Password",
+          "parameters": {
+            "key": "{TAB}"
+          }
+        },
+        {
+          "stepNumber": 9,
+          "action": "type",
+          "description": "Password",
+          "parameters": {
+            "value": "${env:GP105_SAP_PASSWORD}"
+          }
+        },
+        {
+          "stepNumber": 10,
+          "action": "key",
+          "description": "Back to User",
+          "parameters": {
+            "key": "+{TAB}"
+          }
+        },
+        {
+          "stepNumber": 11,
+          "action": "key",
+          "description": "Back to Client (its content is selected)",
+          "parameters": {
+            "key": "+{TAB}"
+          }
+        },
+        {
+          "stepNumber": 12,
+          "action": "type",
+          "description": "Client, replacing the pre-filled value",
+          "parameters": {
+            "value": "${env:GP105_SAP_CLIENT}"
+          }
+        },
+        {
+          "stepNumber": 13,
+          "action": "key",
+          "description": "Sign in",
+          "parameters": {
+            "key": "{ENTER}"
+          }
+        },
+        {
+          "stepNumber": 14,
+          "action": "delay",
+          "description": "Wait for SAP Easy Access",
+          "parameters": {
+            "ms": "9000"
+          }
+        },
+        {
+          "stepNumber": 15,
+          "action": "type",
+          "description": "Go to SE16N from the command field",
+          "parameters": {
+            "value": "SE16N"
+          }
+        },
+        {
+          "stepNumber": 16,
+          "action": "key",
+          "description": "Open SE16N",
+          "parameters": {
+            "key": "{ENTER}"
+          }
+        },
+        {
+          "stepNumber": 17,
+          "action": "delay",
+          "description": "Wait for the table screen",
+          "parameters": {
+            "ms": "5000"
+          }
+        },
+        {
+          "stepNumber": 18,
+          "action": "delay",
+          "description": "Extra wait so the Table box is ready to take typing",
+          "parameters": {
+            "ms": "2000"
+          }
+        },
+        {
+          "stepNumber": 19,
+          "action": "type",
+          "description": "First table",
+          "parameters": {
+            "value": "${param.table1}"
+          }
+        },
+        {
+          "stepNumber": 20,
+          "action": "key",
+          "description": "Confirm the table name",
+          "parameters": {
+            "key": "{ENTER}"
+          }
+        },
+        {
+          "stepNumber": 21,
+          "action": "delay",
+          "description": "Wait for the selection fields",
+          "parameters": {
+            "ms": "2500"
+          }
+        },
+        {
+          "stepNumber": 22,
+          "action": "key",
+          "description": "Execute (F8)",
+          "parameters": {
+            "key": "{F8}"
+          }
+        },
+        {
+          "stepNumber": 23,
+          "action": "delay",
+          "description": "Wait for the result list. Look at it on screen",
+          "parameters": {
+            "ms": "10000"
+          }
+        }
+      ]
+    }
+  ]
+}

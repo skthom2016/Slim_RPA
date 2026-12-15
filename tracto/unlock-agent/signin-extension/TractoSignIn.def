@@ -1,0 +1,4 @@
+LIBRARY TractoSignIn
+EXPORTS
+    DllGetClassObject   PRIVATE
+    DllCanUnloadNow     PRIVATE

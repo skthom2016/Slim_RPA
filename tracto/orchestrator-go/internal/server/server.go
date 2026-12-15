@@ -132,6 +132,16 @@ func NewRouter(database *sql.DB, logger *slog.Logger, cfg Config) http.Handler {
 	if v == nil {
 		v = vault.Locked()
 	}
+	// Unlocking a locked machine: the unlock service on the PC uses the worker token, the settings
+	// and history use a signed-in user with the permission "Unlock machines".
+	ulh := handlers.NewUnlockHandler(database, v)
+	r.Post("/workers/{workerId}/unlock/poll", ulh.Poll)
+	r.Post("/workers/{workerId}/unlock/{requestId}/result", ulh.Result)
+	r.Get("/admin/unlock/workers/{workerId}", sess.Require(auth.PermView, ulh.GetSettings))
+	r.Put("/admin/unlock/workers/{workerId}", sess.Require(auth.PermUnlock, ulh.PutSettings))
+	r.Post("/admin/unlock/workers/{workerId}/reset", sess.Require(auth.PermUnlock, ulh.Reset))
+	r.Get("/admin/unlock/requests", sess.Require(auth.PermView, ulh.ListRequests))
+
 	ch2 := handlers.NewCredentialHandler(database, v)
 	r.Get("/admin/credential-groups", sess.Require(auth.PermView, ch2.ListGroups))
 	r.Post("/admin/credential-groups", sess.Require(auth.PermGroups, ch2.CreateGroup))

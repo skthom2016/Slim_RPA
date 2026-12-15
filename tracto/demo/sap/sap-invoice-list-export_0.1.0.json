@@ -1,0 +1,511 @@
+{
+  "id": "sap-invoice-list-export",
+  "name": "SAP Invoice List Export",
+  "version": "0.1.0",
+  "params": {
+    "saplogonPath": "H:\\Program Files\\SAP\\FrontEnd\\SAPGUI\\saplogon.exe",
+    "tcode": "SE16N",
+    "table": "VBRK",
+    "billingType": "F2",
+    "exportFolder": "C:\\Users\\TNT\\Documents"
+  },
+  "segments": [
+    {
+      "name": "Log on to SAP, filter the billing documents and export them",
+      "runtime": "desktop",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "app.launch",
+          "description": "Open SAP Logon (uses the open one if it is running)",
+          "parameters": {
+            "executable": "${param.saplogonPath}",
+            "attachIfRunning": "true"
+          }
+        },
+        {
+          "stepNumber": 2,
+          "action": "window.wait",
+          "description": "Wait for SAP Logon",
+          "parameters": {
+            "window": "SAP Logon",
+            "timeoutMs": "30000"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "action": "key",
+          "description": "Press Log On (Alt+L) for the selected system",
+          "parameters": {
+            "key": "%l",
+            "window": "SAP Logon"
+          }
+        },
+        {
+          "stepNumber": 4,
+          "action": "delay",
+          "description": "Wait for the sign-in screen",
+          "parameters": {
+            "ms": "6000"
+          }
+        },
+        {
+          "stepNumber": 5,
+          "action": "type",
+          "description": "User (the cursor starts in the User box)",
+          "parameters": {
+            "value": "${env:GP105_SAP_USERNAME}"
+          }
+        },
+        {
+          "stepNumber": 6,
+          "action": "key",
+          "description": "Move to Password",
+          "parameters": {
+            "key": "{TAB}"
+          }
+        },
+        {
+          "stepNumber": 7,
+          "action": "type",
+          "description": "Password",
+          "parameters": {
+            "value": "${env:GP105_SAP_PASSWORD}"
+          }
+        },
+        {
+          "stepNumber": 8,
+          "action": "key",
+          "description": "Back to User",
+          "parameters": {
+            "key": "+{TAB}"
+          }
+        },
+        {
+          "stepNumber": 9,
+          "action": "key",
+          "description": "Back to Client (its content is selected)",
+          "parameters": {
+            "key": "+{TAB}"
+          }
+        },
+        {
+          "stepNumber": 10,
+          "action": "type",
+          "description": "Client, replacing the pre-filled value",
+          "parameters": {
+            "value": "${env:GP105_SAP_CLIENT}"
+          }
+        },
+        {
+          "stepNumber": 11,
+          "action": "key",
+          "description": "Sign in",
+          "parameters": {
+            "key": "{ENTER}"
+          }
+        },
+        {
+          "stepNumber": 12,
+          "action": "window.wait",
+          "description": "Stop the run if the logon did not reach SAP Easy Access",
+          "parameters": {
+            "window": "SAP Easy Access",
+            "timeoutMs": "60000"
+          }
+        },
+        {
+          "stepNumber": 13,
+          "action": "delay",
+          "description": "Let SAP Easy Access settle",
+          "parameters": {
+            "ms": "1000"
+          }
+        },
+        {
+          "stepNumber": 14,
+          "action": "key",
+          "description": "Put the cursor in the command field (Ctrl+/)",
+          "parameters": {
+            "key": "^/",
+            "window": "SAP Easy Access"
+          }
+        },
+        {
+          "stepNumber": 15,
+          "action": "type",
+          "description": "Go to SE16N (/n ends whatever transaction is open first)",
+          "parameters": {
+            "value": "/n${param.tcode}",
+            "window": "SAP Easy Access"
+          }
+        },
+        {
+          "stepNumber": 16,
+          "action": "key",
+          "description": "Open SE16N",
+          "parameters": {
+            "key": "{ENTER}",
+            "window": "SAP Easy Access"
+          }
+        },
+        {
+          "stepNumber": 17,
+          "action": "window.wait",
+          "description": "Stop the run if General Table Display does not open",
+          "parameters": {
+            "window": "General Table Display",
+            "timeoutMs": "30000"
+          }
+        },
+        {
+          "stepNumber": 18,
+          "action": "delay",
+          "description": "Let the Table box take typing",
+          "parameters": {
+            "ms": "1500"
+          }
+        },
+        {
+          "stepNumber": 19,
+          "action": "type",
+          "description": "Table name (the cursor starts in the Table box)",
+          "parameters": {
+            "value": "${param.table}",
+            "window": "General Table Display"
+          }
+        },
+        {
+          "stepNumber": 20,
+          "action": "key",
+          "description": "Execute (F8) straight from the Table box",
+          "parameters": {
+            "key": "{F8}",
+            "window": "General Table Display"
+          }
+        },
+        {
+          "stepNumber": 21,
+          "action": "window.wait",
+          "description": "Stop the run if the result list does not open",
+          "parameters": {
+            "window": "Display of Entries Found",
+            "timeoutMs": "120000"
+          }
+        },
+        {
+          "stepNumber": 22,
+          "action": "delay",
+          "description": "Let the grid finish drawing",
+          "parameters": {
+            "ms": "1500"
+          }
+        },
+        {
+          "stepNumber": 23,
+          "action": "key",
+          "description": "Five Tabs: Insert Column, its two buttons, the grid toolbar, then the first cell (Billing Doc.)",
+          "parameters": {
+            "key": "{TAB}{TAB}{TAB}{TAB}{TAB}",
+            "window": "Display of Entries Found"
+          }
+        },
+        {
+          "stepNumber": 24,
+          "action": "delay",
+          "description": "Let the grid take the focus",
+          "parameters": {
+            "ms": "800"
+          }
+        },
+        {
+          "stepNumber": 25,
+          "action": "key",
+          "description": "One cell right: Billing Type",
+          "parameters": {
+            "key": "{RIGHT}",
+            "window": "Display of Entries Found"
+          }
+        },
+        {
+          "stepNumber": 26,
+          "action": "key",
+          "description": "Open the cell menu (Shift+F10)",
+          "parameters": {
+            "key": "+{F10}",
+            "window": "Display of Entries Found"
+          }
+        },
+        {
+          "stepNumber": 27,
+          "action": "delay",
+          "description": "Wait for the menu",
+          "parameters": {
+            "ms": "800"
+          }
+        },
+        {
+          "stepNumber": 28,
+          "action": "key",
+          "description": "S highlights Set Filter... (the first entry starting with S)",
+          "parameters": {
+            "key": "s"
+          }
+        },
+        {
+          "stepNumber": 29,
+          "action": "key",
+          "description": "Choose Set Filter...",
+          "parameters": {
+            "key": "{ENTER}"
+          }
+        },
+        {
+          "stepNumber": 30,
+          "action": "window.wait",
+          "description": "Stop the run if Determine Values for Filter Criteria does not open",
+          "parameters": {
+            "window": "Determine Values for Filter Criteria",
+            "timeoutMs": "15000"
+          }
+        },
+        {
+          "stepNumber": 31,
+          "action": "key",
+          "description": "Select the pre-filled value",
+          "parameters": {
+            "key": "{HOME}+{END}",
+            "window": "Determine Values for Filter Criteria"
+          }
+        },
+        {
+          "stepNumber": 32,
+          "action": "type",
+          "description": "Billing type to keep",
+          "parameters": {
+            "value": "${param.billingType}",
+            "window": "Determine Values for Filter Criteria"
+          }
+        },
+        {
+          "stepNumber": 33,
+          "action": "key",
+          "description": "Apply the filter",
+          "parameters": {
+            "key": "{ENTER}",
+            "window": "Determine Values for Filter Criteria"
+          }
+        },
+        {
+          "stepNumber": 34,
+          "action": "delay",
+          "description": "The grid redraws with only the filtered rows",
+          "parameters": {
+            "ms": "2500"
+          }
+        },
+        {
+          "stepNumber": 35,
+          "action": "window.wait",
+          "description": "Back on the result list",
+          "parameters": {
+            "window": "Display of Entries Found",
+            "timeoutMs": "15000"
+          }
+        },
+        {
+          "stepNumber": 36,
+          "action": "key",
+          "description": "Open the cell menu again",
+          "parameters": {
+            "key": "+{F10}",
+            "window": "Display of Entries Found"
+          }
+        },
+        {
+          "stepNumber": 37,
+          "action": "delay",
+          "description": "Wait for the menu",
+          "parameters": {
+            "ms": "800"
+          }
+        },
+        {
+          "stepNumber": 38,
+          "action": "key",
+          "description": "S once: Set Filter...",
+          "parameters": {
+            "key": "s"
+          }
+        },
+        {
+          "stepNumber": 39,
+          "action": "key",
+          "description": "S twice: Spreadsheet...",
+          "parameters": {
+            "key": "s"
+          }
+        },
+        {
+          "stepNumber": 40,
+          "action": "key",
+          "description": "Choose Spreadsheet...",
+          "parameters": {
+            "key": "{ENTER}"
+          }
+        },
+        {
+          "stepNumber": 41,
+          "action": "window.wait",
+          "description": "Stop the run if Export as does not open",
+          "parameters": {
+            "window": "Export as",
+            "timeoutMs": "15000"
+          }
+        },
+        {
+          "stepNumber": 42,
+          "action": "key",
+          "description": "Export to... (Enter in the File name box)",
+          "parameters": {
+            "key": "{ENTER}",
+            "window": "Export as"
+          }
+        },
+        {
+          "stepNumber": 43,
+          "action": "window.wait",
+          "description": "Stop the run if the Windows Save As dialog does not open",
+          "parameters": {
+            "window": "Save As",
+            "timeoutMs": "15000"
+          }
+        },
+        {
+          "stepNumber": 44,
+          "action": "delay",
+          "description": "Let the File name box take the focus",
+          "parameters": {
+            "ms": "800"
+          }
+        },
+        {
+          "stepNumber": 45,
+          "action": "type",
+          "description": "Full path; replaces the selected name",
+          "parameters": {
+            "value": "${param.exportFolder}\\sap_invoice_list_${now.stamp}.xlsx",
+            "window": "Save As"
+          }
+        },
+        {
+          "stepNumber": 46,
+          "action": "key",
+          "description": "Save",
+          "parameters": {
+            "key": "{ENTER}",
+            "window": "Save As"
+          }
+        },
+        {
+          "stepNumber": 47,
+          "action": "window.wait",
+          "description": "Stop the run if the SAP GUI Security prompt (create the file) does not appear",
+          "parameters": {
+            "window": "SAP GUI Security",
+            "timeoutMs": "15000"
+          }
+        },
+        {
+          "stepNumber": 48,
+          "action": "key",
+          "description": "Allow (Alt+A); the file is written",
+          "parameters": {
+            "key": "%a",
+            "window": "SAP GUI Security"
+          }
+        },
+        {
+          "stepNumber": 49,
+          "action": "delay",
+          "description": "Let the first prompt close",
+          "parameters": {
+            "ms": "2500"
+          }
+        },
+        {
+          "stepNumber": 50,
+          "action": "window.wait",
+          "description": "Stop the run if the second SAP GUI Security prompt (open the file) does not appear",
+          "parameters": {
+            "window": "SAP GUI Security",
+            "timeoutMs": "15000"
+          }
+        },
+        {
+          "stepNumber": 51,
+          "action": "key",
+          "description": "Deny (Alt+D); the file is not opened in Excel",
+          "parameters": {
+            "key": "%d",
+            "window": "SAP GUI Security"
+          }
+        },
+        {
+          "stepNumber": 52,
+          "action": "window.wait",
+          "description": "Stop the run if Information (Application cannot be started automatically) does not appear",
+          "parameters": {
+            "window": "Information",
+            "timeoutMs": "15000"
+          }
+        },
+        {
+          "stepNumber": 53,
+          "action": "key",
+          "description": "Close Information",
+          "parameters": {
+            "key": "{ENTER}",
+            "window": "Information"
+          }
+        },
+        {
+          "stepNumber": 54,
+          "action": "window.wait",
+          "description": "Back on the result list",
+          "parameters": {
+            "window": "Display of Entries Found",
+            "timeoutMs": "15000"
+          }
+        },
+        {
+          "stepNumber": 55,
+          "action": "key",
+          "description": "Command field",
+          "parameters": {
+            "key": "^/",
+            "window": "Display of Entries Found"
+          }
+        },
+        {
+          "stepNumber": 56,
+          "action": "type",
+          "description": "Log off and close the session",
+          "parameters": {
+            "value": "/nex",
+            "window": "Display of Entries Found"
+          }
+        },
+        {
+          "stepNumber": 57,
+          "action": "key",
+          "description": "Log off",
+          "parameters": {
+            "key": "{ENTER}",
+            "window": "Display of Entries Found"
+          }
+        }
+      ]
+    }
+  ]
+}

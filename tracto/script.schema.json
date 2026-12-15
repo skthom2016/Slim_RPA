@@ -187,6 +187,137 @@
         "firstLine"
       ]
     },
+    "action_window_wait": {
+      "description": "window.wait action: waits until a visible window whose title contains 'window' is open, brings it to the front, and fails the run when it does not appear within timeoutMs (default 30000, at most 300000)",
+      "required_params": [
+        "window"
+      ],
+      "optional_params": [
+        "timeoutMs",
+        "activate",
+        "storeAs"
+      ],
+      "outputs": [
+        "windowTitle",
+        "waitedMs"
+      ]
+    },
+    "action_window_exists": {
+      "description": "window.exists action: stores found=true/false (and title) for a window whose title contains 'window'; waits up to waitMs (default 0). Never fails when the window is absent",
+      "required_params": [
+        "window"
+      ],
+      "optional_params": [
+        "waitMs",
+        "storeAs"
+      ],
+      "outputs": [
+        "found",
+        "title"
+      ]
+    },
+    "action_file_exists": {
+      "description": "file.exists action: stores found=true/false, kind (file/folder) and sizeBytes for a file or folder at 'path'; type limits it to any (default), file or folder; waits up to waitMs (default 0). Never fails when the path is absent",
+      "required_params": [
+        "path"
+      ],
+      "optional_params": [
+        "type",
+        "waitMs",
+        "storeAs"
+      ],
+      "outputs": [
+        "found",
+        "kind",
+        "sizeBytes"
+      ]
+    },
+    "action_if": {
+      "description": "if marker (desktop, browser and terminal segments): runs the steps up to its elseif, else or endif when the condition holds. Conditions: left, op, right, then left2/op2/right2 ... up to left9; match combines them (all, the default, or any). op: equals, notEquals, contains, startsWith, endsWith, isEmpty, notEmpty, gt, gte, lt, lte. ignoreCase: true/false for all. A reference that is not set fails the step",
+      "required_params": [
+        "left",
+        "op"
+      ],
+      "optional_params": [
+        "right",
+        "ignoreCase",
+        "match",
+        "left2",
+        "op2",
+        "right2",
+        "left3",
+        "op3",
+        "right3",
+        "left4",
+        "op4",
+        "right4",
+        "left5",
+        "op5",
+        "right5",
+        "left6",
+        "op6",
+        "right6",
+        "left7",
+        "op7",
+        "right7",
+        "left8",
+        "op8",
+        "right8",
+        "left9",
+        "op9",
+        "right9"
+      ],
+      "outputs": []
+    },
+    "action_elseif": {
+      "description": "elseif marker: checked only when every if and elseif above it in the same block did not hold; takes the same conditions as if",
+      "required_params": [
+        "left",
+        "op"
+      ],
+      "optional_params": [
+        "right",
+        "ignoreCase",
+        "match",
+        "left2",
+        "op2",
+        "right2",
+        "left3",
+        "op3",
+        "right3",
+        "left4",
+        "op4",
+        "right4",
+        "left5",
+        "op5",
+        "right5",
+        "left6",
+        "op6",
+        "right6",
+        "left7",
+        "op7",
+        "right7",
+        "left8",
+        "op8",
+        "right8",
+        "left9",
+        "op9",
+        "right9"
+      ],
+      "outputs": []
+    },
+    "action_else": {
+      "description": "else marker: the steps up to endif run when the if condition does not hold",
+      "required_params": [],
+      "optional_params": [],
+      "outputs": []
+    },
+    "action_endif": {
+      "description": "endif marker: closes an if block",
+      "required_params": [],
+      "optional_params": [],
+      "outputs": []
+    },
     "segmentStep": {
       "type": "object",
       "required": [
@@ -242,6 +373,18 @@
             "notepad.type",
             "file.saveAs",
             "clipboard.get",
+            "window.wait",
+            "window.exists",
+            "file.exists",
+            "if",
+            "elseif",
+            "else",
+            "endif",
+            "while",
+            "endwhile",
+            "break",
+            "continue",
+            "finally",
             "file.read"
           ]
         }
@@ -280,6 +423,55 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$",
           "description": "Browser segments only. Name of a browser profile folder on the worker, so sites signed into earlier stay signed in. Omit for a throwaway browser with nothing signed in."
+        },
+        "when": {
+          "type": "object",
+          "description": "Optional condition. The Orchestrator checks it just before it would queue this segment; when it does not hold the segment is SKIPPED and the next one is checked. Same keys as an if step (left, op, right, left2 ... right9, match, ignoreCase). Reads ${param.<name>} values only (job params and earlier segments' outputs); a value that is not set fails the run.",
+          "required": [
+            "left",
+            "op"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "match": {
+              "type": "string",
+              "enum": [
+                "all",
+                "any"
+              ]
+            },
+            "ignoreCase": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          "patternProperties": {
+            "^left[2-9]?$": {
+              "type": "string"
+            },
+            "^op[2-9]?$": {
+              "type": "string",
+              "enum": [
+                "equals",
+                "notEquals",
+                "contains",
+                "startsWith",
+                "endsWith",
+                "isEmpty",
+                "notEmpty",
+                "gt",
+                "gte",
+                "lt",
+                "lte"
+              ]
+            },
+            "^right[2-9]?$": {
+              "type": "string"
+            }
+          }
         },
         "steps": {
           "type": "array",
@@ -394,6 +586,18 @@
                   "notepad.type",
                   "file.saveAs",
                   "clipboard.get",
+                  "window.wait",
+                  "window.exists",
+                  "file.exists",
+                  "if",
+                  "elseif",
+                  "else",
+                  "endif",
+                  "while",
+                  "endwhile",
+                  "break",
+                  "continue",
+                  "finally",
                   "file.read"
                 ],
                 "description": "Action handler name"
@@ -448,6 +652,135 @@
               "boolean",
               "null"
             ]
+          }
+        },
+        "loops": {
+          "type": "array",
+          "description": "Segment loops. Each repeats the segments from..to (segment numbers counted from 1, or segment names), one pass per item, until breakWhen holds. Loops may not overlap or nest. In the loop's segments ${param.loop.index}, ${param.loop.failed} and ${param.loop.error} are set. See docs/loop-design.md.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "from",
+              "to",
+              "breakWhen"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Shown in the run view and the log"
+              },
+              "from": {
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "description": "First segment of the loop: its number counted from 1, or its name",
+                "minLength": 1
+              },
+              "to": {
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "description": "Last segment of the loop: its number counted from 1, or its name",
+                "minLength": 1
+              },
+              "breakWhen": {
+                "type": "object",
+                "description": "The loop ends when this holds, checked after the checkAfter segment succeeds. Same keys as when; reads ${param.<name>} only.",
+                "required": [
+                  "left",
+                  "op"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "match": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "any"
+                    ]
+                  },
+                  "ignoreCase": {
+                    "type": "string",
+                    "enum": [
+                      "true",
+                      "false"
+                    ]
+                  }
+                },
+                "patternProperties": {
+                  "^left[2-9]?$": {
+                    "type": "string"
+                  },
+                  "^op[2-9]?$": {
+                    "type": "string",
+                    "enum": [
+                      "equals",
+                      "notEquals",
+                      "contains",
+                      "startsWith",
+                      "endsWith",
+                      "isEmpty",
+                      "notEmpty",
+                      "gt",
+                      "gte",
+                      "lt",
+                      "lte"
+                    ]
+                  },
+                  "^right[2-9]?$": {
+                    "type": "string"
+                  }
+                }
+              },
+              "checkAfter": {
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "description": "The segment after which breakWhen is checked (number or name). Default: from",
+                "minLength": 1
+              },
+              "finallyFrom": {
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "description": "Segments from here to 'to' run at the end of every pass, also after a failed segment (number or name)",
+                "minLength": 1
+              },
+              "onError": {
+                "type": "string",
+                "enum": [
+                  "continue",
+                  "stop"
+                ],
+                "description": "continue (default): a failed segment ends only its pass. stop: it fails the run"
+              },
+              "maxIterations": {
+                "type": [
+                  "integer",
+                  "string"
+                ],
+                "pattern": "^[0-9]+$",
+                "description": "After this many passes the run fails with LOOP_LIMIT. Default 100000"
+              },
+              "timeoutMinutes": {
+                "type": [
+                  "number",
+                  "string"
+                ],
+                "description": "After this long the run fails with LOOP_TIMEOUT"
+              },
+              "item": {
+                "type": "string",
+                "description": "Text such as \"invoice ${param.next.Id}\", filled in after checkAfter each pass and shown in the run view. Reads ${param.<name>} only."
+              }
+            }
           }
         },
         "segments": {

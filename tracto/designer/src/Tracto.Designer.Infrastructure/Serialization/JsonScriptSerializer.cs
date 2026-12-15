@@ -58,11 +58,19 @@ public sealed class JsonScriptSerializer : IScriptSerializer
                     seg.Mode = modeEl.GetString()?.ToLowerInvariant() ?? "";
                 if (segEl.TryGetProperty("profile", out var profileEl) && profileEl.ValueKind == JsonValueKind.String)
                     seg.Profile = profileEl.GetString() ?? "";
+                if (segEl.TryGetProperty("when", out var whenEl) && whenEl.ValueKind == JsonValueKind.Object)
+                    seg.When = whenEl.EnumerateObject().ToDictionary(
+                        p => p.Name,
+                        p => p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString() : p.Value.GetRawText());
                 if (segEl.TryGetProperty("steps", out var segSteps) && segSteps.ValueKind == JsonValueKind.Array)
                     foreach (var stepEl in segSteps.EnumerateArray())
                         seg.Steps.Add(ReadStep(stepEl));
                 s.Segments.Add(seg);
             }
+            if (doc.TryGetProperty("loops", out var loopsEl) && loopsEl.ValueKind == JsonValueKind.Array)
+                foreach (var loopEl in loopsEl.EnumerateArray())
+                    if (loopEl.ValueKind == JsonValueKind.Object)
+                        s.Loops.Add(ReadLoop(loopEl, s.Segments));
             return s;
         }
 
@@ -73,6 +81,43 @@ public sealed class JsonScriptSerializer : IScriptSerializer
                 s.Steps.Add(ReadStep(stepEl));
         }
         return s;
+    }
+
+    // A segment named by its number counted from 1 or by its name; null when neither matches.
+    private static ScriptSegment? SegmentRef(JsonElement el, IList<ScriptSegment> segments)
+    {
+        var text = el.ValueKind == JsonValueKind.String ? el.GetString() ?? "" : el.GetRawText();
+        if (int.TryParse(text.Trim(), out var n))
+            return n >= 1 && n <= segments.Count ? segments[n - 1] : null;
+        var hits = segments.Where(g => string.Equals(g.Name.Trim(), text.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+        return hits.Count == 1 ? hits[0] : null;
+    }
+
+    private static SegmentLoop ReadLoop(JsonElement el, IList<ScriptSegment> segments)
+    {
+        static string Text(JsonElement v) => v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : v.GetRawText();
+        var loop = new SegmentLoop();
+        foreach (var p in el.EnumerateObject())
+        {
+            switch (p.Name)
+            {
+                case "name":           loop.Name = Text(p.Value); break;
+                case "from":           loop.From = SegmentRef(p.Value, segments); break;
+                case "to":             loop.To = SegmentRef(p.Value, segments); break;
+                case "checkAfter":     loop.CheckAfter = SegmentRef(p.Value, segments); break;
+                case "finallyFrom":    loop.FinallyFrom = SegmentRef(p.Value, segments); break;
+                case "onError":        loop.OnError = Text(p.Value); break;
+                case "maxIterations":  loop.MaxIterations = Text(p.Value); break;
+                case "timeoutMinutes": loop.TimeoutMinutes = Text(p.Value); break;
+                case "item":           loop.Item = Text(p.Value); break;
+                case "breakWhen" when p.Value.ValueKind == JsonValueKind.Object:
+                    loop.BreakWhen = p.Value.EnumerateObject().ToDictionary(
+                        w => w.Name, w => (string?)(w.Value.ValueKind == JsonValueKind.String ? w.Value.GetString() : w.Value.GetRawText()));
+                    break;
+                default:               loop.Extra[p.Name] = p.Value.GetRawText(); break;
+            }
+        }
+        return loop;
     }
 
     private static ScriptStep ReadStep(JsonElement stepEl)

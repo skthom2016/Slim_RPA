@@ -51,6 +51,12 @@ public sealed class Script : INotifyPropertyChanged
     /// <summary>Default parameters, read by steps as ${param.name}. Used by segmented scripts.</summary>
     public Dictionary<string, string> Params { get; set; } = [];
 
+    /// <summary>
+    /// The segmented script's segment loops. Each repeats a range of segments until its break
+    /// condition holds; see <see cref="SegmentLoop"/>.
+    /// </summary>
+    public System.Collections.ObjectModel.ObservableCollection<SegmentLoop> Loops { get; } = [];
+
     public bool IsSegmented => Segments.Count > 0;
 
     /// <summary>"segmented" for a segmented script, otherwise the TargetRuntime.</summary>

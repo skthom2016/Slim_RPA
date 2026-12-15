@@ -11,17 +11,17 @@ namespace Tracto.TerminalRuntime.Application;
 /// The outcome of a reconciliation probe for a run that experienced a lease
 /// expiry (e.g. after an Orchestrator restart or network partition).
 /// </summary>
+/// <param name="Entry">The run's journal entry.</param>
+/// <param name="ShouldReplay">
+/// True only when the last active command step was <see cref="IdempotencyClass.Idempotent"/>
+/// and the run has not yet reached a terminal state.
+///
+/// When false the Orchestrator must NOT replay the command; it should
+/// instead surface the run to a human operator with <c>needsAttention=true</c>
+/// (CEC v1.0.1 invariants #2 and #3).
+/// </param>
 public sealed record ReconcileRunResult(
     RunJournalEntry Entry,
-
-    /// <summary>
-    /// True only when the last active command step was <see cref="IdempotencyClass.Idempotent"/>
-    /// and the run has not yet reached a terminal state.
-    ///
-    /// When false the Orchestrator must NOT replay the command; it should
-    /// instead surface the run to a human operator with <c>needsAttention=true</c>
-    /// (CEC v1.0.1 invariants #2 and #3).
-    /// </summary>
     bool ShouldReplay);
 
 // ---------------------------------------------------------------------------

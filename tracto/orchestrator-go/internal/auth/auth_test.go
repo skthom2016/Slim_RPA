@@ -46,8 +46,8 @@ func TestRolesHoldExactlyTheirPermissions(t *testing.T) {
 	want := map[string][]string{
 		RoleViewer:          {PermView},
 		RoleOperator:        {PermView, PermReveal},
-		RoleCredentialAdmin: {PermView, PermReveal, PermEdit, PermGroups, PermSettings},
-		RoleAdministrator:   {PermView, PermReveal, PermEdit, PermGroups, PermSettings, PermUsers},
+		RoleCredentialAdmin: {PermView, PermReveal, PermEdit, PermGroups, PermSettings, PermUnlock},
+		RoleAdministrator:   {PermView, PermReveal, PermEdit, PermGroups, PermSettings, PermUsers, PermUnlock},
 	}
 	for role, perms := range want {
 		p := &Principal{Role: role}

@@ -10,6 +10,12 @@ public sealed class TerminalHostOptions
     public string OrchestratorUrl { get; set; } = "http://localhost:5080";
     public string WorkerId { get; set; } = "terminal-runtime-001";
     public int PollIntervalMs { get; set; } = 5_000;
+
+    /// <summary>
+    /// How long the Orchestrator may hold a pull open until a job is queued, so a job starts within
+    /// a moment instead of at the next poll. 0 asks every <see cref="PollIntervalMs"/> instead.
+    /// </summary>
+    public int PullWaitMs { get; set; } = 20_000;
     public int HeartbeatIntervalMs { get; set; } = 15_000;
 
     /// <summary>The longest a whole run may take before it is stopped as timed out.</summary>

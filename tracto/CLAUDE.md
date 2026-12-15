@@ -2,7 +2,7 @@
 
 This file gives Claude Code everything it needs to generate, validate, and upload Tracto scripts on any machine.
 
-To create, edit, clean or validate a desktop script, use the `tracto-desktop-rpa` skill (`.claude/skills/tracto-desktop-rpa/` at the repository root). It documents every action, recipe and limit, and ships a validator. For a terminal segment (PowerShell, cmd, bash commands) use the `tracto-terminal-rpa` skill, and for a browser segment the `tracto-browser-rpa` skill.
+To create, edit, clean or validate a desktop script, use the `tracto-desktop-rpa` skill (`.claude/skills/tracto-desktop-rpa/` at the repository root). It documents every action, recipe and limit, and ships a validator. For a terminal segment (PowerShell, cmd, bash commands) use the `tracto-terminal-rpa` skill, and for a browser segment the `tracto-browser-rpa` skill. For an SAP process (SAP GUI, T-codes, exporting SAP lists) use the `tracto-sap-rpa` skill together with those; the guide for people is `docs/SAP/`.
 
 ---
 
@@ -65,11 +65,19 @@ A job that spans runtimes (for example read text in Notepad, then search it in a
 - `params` are default values, overridden by the `params` of `POST /jobs`. Read them in any segment as `${param.name}`.
 - A `storeAs` output of one segment reaches later segments as `${param.<storeAs>.<field>}`. Outputs flow forward only.
 - Segments run in order, each when the previous one succeeded; a failed or cancelled segment ends the run.
+- `loops` at the top of a segmented script repeats segments `from`..`to` (by number from 1 or by
+  segment name) until `breakWhen` holds (keys of `when`, `${param...}` only, required). Optional
+  `checkAfter`, `finallyFrom`, `onError` (`continue`/`stop`), `item` (shown per pass in the run
+  view), `maxIterations`, `timeoutMinutes`. Its segments read
+  `${param.loop.index}`, `${param.loop.failed}`, `${param.loop.error}`. See `docs/loop-design.md`.
+- A segment may have a `when` (the keys of `if`: `left`, `op`, `right`, `left2` ... `right9`, `match`, `ignoreCase`); it reads `${param.<name>}` only. The Orchestrator checks it before queueing the segment and marks the segment `SKIPPED` when it does not hold. Example: `demo/role-flow/`.
 - A browser segment may add `"mode"` (`headed`/`headless`) and `"profile"`. A profile is a named
   browser folder on the worker that keeps cookies, so a site signed into once stays signed in;
   sign it in with `dotnet run -- --login <profile>`. Without a profile every run gets a fresh
   browser with nothing signed in. Both apply to browser segments only.
 - Browser segments use the flat browser format; see `browser-runtime/README.md`.
+- Desktop, browser and terminal segments can all call an API with `http.get` / `http.post`; a
+  value put into a JSON body is escaped, and a body that is not valid JSON fails the step.
 - Terminal segments use `shell.run` steps (`shell`, `command`, `workingDir`, `okExitCodes`,
   `storeAs`); see `terminal-runtime/README.md`. In a terminal step `${env:GP100_X}` is given to
   the command as an environment variable, never written into the command text.
@@ -101,12 +109,17 @@ All parameter values are **strings** (the runtime casts to int/bool internally).
 | `navigate` | `window` | — | `windowHandle` |
 | `focus` | — | `window`, `target` | `windowHandle` |
 | `app.launch` | `executable` | `args`, `timeoutMs`, `attachIfRunning` | `processId`, `windowTitle` |
-| `http.get` | `url` | `timeoutMs`, `storeAs` | `statusCode`, `body`, `json` |
+| `http.get` | `url` | `timeoutMs`, `storeAs` | `statusCode`, `body`, `json`, plus top-level fields of a JSON reply |
 | `http.post` | `url` | `body`, `contentType`, `timeoutMs`, `storeAs` | `statusCode`, `body`, `json`, plus top-level fields of a JSON reply |
 | `notepad.type` | `text` | `windowTitle` | `charactersTyped` |
 | `file.saveAs` | `filePath` | `windowTitle`, `overwrite`, `saveAsShortcut` | `savedPath`, `fileSizeBytes` |
 | `file.read` | `path` | `maxChars` | `text`, `firstLine`, `lineCount` |
 | `clipboard.get` | — | — | `text`, `firstLine` |
+| `window.wait` | `window` | `timeoutMs`, `activate` | `windowTitle`, `waitedMs`; fails the run if the window does not open |
+| `window.exists` | `window` | `waitMs` | `found` (`true`/`false`), `title`; never fails |
+| `file.exists` | `path` | `type` (`any`/`file`/`folder`), `waitMs` | `found` (`true`/`false`), `kind`, `sizeBytes`; never fails |
+| `if` / `elseif` / `else` / `endif` | `if`, `elseif`: `left`, `op` | `right`, `ignoreCase`, `left2`…`right9`, `match` (`all`/`any`) | — (block markers in desktop, browser and terminal segments; see `docs/action-catalog.md`) |
+| `while` / `break` / `continue` / `finally` / `endwhile` | — (a loop needs a condition on `while` or a `break`) | condition keys of `if`; `while`: `maxIterations`, `timeoutMinutes`, `onError` (`continue`/`stop`) | `${loop.index}`, `${loop.failed}`, `${loop.error}` inside the loop (see `docs/loop-design.md`) |
 
 Full details with examples: `tracto/docs/action-catalog.md`
 
@@ -129,6 +142,7 @@ Use `storeAs` on a step to expose its outputs as `${storeAs.field}` in later ste
 - `${now.local}` — local datetime
 - `${now.date}` — local date only
 - `${now.time}` — local time only
+- `${now.stamp}` — local date and time for file names (`20261026-143000`)
 
 ---
 

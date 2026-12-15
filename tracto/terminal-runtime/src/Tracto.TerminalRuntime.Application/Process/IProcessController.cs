@@ -20,7 +20,7 @@ namespace Tracto.TerminalRuntime.Application.Process;
 ///   </item>
 ///   <item>
 ///     <see cref="CancelAsync"/> forcibly terminates the full owned process tree,
-///     waits up to <paramref name="processTreeCleanupMs"/> for all PIDs to exit,
+///     waits up to <c>processTreeCleanupMs</c> for all PIDs to exit,
 ///     force-kills any survivors, and returns <see cref="ProcessOutcome.Cancelled"/>.
 ///   </item>
 /// </list>

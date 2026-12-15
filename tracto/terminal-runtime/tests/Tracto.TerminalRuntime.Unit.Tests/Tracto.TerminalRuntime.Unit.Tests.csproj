@@ -26,4 +26,7 @@
     <ProjectReference Include="..\..\src\Tracto.TerminalRuntime.Infrastructure\Tracto.TerminalRuntime.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="..\..\..\shared\net\ResultDelivery.cs" Link="Net\ResultDelivery.cs" />
+  </ItemGroup>
 </Project>

@@ -154,6 +154,8 @@ func NewWithProcess(pm *process.Manager) http.Handler {
 	mux.HandleFunc("POST /update", update)
 	mux.HandleFunc("POST /apply", apply)
 	mux.HandleFunc("POST /cell", cell)
+	mux.HandleFunc("POST /row/next", rowNext)
+	mux.HandleFunc("POST /row/reset", rowReset)
 	return mux
 }
 

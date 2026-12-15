@@ -1,5 +1,7 @@
 # sheet-service
 
+Created: 2026-11-02 | Last updated: 2026-12-15
+
 Stateless Go service that reads and writes spreadsheet rows in bounded batches. Sources sit behind one interface (`internal/sheet.Source`), so the engine and API work the same for every source.
 
 Run: `go run .` (port `5090`). Test: `go test ./...`.
@@ -83,11 +85,22 @@ The older single-cell form (`"updates": [ { "row": 32, "column": "Bot_Status", "
 
 The response is `{"row": 2, "column": "InvoiceNumber", "value": "349236", "found": true}`. An unknown column is a `400`. An empty cell returns `"value": ""` and `"found": false`, unless `required` is true, in which case it is a `422`, so a flow that cannot continue without the value stops instead of carrying on.
 
+`POST /row/next` hands out the next row to work on, for a loop inside a script. It returns the first row whose status column is empty or holds none of `doneValues` and is not `working`, and in the same call writes `working` into that row's status:
+
+```json
+{ "source": { "path": "C:/data/invoices.xlsx", "sheet": "Invoices" },
+  "status": { "column": "Status", "doneValues": ["Done", "Failed"], "working": "Working" } }
+```
+
+`status` may be left out; the values above are the defaults. The reply is flat: `{"done": false, "row": 5, "Id": "349236", "Customer": "...", "Status": "Working"}`, one field per header, so a script reads `${next.Id}` and writes back with `/update` using `${next.row}`. When no row is left the reply is `{"done": true}`. A column named `done` or `row` is not in the reply. A handed-out row is never handed out again until its status changes, so a row whose work failed is not retried in the same run, and two loops on the same sheet never get the same row.
+
+`POST /row/reset` (same body) clears `working` from every row and answers `{"reset": 3}`. Call it once before a loop starts, so rows left `Working` by a run that stopped are handed out again. An unknown status column is a `400` on both routes. Keep the workbook closed in Excel while a loop runs.
+
 `GET /health` returns `{"status":"ok"}`.
 
 ## Running a child job for each row (`/process`)
 
-A Tracto script runs in a straight line and has no loop, so repetition lives here: for each pending row of a sheet this service queues a child job on the Orchestrator, waits for it, and writes what it returned back into that row. The service knows nothing about any particular site; the request says which column feeds which child parameter and which child output fills which column.
+This is the main-child way to repeat (a script can also loop itself with `/row/next`, above): for each pending row of a sheet this service queues a child job on the Orchestrator, waits for it, and writes what it returned back into that row. The service knows nothing about any particular site; the request says which column feeds which child parameter and which child output fills which column.
 
 `POST /process/start` begins a batch and replies at once, so whatever started it (usually a short main job) can end without waiting:
 

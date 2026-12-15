@@ -7,6 +7,8 @@ using Microsoft.Extensions.Logging;
 using Tracto.Contract.Models;
 using Tracto.Contract.Models.Execution;
 using Tracto.Desktop.Actions;
+using Tracto.Flow;
+using Tracto.Http;
 using Tracto.Desktop.Protocol;
 
 namespace Tracto.Desktop.Host;
@@ -26,6 +28,9 @@ internal sealed class ScriptExecutionEngine
     // and potential camelCase variants.
     private static readonly JsonSerializerOptions _jsonOpts =
         new(JsonSerializerDefaults.Web) { PropertyNameCaseInsensitive = true };
+
+    /// <summary>A variable reference, or the stand-in a variable value holds while the others are expanded.</summary>
+    private static readonly Regex BodyToken = new("\\$\\{([^}]+)\\}|\uE000([0-9]+)\uE001", RegexOptions.Compiled);
 
     // Expands ${varName} placeholders in string parameter values using the shared run variables.
     private static Dictionary<string, object?> ExpandVars(
@@ -159,6 +164,7 @@ internal sealed class ScriptExecutionEngine
             ["now.local"] = DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss"),
             ["now.date"]  = DateTimeOffset.Now.ToString("yyyy-MM-dd"),
             ["now.time"]  = DateTimeOffset.Now.ToString("HH:mm:ss"),
+            ["now.stamp"] = DateTimeOffset.Now.ToString("yyyyMMdd-HHmmss"),
         };
         foreach (var (name, value) in parameters)
             runVars["param." + name] = value;
@@ -240,13 +246,53 @@ internal sealed class ScriptExecutionEngine
         IReadOnlyDictionary<string, string> paramVars,
         CancellationToken ct)
     {
-        foreach (var step in envelope.Script.Steps)
+        var script = envelope.Script.Steps;
+
+        // Blocks are paired before the first step, so a script whose if/else/endif do not
+        // match fails before it touches the screen.
+        BlockPlan plan;
+        try
         {
+            plan = ControlFlow.Plan(script.Select(s => (s.StepNumber, s.Action ?? string.Empty)).ToList(),
+                i => HasCondition(script[i].Parameters));
+        }
+        catch (ControlFlowException ex)
+        {
+            var now = DateTimeOffset.UtcNow;
+            steps.Add(new StepResult("blocks", StepState.Failed, now, now, 0,
+                ErrorCategory: ErrorCategory.Validation, ErrorDetail: ex.Message));
+            _log.LogError("Run stopped before its first step: {Message}", ex.Message);
+            return (RunState.Failed, steps);
+        }
+        var flow = new FlowRunner(plan, FlowVars.Over(runVars, v => (object?)v));
+
+        for (var position = 0; position < script.Count; position++)
+        {
+            ct.ThrowIfCancellationRequested();
+            var step      = script[position];
             var stepId    = $"step.{step.StepNumber}";
             var startedAt = DateTimeOffset.UtcNow;
+            // Inside a loop only the first passes are logged step by step; a failure always is.
+            var detailed  = flow.Detailed(position);
 
-            _log.LogInformation("[{StepId}] action={Action}  {Desc}",
-                stepId, step.Action, step.Description ?? string.Empty);
+            if (detailed)
+                _log.LogInformation("[{StepId}] action={Action}  {Desc}",
+                    stepId, step.Action, step.Description ?? string.Empty);
+
+            if (ControlFlow.IsMarker(step.Action))
+            {
+                var (next, failure) = RunMarker(step, position, flow, runVars, steps, stepId, startedAt, detailed);
+                if (failure is not null)
+                {
+                    var caught = flow.Caught(position, failure, out var why);
+                    if (caught is null) return (RunState.Failed, steps);
+                    _log.LogWarning("[{StepId}] {Why}", stepId, why);
+                    position = caught.Value;
+                    continue;
+                }
+                position = next;
+                continue;
+            }
 
             // Convert string-valued Parameters, then expand ${varName} placeholders.
             var rawInputs = (step.Parameters ?? new Dictionary<string, string?>())
@@ -261,14 +307,30 @@ internal sealed class ScriptExecutionEngine
                 var forExpansion = secrets.IsEmpty ? rawInputs : secrets.Protect(rawInputs, paramVars, secretValues);
                 inputs = ExpandVars(forExpansion, runVars);
                 RunSecrets.Reveal(inputs, secretValues);
+
+                // In a JSON body a value that lands inside a JSON string is escaped, so a quote or
+                // backslash in it cannot break the body; a body that is not valid JSON fails the step.
+                if (HttpStep.IsPost(step.Action) && JsonBody.IsJson(inputs.GetValueOrDefault("contentType") as string) &&
+                    forExpansion.GetValueOrDefault("body") is string bodyTemplate)
+                {
+                    var body = JsonBody.Expand(bodyTemplate, BodyToken, m => m.Groups[2].Success
+                        ? secretValues[int.Parse(m.Groups[2].Value)]
+                        : runVars.TryGetValue(m.Groups[1].Value, out var val) ? val?.ToString() ?? string.Empty : null);
+                    inputs["body"] = body;
+                    JsonBody.Check(body);
+                }
             }
-            catch (CredentialScriptException ex)
+            catch (Exception ex) when (ex is CredentialScriptException or JsonBodyException)
             {
                 var now = DateTimeOffset.UtcNow;
                 steps.Add(new StepResult(stepId, StepState.Failed, startedAt, now, 0,
                     ErrorCategory: ErrorCategory.Validation, ErrorDetail: SecretMask.Apply(ex.Message)));
                 _log.LogError("[{StepId}] FAILED — {Detail}", stepId, ex.Message);
-                return (RunState.Failed, steps);
+                var caught = flow.Caught(position, SecretMask.Apply(ex.Message), out var why);
+                if (caught is null) return (RunState.Failed, steps);
+                _log.LogWarning("[{StepId}] {Why}", stepId, why);
+                position = caught.Value;
+                continue;
             }
 
             var ctx = new ActionContext
@@ -330,6 +392,7 @@ internal sealed class ScriptExecutionEngine
                 _                  => ErrorCategory.Unknown,
             };
 
+            if (detailed || !result.Success)
             steps.Add(new StepResult(
                 StepId:        stepId,
                 StepState:     result.Success ? StepState.Succeeded : StepState.Failed,
@@ -343,8 +406,13 @@ internal sealed class ScriptExecutionEngine
             {
                 _log.LogError("[{StepId}] FAILED — {Cat}: {Detail}",
                     stepId, result.ErrorCategory, result.ErrorDetail);
-                return (RunState.Failed, steps);
+                var caught = flow.Caught(position, SecretMask.Apply(result.ErrorDetail ?? result.ErrorCategory ?? "failed"), out var why);
+                if (caught is null) return (RunState.Failed, steps);
+                _log.LogWarning("[{StepId}] {Why}", stepId, why);
+                position = caught.Value;
+                continue;
             }
+            if (!detailed) continue;
 
             // For a step that called a service, say what came back (status, state, counts, message), so
             // a run that succeeded can still be understood from its log.
@@ -356,5 +424,46 @@ internal sealed class ScriptExecutionEngine
         }
 
         return (RunState.Succeeded, steps);
+    }
+
+    /// <summary>Whether a step holds a condition, so a loop's while can be its way out.</summary>
+    private static bool HasCondition(IReadOnlyDictionary<string, string?>? p) =>
+        p is not null && ((p.TryGetValue("left", out var l) && !string.IsNullOrWhiteSpace(l)) ||
+                          (p.TryGetValue("op", out var o) && !string.IsNullOrWhiteSpace(o)));
+
+    /// <summary>
+    /// Runs a block marker (if family or loop). Returns the position the loop continues from (it adds
+    /// one), or the failure when the condition could not be checked or a loop reached its limit.
+    /// </summary>
+    private (int Next, string? Failure) RunMarker(EnvelopeStep step, int position, FlowRunner flow,
+        Dictionary<string, object?> runVars, List<StepResult> steps, string stepId, DateTimeOffset startedAt, bool detailed)
+    {
+        var p = step.Parameters ?? new Dictionary<string, string?>();
+        string Raw(string name) => p.TryGetValue(name, out var v) ? v ?? string.Empty : string.Empty;
+        MarkerMove move;
+        try
+        {
+            move = flow.Move(position, Raw, () => Condition.EvaluateAll(Raw, runVars));
+        }
+        catch (ControlFlowException ex)
+        {
+            var failedAt = DateTimeOffset.UtcNow;
+            var message = SecretMask.Apply(ex.Message);
+            steps.Add(new StepResult(stepId, StepState.Failed, startedAt, failedAt,
+                (long)(failedAt - startedAt).TotalMilliseconds,
+                ErrorCategory: ErrorCategory.Validation, ErrorDetail: message));
+            _log.LogError("[{StepId}] FAILED — CONFIGURATION: {Detail}", stepId, message);
+            return (position, message);
+        }
+        if (move.Checked && detailed)
+        {
+            var doneAt = DateTimeOffset.UtcNow;
+            steps.Add(new StepResult(stepId, StepState.Succeeded, startedAt, doneAt,
+                (long)(doneAt - startedAt).TotalMilliseconds));
+        }
+        // A loop's own lines (pass done or failed, leaving the loop) are always logged.
+        if (detailed || ControlFlow.Is(step.Action, ControlFlow.EndWhile))
+            _log.LogInformation("[{StepId}] {Log}", stepId, SecretMask.Apply(move.Log));
+        return (move.Next, null);
     }
 }

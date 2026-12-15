@@ -1,0 +1,43 @@
+{
+  "id": "acmev2-login-child-fetch-invoice",
+  "name": "ACME v2 Login Child: Sign In And Fetch One Invoice",
+  "version": "1.0.0",
+  "params": { "invoiceId": "494559" },
+  "segments": [
+    {
+      "name": "Sign in, search one invoice and read it",
+      "runtime": "browser",
+      "mode": "headed",
+      "steps": [
+        { "stepNumber": 1, "action": "navigate", "description": "Open the login page",
+          "parameters": { "url": "https://acme-test.uipath.com/login" } },
+        { "stepNumber": 2, "action": "wait", "description": "Wait for the email box",
+          "parameters": { "css": "#email", "timeoutMs": "15000" } },
+        { "stepNumber": 3, "action": "fill", "description": "Email from the Orchestrator group variable",
+          "parameters": { "css": "#email", "value": "${env:GP104_ACMEV2_USERNAME}" } },
+        { "stepNumber": 4, "action": "fill", "description": "Password from the Orchestrator group variable (a secret)",
+          "parameters": { "css": "#password", "value": "${env:GP104_ACMEV2_PASSWORD}" } },
+        { "stepNumber": 5, "action": "click", "description": "Log in",
+          "parameters": { "role": "button", "name": "Login" } },
+        { "stepNumber": 6, "action": "delay", "description": "Let the sign-in finish and the session cookie settle",
+          "parameters": { "ms": "2000" } },
+        { "stepNumber": 7, "action": "navigate", "description": "Open the invoice search page",
+          "parameters": { "url": "https://acme-test.uipath.com/invoices/search" } },
+        { "stepNumber": 8, "action": "wait", "description": "Wait for the invoice number box; fails here when the sign-in did not work",
+          "parameters": { "css": "#invoiceNumber", "timeoutMs": "15000" } },
+        { "stepNumber": 9, "action": "fill", "description": "Type the invoice number from the row",
+          "parameters": { "css": "#invoiceNumber", "value": "${param.invoiceId}" } },
+        { "stepNumber": 10, "action": "click", "description": "Search",
+          "parameters": { "role": "button", "name": "Search" } },
+        { "stepNumber": 11, "action": "wait", "description": "Wait for the Invoice Item cell of the result row; fails when the invoice is not found",
+          "parameters": { "css": "table.table td:nth-child(3)", "timeoutMs": "15000" } },
+        { "stepNumber": 12, "action": "getText", "description": "Read Invoice Item",
+          "parameters": { "css": "table.table td:nth-child(3)", "storeAs": "invItem" } },
+        { "stepNumber": 13, "action": "getText", "description": "Read Total",
+          "parameters": { "css": "table.table td:nth-child(4)", "storeAs": "invTotal" } },
+        { "stepNumber": 14, "action": "getText", "description": "Read Date",
+          "parameters": { "css": "table.table td:nth-child(5)", "storeAs": "invDate" } }
+      ]
+    }
+  ]
+}

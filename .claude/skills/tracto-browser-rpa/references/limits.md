@@ -1,23 +1,30 @@
 # What the browser runtime cannot do
 
-Created: 2026-11-06 | Last updated: 2026-11-27
+Created: 2026-11-06 | Last updated: 2026-12-15
 
 Tell the developer plainly when one of these blocks the request. Do not invent an action.
 
-## No branching, no loops, no retry
+## Branches and loops, but no retry
 
-Steps run in order and the first failure stops the run. There is no `if`, no loop, no retry and
-no error handler, and a script never gets them.
+Steps run in order and the first failure stops the run, except inside a loop with `onError`
+`continue`. Branches: `if` / `elseif` / `else` / `endif` and a segment's `when`. Loops: `while` ...
+`endwhile` and the script's `loops` (inline flow). There is no retry.
 
-- **To do something for each row of a sheet:** write a child script for one item and let a main
-  job start a sheet-service batch that runs it once per row. Writing the steps out N times is
+- **To do something for each row of a sheet:** a step loop in the browser segment that asks
+  sheet-service `/row/next` for one row per pass (inline flow; `tracto/demo/acme-loop/`), or, when
+  each row must be its own run, a child script for one item started by a main job's sheet-service
+  batch (main-child). Writing the steps out N times is
   right only for a fixed, known N: a copy with no value still runs, with `${...}` left in the step
   as text. See `loops-and-conditions.md`.
 - **To read many matches on one page:** use `getTexts`, which reads them all in one go and hands
   the joined text on.
-- **To choose between two paths:** the main job passes the values to a Go API, which checks the
-  condition and queues the appropriate child. That branch API is not built yet: say so and create
-  it first. See `loops-and-conditions.md`.
+- **To choose between two paths in one script (inline flow):** `exists` or an earlier value, then
+  `if` / `elseif` / `else` / `endif`; a `when` for a whole segment; a rule too hard for `if` is
+  asked of a Go API with `http.post`. See `loops-and-conditions.md`,
+  "Inline flow".
+- **To have Go pick which child runs (main-child architecture):** the main job passes the values to
+  a Go API, which checks the condition and queues the appropriate child. That branch API is not
+  built yet: say so and create it first. See `loops-and-conditions.md`.
 
 ## No clock inside a script
 

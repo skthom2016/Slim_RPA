@@ -284,6 +284,22 @@
         "count"
       ]
     },
+    "exists": {
+      "canonical": "browser.element.exists",
+      "aliases": [
+        "browser.exists"
+      ],
+      "element": "required",
+      "required": [],
+      "optional": [
+        "waitMs"
+      ],
+      "outputs": [
+        "value",
+        "found",
+        "count"
+      ]
+    },
     "download": {
       "canonical": "browser.file.download",
       "aliases": [
@@ -335,6 +351,42 @@
       ],
       "optional": [],
       "outputs": []
+    },
+    "http.get": {
+      "canonical": "http.get",
+      "aliases": [],
+      "element": "no",
+      "required": [
+        "url"
+      ],
+      "optional": [
+        "timeoutMs"
+      ],
+      "outputs": [
+        "statusCode",
+        "body",
+        "json"
+      ],
+      "flattensJson": true
+    },
+    "http.post": {
+      "canonical": "http.post",
+      "aliases": [],
+      "element": "no",
+      "required": [
+        "url"
+      ],
+      "optional": [
+        "body",
+        "contentType",
+        "timeoutMs"
+      ],
+      "outputs": [
+        "statusCode",
+        "body",
+        "json"
+      ],
+      "flattensJson": true
     }
   }
 }

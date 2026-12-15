@@ -1,9 +1,11 @@
 package handlers
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -168,6 +170,32 @@ func scriptRuntimeType(db *sql.DB, artifactID, version string) string {
 	return strings.ToLower(strings.TrimSpace(rt))
 }
 
+// maxPullWaitMs caps how long a pull is held; the workers' HTTP clients give up after 30 seconds.
+const maxPullWaitMs = 25_000
+
+// waitForRun waits until a run this worker could take is queued, the wait is over or the worker
+// hung up. It reports whether such a run is there.
+func waitForRun(ctx context.Context, db *sql.DB, runtimeType string, waitMs int) bool {
+	waitMs = min(waitMs, maxPullWaitMs)
+	deadline := time.Now().Add(time.Duration(waitMs) * time.Millisecond)
+	for {
+		var n int
+		db.QueryRowContext(ctx, `SELECT COUNT(*) FROM RunRecords WHERE State='Queued' AND (RuntimeType='' OR RuntimeType=$1)
+		    AND (WorkerId IS NULL OR OfferExpiresAt IS NULL OR OfferExpiresAt <= $2)`, runtimeType, time.Now().UTC()).Scan(&n)
+		if n > 0 {
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(250 * time.Millisecond):
+		}
+	}
+}
+
 // POST /jobs/pull
 func (h *JobHandler) PullJob(w http.ResponseWriter, r *http.Request) {
 	var req struct {
@@ -175,8 +203,47 @@ func (h *JobHandler) PullJob(w http.ResponseWriter, r *http.Request) {
 		RuntimeType          string   `json:"runtimeType"`
 		CapabilityNames      []string `json:"capabilityNames"`
 		InteractiveSessionId *string  `json:"interactiveSessionId"`
+		SessionState         string   `json:"sessionState"`
+		// WaitMs holds the pull open until a run for this worker is queued or the time is up
+		// (at most maxPullWaitMs), so a run starts within a moment instead of at the next poll.
+		WaitMs int `json:"waitMs"`
 	}
 	if !decodeJSON(w, r, &req) {
+		return
+	}
+
+	// A pull is a sign of life: it is what the worker list shows as the last heartbeat, and what
+	// restart recovery measures a worker's absence against.
+	h.db.Exec(`UPDATE WorkerRecords SET LastHeartbeatAt=$1 WHERE WorkerId=$2`, time.Now().UTC(), req.WorkerId)
+
+	// Record the state of the worker's machine session. Desktop work is not handed to a worker
+	// whose session is locked: keys sent to a locked screen go nowhere, and the run would still
+	// report success. The job stays queued and the worker asks again on its next pull.
+	sessionState := strings.ToLower(strings.TrimSpace(req.SessionState))
+	if sessionState != "" {
+		recordSessionState(h.db, req.WorkerId, sessionState, "pull")
+		noteWorkerSession(h.db, req.WorkerId, req.RuntimeType, sessionState, "pull")
+	}
+	byService := strings.EqualFold(req.RuntimeType, "desktop") && serviceSaysLocked(h.db, req.WorkerId)
+	if (sessionState == "locked" || byService) && strings.EqualFold(req.RuntimeType, "desktop") {
+		var waiting int
+		h.db.QueryRow(`SELECT COUNT(*) FROM RunRecords WHERE State='Queued' AND RuntimeType IN ('','desktop')`).Scan(&waiting)
+		if waiting > 0 {
+			log.Printf("[session] HOLD worker=%s pull=%q service-says-locked=%v: %d desktop run(s) waiting, none handed out", req.WorkerId, sessionState, byService, waiting)
+		}
+		respond(w, http.StatusOK, map[string]string{"result": "NoPendingJob"})
+		return
+	}
+
+	// After an unlock the desktop needs a moment to settle: hold until no locked report has been
+	// seen for the worker's wait after unlock.
+	if strings.EqualFold(req.RuntimeType, "desktop") && stillSettling(h.db, req.WorkerId) {
+		var waiting int
+		h.db.QueryRow(`SELECT COUNT(*) FROM RunRecords WHERE State='Queued' AND RuntimeType IN ('','desktop')`).Scan(&waiting)
+		if waiting > 0 {
+			log.Printf("[session] SETTLE worker=%s: unlocked a moment ago, %d desktop run(s) still waiting", req.WorkerId, waiting)
+		}
+		respond(w, http.StatusOK, map[string]string{"result": "NoPendingJob"})
 		return
 	}
 
@@ -207,6 +274,17 @@ func (h *JobHandler) PullJob(w http.ResponseWriter, r *http.Request) {
 	h.db.QueryRow(`SELECT COUNT(*) FROM LeaseRecords WHERE WorkerId=$1 AND State<>'Expired'`, req.WorkerId).Scan(&leaseCount)
 	if leaseCount > 0 {
 		respond(w, http.StatusOK, map[string]string{"result": "QueueFull"})
+		return
+	}
+
+	if req.WaitMs > 0 && !waitForRun(r.Context(), h.db, req.RuntimeType, req.WaitMs) {
+		respond(w, http.StatusOK, map[string]string{"result": "NoPendingJob"})
+		return
+	}
+	// A desktop machine may have locked, or be settling after an unlock, while the pull was held.
+	if req.WaitMs > 0 && strings.EqualFold(req.RuntimeType, "desktop") &&
+		(serviceSaysLocked(h.db, req.WorkerId) || stillSettling(h.db, req.WorkerId)) {
+		respond(w, http.StatusOK, map[string]string{"result": "NoPendingJob"})
 		return
 	}
 
@@ -283,6 +361,10 @@ func (h *JobHandler) PullJob(w http.ResponseWriter, r *http.Request) {
 	x.exec(`UPDATE RunRecords SET AttemptId=$1, WorkerId=$2, OfferExpiresAt=$3, UpdatedAt=$4 WHERE Id=$5`,
 		newAttemptID, req.WorkerId, expiresAt, now, runID)
 
+	if strings.EqualFold(req.RuntimeType, "desktop") {
+		log.Printf("[session] OFFER run=%s to worker=%s, the worker reported session=%q", runID, req.WorkerId, sessionState)
+	}
+
 	// Journal: LEASE_OFFERED
 	jID := uuid.NewString()
 	p, _ := json.Marshal(map[string]string{"leaseId": leaseID, "workerId": req.WorkerId})
@@ -345,6 +427,10 @@ func (h *JobHandler) GetJob(w http.ResponseWriter, r *http.Request) {
 	}
 	if runtimeType == segmentedRuntime {
 		resp["segments"] = segmentStatuses(h.db, runID, artifactID, version)
+		if s := loadSegmentedScript(h.db, artifactID, version); s != nil && len(s.Loops) > 0 {
+			resp["loops"] = loopSummaries(h.db, runID, s)
+			resp["segmentRuns"] = segmentRuns(h.db, runID)
+		}
 	}
 	if parentID.Valid && parentID.String != "" {
 		resp["parentRunId"] = parentID.String

@@ -1,0 +1,130 @@
+{
+  "id": "sap-logon",
+  "name": "SAP Logon",
+  "version": "1.0.0",
+  "params": {
+    "saplogonPath": "C:\\Program Files\\SAP\\FrontEnd\\SAPGUI\\saplogon.exe"
+  },
+  "segments": [
+    {
+      "name": "Log on to SAP",
+      "runtime": "desktop",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "app.launch",
+          "description": "Open SAP Logon (uses the open one if it is running)",
+          "parameters": {
+            "executable": "${param.saplogonPath}",
+            "attachIfRunning": "true"
+          }
+        },
+        {
+          "stepNumber": 2,
+          "action": "delay",
+          "description": "Wait for SAP Logon",
+          "parameters": {
+            "ms": "3000"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "action": "navigate",
+          "description": "Bring SAP Logon to the front",
+          "parameters": {
+            "window": "SAP Logon"
+          }
+        },
+        {
+          "stepNumber": 4,
+          "action": "delay",
+          "description": "Let the window settle",
+          "parameters": {
+            "ms": "1000"
+          }
+        },
+        {
+          "stepNumber": 5,
+          "action": "key",
+          "description": "Press Log On (Alt+L) for the selected system",
+          "parameters": {
+            "key": "%l",
+            "window": "SAP Logon"
+          }
+        },
+        {
+          "stepNumber": 6,
+          "action": "delay",
+          "description": "Wait for the sign-in screen",
+          "parameters": {
+            "ms": "6000"
+          }
+        },
+        {
+          "stepNumber": 7,
+          "action": "type",
+          "description": "User (the cursor starts in the User box)",
+          "parameters": {
+            "value": "${env:GP105_SAP_USERNAME}"
+          }
+        },
+        {
+          "stepNumber": 8,
+          "action": "key",
+          "description": "Move to Password",
+          "parameters": {
+            "key": "{TAB}"
+          }
+        },
+        {
+          "stepNumber": 9,
+          "action": "type",
+          "description": "Password",
+          "parameters": {
+            "value": "${env:GP105_SAP_PASSWORD}"
+          }
+        },
+        {
+          "stepNumber": 10,
+          "action": "key",
+          "description": "Back to User",
+          "parameters": {
+            "key": "+{TAB}"
+          }
+        },
+        {
+          "stepNumber": 11,
+          "action": "key",
+          "description": "Back to Client (its content is selected)",
+          "parameters": {
+            "key": "+{TAB}"
+          }
+        },
+        {
+          "stepNumber": 12,
+          "action": "type",
+          "description": "Client, replacing the pre-filled value",
+          "parameters": {
+            "value": "${env:GP105_SAP_CLIENT}"
+          }
+        },
+        {
+          "stepNumber": 13,
+          "action": "key",
+          "description": "Sign in",
+          "parameters": {
+            "key": "{ENTER}"
+          }
+        },
+        {
+          "stepNumber": 14,
+          "action": "delay",
+          "description": "Wait for SAP Easy Access",
+          "parameters": {
+            "ms": "9000"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,216 @@
+{
+  "id": "92990cee01534f98a42e432f3af672a7",
+  "name": "browsertest",
+  "version": "1.0.0",
+  "params": {},
+  "segments": [
+    {
+      "name": "Segment 1",
+      "runtime": "browser",
+      "mode": "headed",
+      "profile": "default",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "description": "Open https://acme-test.uipath.com/invoices/search",
+          "action": "navigate",
+          "condition": null,
+          "parameters": {
+            "url": "https://acme-test.uipath.com/invoices/search"
+          }
+        },
+        {
+          "stepNumber": 2,
+          "description": "Wait 5000 ms",
+          "action": "delay",
+          "condition": null,
+          "parameters": {
+            "ms": "5000"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "description": "Enter \u0022845135\u0022 in textbox \u0022#invoiceNumber\u0022",
+          "action": "fill",
+          "condition": null,
+          "parameters": {
+            "css": "#invoiceNumber",
+            "value": "845135"
+          }
+        },
+        {
+          "stepNumber": 4,
+          "description": "Click button \u0022Search\u0022",
+          "action": "click",
+          "condition": null,
+          "parameters": {
+            "role": "button",
+            "name": "Search"
+          }
+        },
+        {
+          "stepNumber": 5,
+          "description": "Wait 5000 ms",
+          "action": "delay",
+          "condition": null,
+          "parameters": {
+            "ms": "5000"
+          }
+        },
+        {
+          "stepNumber": 6,
+          "description": "Click 845135",
+          "action": "click",
+          "condition": null,
+          "parameters": {
+            "css": "div:nth-of-type(2) \u003E div \u003E table \u003E tbody \u003E tr:nth-of-type(2) \u003E td:nth-of-type(1)"
+          }
+        },
+        {
+          "stepNumber": 7,
+          "description": "Wait 1000 ms",
+          "action": "delay",
+          "condition": null,
+          "parameters": {
+            "ms": "1000"
+          }
+        },
+        {
+          "stepNumber": 8,
+          "description": "Click RO212121",
+          "action": "click",
+          "condition": null,
+          "parameters": {
+            "css": "div:nth-of-type(2) \u003E div \u003E table \u003E tbody \u003E tr:nth-of-type(2) \u003E td:nth-of-type(2)"
+          }
+        },
+        {
+          "stepNumber": 9,
+          "description": "Wait 800 ms",
+          "action": "delay",
+          "condition": null,
+          "parameters": {
+            "ms": "800"
+          }
+        },
+        {
+          "stepNumber": 10,
+          "description": "Click 845135 RO212121 Beverages and Catering 115524 CAD 2018-01-19",
+          "action": "click",
+          "condition": null,
+          "parameters": {
+            "css": "div \u003E div:nth-of-type(2) \u003E div \u003E table \u003E tbody \u003E tr:nth-of-type(2)"
+          }
+        },
+        {
+          "stepNumber": 11,
+          "description": "Wait 5000 ms",
+          "action": "delay",
+          "condition": null,
+          "parameters": {
+            "ms": "5000"
+          }
+        },
+        {
+          "stepNumber": 12,
+          "description": "Click 845135",
+          "action": "click",
+          "condition": null,
+          "parameters": {
+            "css": "div:nth-of-type(2) \u003E div \u003E table \u003E tbody \u003E tr:nth-of-type(2) \u003E td:nth-of-type(1)"
+          }
+        },
+        {
+          "stepNumber": 13,
+          "description": "Wait 5000 ms",
+          "action": "delay",
+          "condition": null,
+          "parameters": {
+            "ms": "5000"
+          }
+        },
+        {
+          "stepNumber": 14,
+          "description": "Click RO212121",
+          "action": "click",
+          "condition": null,
+          "parameters": {
+            "css": "div:nth-of-type(2) \u003E div \u003E table \u003E tbody \u003E tr:nth-of-type(2) \u003E td:nth-of-type(2)"
+          }
+        },
+        {
+          "stepNumber": 15,
+          "description": "Wait 1300 ms",
+          "action": "delay",
+          "condition": null,
+          "parameters": {
+            "ms": "1300"
+          }
+        },
+        {
+          "stepNumber": 16,
+          "description": "Click html \u003E body \u003E div",
+          "action": "click",
+          "condition": null,
+          "parameters": {
+            "css": "html \u003E body \u003E div"
+          }
+        },
+        {
+          "stepNumber": 17,
+          "description": "Wait 2700 ms",
+          "action": "delay",
+          "condition": null,
+          "parameters": {
+            "ms": "2700"
+          }
+        },
+        {
+          "stepNumber": 18,
+          "description": "Click RO212121",
+          "action": "click",
+          "condition": null,
+          "parameters": {
+            "css": "div:nth-of-type(2) \u003E div \u003E table \u003E tbody \u003E tr:nth-of-type(2) \u003E td:nth-of-type(2)"
+          }
+        },
+        {
+          "stepNumber": 19,
+          "description": "Wait 2200 ms",
+          "action": "delay",
+          "condition": null,
+          "parameters": {
+            "ms": "2200"
+          }
+        },
+        {
+          "stepNumber": 20,
+          "description": "Click RO212121",
+          "action": "click",
+          "condition": null,
+          "parameters": {
+            "css": "div:nth-of-type(2) \u003E div \u003E table \u003E tbody \u003E tr:nth-of-type(2) \u003E td:nth-of-type(2)"
+          }
+        },
+        {
+          "stepNumber": 21,
+          "description": "Wait 1600 ms",
+          "action": "delay",
+          "condition": null,
+          "parameters": {
+            "ms": "1600"
+          }
+        },
+        {
+          "stepNumber": 22,
+          "description": "Click 845135",
+          "action": "click",
+          "condition": null,
+          "parameters": {
+            "css": "div:nth-of-type(2) \u003E div \u003E table \u003E tbody \u003E tr:nth-of-type(2) \u003E td:nth-of-type(1)"
+          }
+        }
+      ]
+    }
+  ]
+}

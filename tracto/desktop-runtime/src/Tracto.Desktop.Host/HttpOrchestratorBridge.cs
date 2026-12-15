@@ -11,6 +11,8 @@ using Tracto.Contract.Orchestrator;
 using Tracto.Desktop.Protocol;
 using static Tracto.Contract.Models.ReconcileDisposition;
 
+using Microsoft.Extensions.Logging;
+
 namespace Tracto.Desktop.Host;
 
 /// <summary>
@@ -23,6 +25,9 @@ internal sealed class HttpOrchestratorBridge : IOrchestratorServer, IRunSecretSo
     private readonly string _runtimeType;
     private readonly string? _interactiveSessionId;
     private readonly string? _workerId;
+    private readonly Tracto.Desktop.Session.ISessionStateProvider? _sessionState;
+    private readonly Microsoft.Extensions.Logging.ILogger? _log;
+    private string _lastReportedState = "";
     private readonly ConcurrentDictionary<string, (string RunId, string AttemptId)> _leaseCache = new();
 
     // Params the Orchestrator queued the run with, and outputs the run produced, keyed by leaseId.
@@ -39,8 +44,12 @@ internal sealed class HttpOrchestratorBridge : IOrchestratorServer, IRunSecretSo
 
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
-    public HttpOrchestratorBridge(HttpClient http, string runtimeType, string? interactiveSessionId, string? workerId = null)
+    public HttpOrchestratorBridge(HttpClient http, string runtimeType, string? interactiveSessionId, string? workerId = null,
+        Tracto.Desktop.Session.ISessionStateProvider? sessionState = null,
+        Microsoft.Extensions.Logging.ILogger? log = null)
     {
+        _sessionState = sessionState;
+        _log = log;
         _http = http;
         _runtimeType = runtimeType;
         _interactiveSessionId = interactiveSessionId;
@@ -121,6 +130,25 @@ internal sealed class HttpOrchestratorBridge : IOrchestratorServer, IRunSecretSo
             : RegistrationResult.Refused("EMPTY_RESPONSE", "Orchestrator returned no body");
     }
 
+    /// <summary>
+    /// The state of this machine's session, sent with every pull so the Orchestrator knows whether
+    /// desktop work can be handed over: interactive, locked, disconnected or non-interactive.
+    /// Empty when it cannot be read, which the Orchestrator treats as unknown.
+    /// </summary>
+    private string CurrentSessionState()
+    {
+        if (_sessionState is null) return string.Empty;
+        string state;
+        try { state = _sessionState.GetCurrentState().ToString().ToLowerInvariant(); }
+        catch (Exception ex) { _log?.LogWarning("Session state could not be read: {Message}", ex.Message); return string.Empty; }
+        if (state != _lastReportedState)
+        {
+            _log?.LogInformation("Session state reported to the Orchestrator: {State} (was {Was})", state, _lastReportedState.Length == 0 ? "none" : _lastReportedState);
+            _lastReportedState = state;
+        }
+        return state;
+    }
+
     // ── Job pull ──────────────────────────────────────────────────────────────
 
     public async Task<PullJobResponse> PullJobAsync(PullJobRequest req, CancellationToken ct = default)
@@ -130,9 +158,12 @@ internal sealed class HttpOrchestratorBridge : IOrchestratorServer, IRunSecretSo
             workerId             = req.WorkerId,
             runtimeType          = _runtimeType,
             capabilityNames      = Array.Empty<string>(),
-            interactiveSessionId = _interactiveSessionId
+            interactiveSessionId = _interactiveSessionId,
+            sessionState         = CurrentSessionState(),
+            waitMs               = PullWaitMs
         };
 
+        var asked = System.Diagnostics.Stopwatch.StartNew();
         var resp = await _http.PostAsJsonAsync("/jobs/pull", body, JsonOpts, ct);
         resp.EnsureSuccessStatusCode();
 
@@ -155,8 +186,18 @@ internal sealed class HttpOrchestratorBridge : IOrchestratorServer, IRunSecretSo
             return new JobOffered(lease);
         }
 
-        return new NoPendingJob(new NoJobAvailable(5_000));
+        // A pull the Orchestrator held for the whole wait is asked again at once; one it answered
+        // straight away (a locked screen, an older Orchestrator, no wait set) waits as before.
+        var held = PullWaitMs > 0 && asked.ElapsedMilliseconds >= PullWaitMs - 2_000;
+        return new NoPendingJob(new NoJobAvailable(held ? 100 : 5_000));
     }
+
+    /// <summary>
+    /// How long the Orchestrator may hold a pull open until a job is queued (PULL_WAIT_MS, default
+    /// 20000); 0 asks every 5 seconds instead.
+    /// </summary>
+    private static readonly int PullWaitMs =
+        int.TryParse(Environment.GetEnvironmentVariable("PULL_WAIT_MS"), out var ms) && ms >= 0 ? ms : 20_000;
 
     // ── Lease accept ──────────────────────────────────────────────────────────
 
@@ -232,11 +273,19 @@ internal sealed class HttpOrchestratorBridge : IOrchestratorServer, IRunSecretSo
             terminalState,
             errorCategory  = run.ErrorCategory?.ToString(),
             unknownReason  = run.UnknownReason,
+            errorMessage   = run.RunState == RunState.Succeeded ? null
+                : run.StepResults?.LastOrDefault(s => s.StepState == StepState.Failed && !string.IsNullOrWhiteSpace(s.ErrorDetail))?.ErrorDetail
+                  ?? run.ErrorDetail,
             evidenceRefs   = (string[]?)null,
             outputs        = outputs ?? new Dictionary<string, string>()
         };
 
-        var resp = await _http.PostAsJsonAsync($"/jobs/{runIdStr}/result", body, JsonOpts, ct);
+        // Kept trying while the Orchestrator cannot be reached (a restart), so a finished run is
+        // not re-queued and done twice.
+        using var resp = await Tracto.Net.ResultDelivery.SendAsync(
+            c => _http.PostAsJsonAsync($"/jobs/{runIdStr}/result", body, JsonOpts, c),
+            (n, why) => _log?.LogWarning("Result for run {RunId} not delivered ({Why}); try {Try} again soon", runIdStr, why, n + 1),
+            ct);
         resp.EnsureSuccessStatusCode();
         _leaseCache.TryRemove(result.LeaseId, out _);
         _params.TryRemove(result.LeaseId, out _);

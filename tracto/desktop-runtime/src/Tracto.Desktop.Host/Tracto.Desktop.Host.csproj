@@ -16,6 +16,9 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="10.0.0" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\..\..\shared\net\ResultDelivery.cs" Link="Net\ResultDelivery.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Tracto.Desktop.Host.Tests" />
   </ItemGroup>
   <ItemGroup>

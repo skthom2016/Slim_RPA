@@ -119,7 +119,80 @@ public sealed class ScriptSegment : INotifyPropertyChanged
 
     public bool IsBrowser => Runtime.Equals("browser", StringComparison.OrdinalIgnoreCase);
 
+    private string _loopLabel = string.Empty;
+
+    /// <summary>
+    /// "in loop items" when a segment loop holds this segment, for the segment list; empty when
+    /// none does. Kept up to date by the editor.
+    /// </summary>
+    public string LoopLabel
+    {
+        get => _loopLabel;
+        set { _loopLabel = value ?? string.Empty; OnPropertyChanged(); OnPropertyChanged(nameof(InLoop)); }
+    }
+
+    public bool InLoop => _loopLabel.Length > 0;
+
     public ObservableCollection<ScriptStep> Steps { get; } = [];
+
+    private Dictionary<string, string?>? _when;
+
+    /// <summary>
+    /// The segment's optional condition: the keys of an if step (<c>left</c>, <c>op</c>,
+    /// <c>right</c>, <c>left2</c> ... <c>right9</c>, <c>match</c>, <c>ignoreCase</c>). The
+    /// Orchestrator checks it just before it would queue the segment and skips the segment when it
+    /// does not hold. Null when the segment always runs.
+    /// </summary>
+    public Dictionary<string, string?>? When
+    {
+        get => _when;
+        set { _when = value is { Count: > 0 } ? value : null; RaiseWhen(); }
+    }
+
+    /// <summary>The first condition's left side, as the segment editor shows it.</summary>
+    public string WhenLeft { get => WhenValue("left"); set => SetWhen("left", value); }
+
+    /// <summary>The first condition's operator; empty means the segment always runs.</summary>
+    public string WhenOp { get => WhenValue("op"); set => SetWhen("op", value); }
+
+    public string WhenRight { get => WhenValue("right"); set => SetWhen("right", value); }
+
+    public bool WhenIgnoreCase
+    {
+        get => bool.TryParse(WhenValue("ignoreCase"), out var b) && b;
+        set => SetWhen("ignoreCase", value ? "true" : "");
+    }
+
+    /// <summary>The condition in words, or that the segment always runs.</summary>
+    public string WhenSummary => _when is null
+        ? "Runs every time"
+        : "Runs when " + BlockLayout.Summarise(BlockRole.If, _when)[3..];
+
+    public bool HasWhen => _when is not null;
+
+    private string WhenValue(string key) => _when is not null && _when.TryGetValue(key, out var v) ? v ?? "" : "";
+
+    private void SetWhen(string key, string? value)
+    {
+        var next = _when is null ? new Dictionary<string, string?>() : new Dictionary<string, string?>(_when);
+        if (string.IsNullOrEmpty(value)) next.Remove(key);
+        else next[key] = value;
+        // With no operator there is no condition: the segment always runs.
+        When = next.ContainsKey("op") || next.Keys.Any(k => k.StartsWith("op", StringComparison.Ordinal)) ? next
+            : next.Count == 0 ? null : next;
+    }
+
+    private void RaiseWhen()
+    {
+        OnPropertyChanged(nameof(When));
+        OnPropertyChanged(nameof(WhenLeft));
+        OnPropertyChanged(nameof(WhenOp));
+        OnPropertyChanged(nameof(WhenRight));
+        OnPropertyChanged(nameof(WhenIgnoreCase));
+        OnPropertyChanged(nameof(WhenSummary));
+        OnPropertyChanged(nameof(HasWhen));
+        OnPropertyChanged(nameof(Title));
+    }
 
     /// <summary>Text shown in the segment list.</summary>
     public string Title
@@ -129,6 +202,7 @@ public sealed class ScriptSegment : INotifyPropertyChanged
             var tags = Runtime;
             if (!string.IsNullOrEmpty(Mode)) tags += $", {Mode}";
             if (UseSignedInProfile) tags += ", signed in";
+            if (_when is not null) tags += ", conditional";
             return $"{Name}  [{tags}]";
         }
     }

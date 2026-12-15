@@ -1,5 +1,7 @@
 # Building a step in the Designer
 
+Created: 2026-11-05 | Last updated: 2026-12-14
+
 A script is an ordered list of steps. Each step has four things:
 
 | | What it is | Required |
@@ -136,7 +138,7 @@ name first.
 |---|---|
 | `${param.name}` | A script parameter, overridable when a job is submitted |
 | `${now.iso}` | UTC timestamp |
-| `${now.local}`, `${now.date}`, `${now.time}` | Machine local time |
+| `${now.local}`, `${now.date}`, `${now.time}`, `${now.stamp}` | Machine local time; `now.stamp` is `20261026-143000`, safe in a file name |
 | `${secret:NAME}` | Read from the worker's environment, never logged |
 
 **Validate** reports any reference that nothing before it produces. Without that check the

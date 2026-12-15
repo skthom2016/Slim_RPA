@@ -205,6 +205,7 @@
               <th>Runtime</th>
               <th>State</th>
               <th>Online</th>
+              <th>Session</th>
               <th>Last Heartbeat</th>
               <th>Registered</th>
               <th>Actions</th>
@@ -393,6 +394,49 @@
   </div>
 </div>
 
+<!-- ── Unlock machine modal ──────────────────────────────────────────────── -->
+<div class="modal-overlay" id="unlock-overlay">
+  <div class="modal">
+    <div class="modal-title">Unlock machine</div>
+    <div class="modal-desc" id="unlock-worker-label"></div>
+    <div class="modal-note">
+      When this worker's screen is locked and a desktop job is waiting, the unlock service on the
+      PC signs in with the Windows account below. The password stays in a secret and is sent
+      encrypted for one request at a time. Use a dedicated robot account, not a personal one.
+    </div>
+    <label style="display:block;margin:10px 0 4px;font-size:13px">Wait after unlock (seconds)</label>
+    <input id="unlock-settle" type="number" min="0" max="120" style="width:100%;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg)">
+    <div class="modal-note" style="margin-top:4px">
+      After the screen is unlocked, a waiting desktop job is held for this long so the desktop can
+      settle. It applies even when automatic unlocking is off. 0 starts the job at once.
+    </div>
+    <label style="display:block;margin:14px 0 4px;font-size:13px">
+      <input type="checkbox" id="unlock-enabled"> Unlock this machine when it is locked
+    </label>
+    <label style="display:block;margin:10px 0 4px;font-size:13px">Windows account</label>
+    <input id="unlock-username" style="width:100%;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg)">
+    <label style="display:block;margin:10px 0 4px;font-size:13px">Secret that holds its password</label>
+    <input id="unlock-secret" style="width:100%;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg)">
+    <div style="display:flex;gap:12px;margin-top:10px">
+      <div style="flex:1">
+        <label style="display:block;margin-bottom:4px;font-size:13px">Wait limit (seconds)</label>
+        <input id="unlock-wait" type="number" min="30" max="900" style="width:100%;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg)">
+      </div>
+      <div style="flex:1">
+        <label style="display:block;margin-bottom:4px;font-size:13px">Failed unlocks allowed</label>
+        <input id="unlock-max" type="number" min="1" max="5" style="width:100%;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg)">
+      </div>
+    </div>
+    <div id="unlock-status" class="modal-note" style="margin-top:12px"></div>
+    <div id="unlock-history" style="font-size:12px;margin-top:8px;max-height:130px;overflow:auto"></div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" id="unlock-reset" style="display:none">Reset failures</button>
+      <button class="btn btn-secondary" id="unlock-dismiss">Close</button>
+      <button class="btn btn-primary"   id="unlock-save">Save</button>
+    </div>
+  </div>
+</div>
+
 <!-- ── Cancel modal ──────────────────────────────────────────────────────── -->
 <div class="modal-overlay" id="cancel-overlay">
   <div class="modal">
@@ -420,23 +464,93 @@
         <label for="sched-version">Version</label>
         <select id="sched-version"></select>
       </div>
-      <div class="form-row form-full">
+      <div class="form-row">
         <label for="sched-kind">Runs</label>
         <select id="sched-kind">
-          <option value="repeat">Repeatedly, on a cron timetable</option>
-          <option value="once">Once, at a date and time</option>
+          <option value="once">Once</option>
+          <option value="minutes">Every few minutes</option>
+          <option value="hourly">Hourly</option>
+          <option value="daily">Daily</option>
+          <option value="weekly">Weekly</option>
+          <option value="monthly">Monthly</option>
+          <option value="yearly">Yearly</option>
+          <option value="cron">Advanced (cron expression)</option>
         </select>
       </div>
-      <div class="form-row form-full" id="sched-once-row" style="display:none">
+      <div class="form-row" id="sched-once-row" style="display:none">
         <label for="sched-once">Date and time</label>
         <input type="datetime-local" id="sched-once" step="60">
-        <div class="form-hint">Read in the time zone below. The schedule runs once at this time and then switches itself off.</div>
+        <div class="form-hint">Runs once at this time, then switches itself off.</div>
       </div>
-      <div class="form-row form-full" id="sched-cron-row">
-        <label for="sched-cron">Schedule (cron)</label>
+      <div class="form-row" id="sched-min-row" style="display:none">
+        <label for="sched-min-every">Every</label>
+        <select id="sched-min-every">
+          <option value="1">1 minute</option>
+          <option value="2">2 minutes</option>
+          <option value="5">5 minutes</option>
+          <option value="10">10 minutes</option>
+          <option value="15">15 minutes</option>
+          <option value="20">20 minutes</option>
+          <option value="30">30 minutes</option>
+        </select>
+      </div>
+      <div class="form-row" id="sched-hour-row" style="display:none">
+        <label for="sched-hour-every">Every</label>
+        <div class="inline-fields">
+          <select id="sched-hour-every">
+            <option value="1">1 hour</option>
+            <option value="2">2 hours</option>
+            <option value="3">3 hours</option>
+            <option value="4">4 hours</option>
+            <option value="6">6 hours</option>
+            <option value="8">8 hours</option>
+            <option value="12">12 hours</option>
+          </select>
+          <span>at minute</span>
+          <input type="number" id="sched-hour-minute" min="0" max="59" value="0">
+        </div>
+      </div>
+      <div class="form-row" id="sched-daily-row" style="display:none">
+        <label for="sched-daily-days">On</label>
+        <select id="sched-daily-days">
+          <option value="all">Every day</option>
+          <option value="weekdays">Monday to Friday</option>
+        </select>
+      </div>
+      <div class="form-row form-full" id="sched-week-row" style="display:none">
+        <label>On these days</label>
+        <div class="day-picks" id="sched-week-days">
+          <label class="day-pick"><input type="checkbox" value="1"> Mon</label>
+          <label class="day-pick"><input type="checkbox" value="2"> Tue</label>
+          <label class="day-pick"><input type="checkbox" value="3"> Wed</label>
+          <label class="day-pick"><input type="checkbox" value="4"> Thu</label>
+          <label class="day-pick"><input type="checkbox" value="5"> Fri</label>
+          <label class="day-pick"><input type="checkbox" value="6"> Sat</label>
+          <label class="day-pick"><input type="checkbox" value="0"> Sun</label>
+        </div>
+      </div>
+      <div class="form-row" id="sched-month-row" style="display:none">
+        <label for="sched-month">Month</label>
+        <select id="sched-month"></select>
+      </div>
+      <div class="form-row" id="sched-day-row" style="display:none">
+        <label for="sched-day">Day of the month</label>
+        <select id="sched-day"></select>
+        <div class="form-hint" id="sched-day-hint"></div>
+      </div>
+      <div class="form-row" id="sched-time-row" style="display:none">
+        <label for="sched-time">At</label>
+        <input type="time" id="sched-time" value="09:00" step="60">
+      </div>
+      <div class="form-row form-full" id="sched-cron-row" style="display:none">
+        <label for="sched-cron">Cron expression</label>
         <input type="text" id="sched-cron" placeholder="0 8 * * 1-5" spellcheck="false" autocomplete="off">
-        <div class="form-hint">Five fields: minute, hour, day of month, month, day of week, read in the time zone below.
+        <div class="form-hint">Five fields: minute, hour, day of month, month, day of week.
           <code>0 8 * * 1-5</code> is 08:00 on weekdays; <code>*/15 * * * *</code> is every 15 minutes.</div>
+      </div>
+      <div class="form-row form-full sched-summary-row">
+        <div class="sched-summary" id="sched-summary"></div>
+        <div class="sched-sub" id="sched-preview"></div>
       </div>
       <div class="form-row">
         <label for="sched-zone">Time zone</label>

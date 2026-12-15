@@ -1,12 +1,14 @@
 # Actions
 
-Fourteen desktop actions exist. Anything else fails with `UnknownAction:<name>`. (A browser segment of a segmented script uses the browser runtime's own actions, which are not listed here.) All parameter values are strings. Every action also accepts `storeAs` (a name) to expose its outputs as `${name.output}`; without `storeAs` the outputs go to bare names such as `${statusCode}`, which collide between steps, so always set `storeAs` when you will use an output.
+Created: 2026-11-02 | Last updated: 2026-12-15
+
+Seventeen desktop actions exist, plus the block markers `if`, `elseif`, `else`, `endif` and the loop markers `while`, `break`, `continue`, `finally`, `endwhile`. Anything else fails with `UnknownAction:<name>`. (A browser segment of a segmented script uses the browser runtime's own actions, which are not listed here.) All parameter values are strings. Every action also accepts `storeAs` (a name) to expose its outputs as `${name.output}`; without `storeAs` the outputs go to bare names such as `${statusCode}`, which collide between steps, so always set `storeAs` when you will use an output.
 
 Job parameters: a job can carry named values (a segmented script's `params`, the `params` of `POST /jobs`, and the outputs of earlier segments). Any parameter value of any action may use them as `${param.name}`; the validator warns when a name is not declared.
 
-Error categories you will see in the runtime log: `CONFIGURATION` (a required parameter is missing or malformed), `NOT_FOUND` (window not found), `EXECUTION_FAILED` (the action threw or an HTTP call returned non-2xx), `TIMEOUT`.
+Error categories you will see in the runtime log: `CONFIGURATION` (a required parameter is missing or malformed), `NOT_FOUND` (window not found), `WINDOW_NOT_FOUND` (`window.wait` gave up), `EXECUTION_FAILED` (the action threw or an HTTP call returned non-2xx), `TIMEOUT`.
 
-Window parameters (`window`, `windowTitle`) are case-insensitive substrings of a window's title. The first match in Windows' window order wins. Be specific.
+Window parameters (`window`, `windowTitle`) are case-insensitive substrings of a window's title. The first match in Windows' window order wins. Hidden windows and tool windows (tooltips, floating palettes) are skipped. Be specific.
 
 ---
 
@@ -159,6 +161,59 @@ Outputs (with `storeAs: "x"`): `${x.text}` (line endings normalised to `\n`, tra
 Fails `EXECUTION_FAILED` when the clipboard holds no text (for example the copy went to the wrong window). It retries a few times if another program holds the clipboard briefly. **Verified** in the Notepad to Bing run: Ctrl+A and Ctrl+C in a Notepad window, `clipboard.get`, and `${note.firstLine}` held the file's text. `notepad.type` overwrites the clipboard, so read it before any `notepad.type`.
 
 ---
+
+## `window.wait`
+Waits until a window whose title contains `window` is open, brings it to the front, and **fails the run** (`WINDOW_NOT_FOUND`) if it does not appear within `timeoutMs` (default `30000`, at most `300000`). `activate: "false"` leaves it where it is. Outputs `windowTitle` and `waitedMs`.
+
+Use it after every step that opens a window, screen or dialog, instead of a long fixed `delay`: the run carries on as soon as the window is there, and stops with a clear error when it never comes, rather than typing into the wrong place. It sees only that the window exists, not that its content has loaded; keep a short `delay` (500-1500) after it for slow screens. It cannot wait for a window to close.
+
+```json
+{ "stepNumber": 4, "action": "window.wait", "description": "Stop if Notepad did not open",
+  "parameters": { "window": "Notepad", "timeoutMs": "15000" } }
+```
+
+**Verified** by unit tests (a window that opens while it waits is found; a missing one fails after the timeout). On SAP GUI, see the `tracto-sap-rpa` skill.
+
+## `window.exists`
+Stores whether a window whose title contains `window` is open: `found` is `"true"` or `"false"`, `title` the full title or empty. `waitMs` (default `0`, at most `300000`) keeps looking that long before answering `"false"`. **Never fails** because the window is absent; that is what makes it usable in an `if`. Same matching as every `window` parameter (hidden and tool windows skipped).
+
+```json
+{ "action": "window.exists", "parameters": { "window": "Confirm Save As", "waitMs": "2000", "storeAs": "replace" } }
+```
+
+Use `window.wait` when the window must appear (it fails the run); use `window.exists` when it may or may not.
+
+## `file.exists`
+Stores whether a file or folder is at `path` (`%VARIABLES%` expanded): `found` `"true"`/`"false"`, `kind` `file`/`folder`/empty, `sizeBytes` a file's size (empty for a folder). Optional `type`: `any` (default), `file` or `folder`, to count only one of them. `waitMs` as above. Never fails because the path is missing.
+
+## `if`, `elseif`, `else`, `endif`
+Block markers; the same in desktop, browser and terminal segments. `if` and `elseif` take `left`, `op`, `right` and optional `ignoreCase`, plus `left2`/`op2`/`right2` ... up to `left9` and `match` (`all`, the default, or `any`) for several conditions. The steps after `if`, up to its next `elseif`, `else` or `endif`, run only when it holds; an `elseif` is checked only when everything above it in the block did not hold; the steps between `else` and `endif` run when none held. `else` and `endif` take no parameters. Steps in the branch not taken are neither run nor reported.
+
+| `op` | True when |
+|---|---|
+| `equals`, `notEquals` | the texts are (not) the same; `ignoreCase: "true"` ignores case |
+| `contains`, `startsWith`, `endsWith` | `left` holds `right`, starts or ends with it |
+| `isEmpty`, `notEmpty` | `left` is empty or blank (no `right`) |
+| `gt`, `gte`, `lt`, `lte` | both sides are numbers and the comparison holds; otherwise the step fails |
+
+A `${...}` in `left` or `right` that is not set **fails the step** (`CONFIGURATION`), naming it. `${env:...}` and `${secret:...}` are refused. Unpaired blocks fail the run before its first step. Booleans stored by a step read as `true`/`false`. See `loops-and-conditions.md`, "Inline flow", and `tracto/demo/if-else/`.
+
+**Verified** with `window.exists` + `if` on Notepad's **Confirm Save As** dialog: both branches ran in live runs (dialog absent: `else`; dialog open: `if`, Alt+Y replaced the file).
+
+## Loop markers: `while`, `break`, `continue`, `finally`, `endwhile`
+Loop markers (a **step loop**); the same in desktop, browser and terminal segments, and they nest with `if` blocks.
+
+| Marker | Parameters | Meaning |
+|---|---|---|
+| `while` | optional condition (the keys of `if`), `maxIterations` (default `100000`), `timeoutMinutes`, `onError` (`continue` default, or `stop`) | Start of the loop; a condition is checked before each pass |
+| `break` | optional condition | Leave the loop now, without running `finally` |
+| `continue` | optional condition | End this pass, run `finally`, start the next |
+| `finally` | none | Optional; the steps from here to `endwhile` run after every pass, also after a failed step |
+| `endwhile` | none | Go back to the `while` |
+
+A loop needs a way out: a condition on `while` or a `break` inside it, or the run is refused before its first step. Inside the loop `${loop.index}` is the pass number from 1, and in `finally` `${loop.failed}` (`true`/`false`) and `${loop.error}` say whether a step of this pass failed and why. Values stored inside the loop are removed at the start of every pass. Reaching `maxIterations` fails the run with `LOOP_LIMIT`, `timeoutMinutes` with `LOOP_TIMEOUT`.
+
+The usual pass asks sheet-service `/row/next` for one row (`storeAs: "next"`), `break`s on `${next.done}` equals `true`, does the work, writes the row back with `/update`, and marks a failed row in `finally`. Full rules and examples: `loops-and-conditions.md`, "Step loop", "Segment loop" and "A loop inside a loop".
 
 ## `http.get`
 | Parameter | Required | Notes |

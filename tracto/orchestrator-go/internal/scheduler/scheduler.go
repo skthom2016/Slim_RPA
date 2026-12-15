@@ -46,7 +46,7 @@ type Scheduler struct {
 
 // New returns a scheduler that checks every 15 seconds, like the other monitors.
 func New(db *sql.DB, logger *slog.Logger) *Scheduler {
-	return &Scheduler{DB: db, Logger: logger, Now: time.Now, Every: 15 * time.Second}
+	return &Scheduler{DB: db, Logger: logger, Now: time.Now, Every: 5 * time.Second}
 }
 
 // Run ticks until ctx ends. It ticks once at once, so a schedule that came due while the

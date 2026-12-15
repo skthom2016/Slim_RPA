@@ -37,7 +37,7 @@ public static class DataFlow
     private static readonly Regex Token = new(@"\$\{([^}]+)\}", RegexOptions.Compiled);
 
     /// <summary>Names the runtimes resolve themselves, so a step may always reference them.</summary>
-    private static readonly string[] Builtins = ["now.iso", "now.local", "now.date", "now.time"];
+    private static readonly string[] Builtins = ["now.iso", "now.local", "now.date", "now.time", "now.stamp"];
 
     /// <summary>
     /// Everything <paramref name="step"/> may reference, newest last. Pass the step to see the
@@ -63,6 +63,12 @@ public static class DataFlow
                         $"Segment {i + 1} ({earlier.Name}), step {producer.StepNumber}", prefix: "param.");
             }
         }
+
+        // A segment loop sets its pass number and the last failure for the segments inside it.
+        if (SegmentLoop.Holding(script, segment) is { } loop)
+            foreach (var v in ActionCatalog.LoopVariables)
+                found.Add(new DataReference($"${{param.{v}}}", $"param.{v}", DataOrigin.ScriptParameter,
+                    $"Segment loop \"{loop.Name}\""));
 
         // Steps before this one in the same segment, which need no param prefix.
         var ownSteps = segment?.Steps ?? (script.IsSegmented ? null : script.Steps);
@@ -128,6 +134,8 @@ public static class DataFlow
             if (name.StartsWith("secret:", StringComparison.Ordinal) ||
                 name.StartsWith("env:", StringComparison.Ordinal)) continue;
             if (Builtins.Contains(name, StringComparer.Ordinal)) continue;
+            // Set by a while loop for the steps inside it.
+            if (ActionCatalog.LoopVariables.Contains(name, StringComparer.Ordinal)) continue;
             // An action outside the catalogue has outputs we cannot know, so a reference below
             // a name that is produced counts as resolved.
             if (available.Any(a => a == name || name.StartsWith(a + ".", StringComparison.Ordinal))) continue;

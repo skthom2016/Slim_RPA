@@ -14,6 +14,7 @@ namespace Tracto.Desktop.Actions.Handlers;
 ///   statusCode (int)    — HTTP status code
 ///   body       (string) — response body text
 ///   json       (object) — parsed JSON (only when body is valid JSON)
+///   plus every top-level string, number and boolean field of a JSON object reply
 /// </summary>
 public sealed class HttpGetHandler : IActionHandler
 {
@@ -51,8 +52,22 @@ public sealed class HttpGetHandler : IActionHandler
             {
                 try
                 {
-                    var doc = JsonDocument.Parse(body);
-                    outputs["json"] = doc.RootElement.Clone();
+                    var root = JsonDocument.Parse(body).RootElement.Clone();
+                    outputs["json"] = root;
+                    if (root.ValueKind == JsonValueKind.Object)
+                    {
+                        foreach (var p in root.EnumerateObject())
+                        {
+                            if (outputs.ContainsKey(p.Name)) continue;
+                            switch (p.Value.ValueKind)
+                            {
+                                case JsonValueKind.String: outputs[p.Name] = p.Value.GetString(); break;
+                                case JsonValueKind.Number:
+                                case JsonValueKind.True:
+                                case JsonValueKind.False:  outputs[p.Name] = p.Value.GetRawText(); break;
+                            }
+                        }
+                    }
                 }
                 catch (JsonException)
                 {

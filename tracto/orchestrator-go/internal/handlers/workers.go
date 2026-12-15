@@ -69,7 +69,7 @@ func (h *WorkerHandler) Register(w http.ResponseWriter, r *http.Request) {
 	} else {
 		_, err = h.db.Exec(`
 			UPDATE WorkerRecords
-			SET AbsenceThresholdSeconds=$1, CapabilitiesJson=$2, LastRegisteredAt=$3, IsOnline=TRUE,
+			SET AbsenceThresholdSeconds=$1, CapabilitiesJson=$2, LastRegisteredAt=$3, LastHeartbeatAt=$3, IsOnline=TRUE,
 			    State=CASE WHEN State='Offline' THEN 'Available' ELSE State END
 			WHERE WorkerId=$4`,
 			req.AbsenceThresholdSeconds, capsJSON, now, req.WorkerID)
@@ -130,7 +130,7 @@ func computeCapabilityDigest(actionNames []string, runtimeType string) string {
 
 // GET /workers (admin list, no auth needed in dev)
 func (h *WorkerHandler) List(w http.ResponseWriter, r *http.Request) {
-	rows, err := h.db.Query(`SELECT WorkerId,RuntimeType,State,IsOnline,LastHeartbeatAt,RegisteredAt FROM WorkerRecords`)
+	rows, err := h.db.Query(`SELECT WorkerId,RuntimeType,State,IsOnline,LastHeartbeatAt,RegisteredAt,SessionState,SessionReportedAt,ServiceSessionState,ServiceReportedAt FROM WorkerRecords`)
 	if err != nil {
 		errResp(w, http.StatusInternalServerError, "DB_ERROR", err.Error())
 		return
@@ -143,14 +143,27 @@ func (h *WorkerHandler) List(w http.ResponseWriter, r *http.Request) {
 		IsOnline      bool   `json:"isOnline"`
 		LastHeartbeat string `json:"lastHeartbeatAt"`
 		RegisteredAt  string `json:"registeredAt"`
+		// SessionState is interactive, locked, disconnected or non-interactive; empty when the
+		// worker has not reported one. SessionReportedAt is when it last did.
+		SessionState      string  `json:"sessionState"`
+		SessionReportedAt *string `json:"sessionReportedAt"`
 	}
 	var items []item
 	for rows.Next() {
 		var it item
-		if err := rows.Scan(&it.WorkerID, &it.RuntimeType, &it.State, &it.IsOnline, &it.LastHeartbeat, &it.RegisteredAt); err != nil {
+		var reported sql.NullString
+		var svcReported sql.NullTime
+		var svcState string
+		if err := rows.Scan(&it.WorkerID, &it.RuntimeType, &it.State, &it.IsOnline, &it.LastHeartbeat, &it.RegisteredAt,
+			&it.SessionState, &reported, &svcState, &svcReported); err != nil {
 			dbErr(w, err)
 			return
 		}
+		if reported.Valid {
+			it.SessionReportedAt = &reported.String
+		}
+		serviceFresh := svcReported.Valid && time.Since(svcReported.Time) < serviceFreshSeconds*time.Second
+		it.SessionState = effectiveSessionState(it.SessionState, serviceFresh && svcState == "locked", svcState)
 		it.State = strings.ToUpper(it.State)
 		items = append(items, it)
 	}

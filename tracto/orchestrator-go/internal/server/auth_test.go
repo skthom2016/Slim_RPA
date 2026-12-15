@@ -135,8 +135,8 @@ func TestLoginReturnsASessionAndMeShowsTheUser(t *testing.T) {
 		t.Fatalf("me: %v", out)
 	}
 	perms, _ := out["permissions"].([]any)
-	if len(perms) != 6 {
-		t.Fatalf("an administrator holds 6 permissions: %v", perms)
+	if len(perms) != 7 {
+		t.Fatalf("an administrator holds 7 permissions: %v", perms)
 	}
 	login := e.as("").must(http.StatusOK, "POST", "/auth/login", map[string]any{"username": "admin", "password": "Admin@123#"})
 	if str(login, "token") == "" || str(login, "expiresAt") == "" {

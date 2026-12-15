@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using Tracto.Flow;
+using Tracto.Http;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -30,7 +32,13 @@ public sealed partial class TerminalRunEngine(
     public const string ShellRunAction = "shell.run";
 
     /// <summary>The actions this worker runs, as it registers them with the Orchestrator.</summary>
-    public static readonly IReadOnlyList<string> ActionNames = [ShellRunAction];
+    public static readonly IReadOnlyList<string> ActionNames = [ShellRunAction, HttpStep.Get, HttpStep.Post];
+
+    // One client for every http.get / http.post step of every run.
+    private static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
+
+    /// <summary>A variable reference, or the stand-in a value holds while the others are expanded.</summary>
+    private static readonly Regex BodyToken = new(@"\$\{([^}]+)\}|" + Open + "([0-9]+)" + Close);
 
     private static readonly HashSet<string> KnownParameters = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -89,6 +97,7 @@ public sealed partial class TerminalRunEngine(
         // ── 2. Parse and check every step before anything runs ───────────────
         FlatScript script;
         List<(FlatStep Flat, string StepId, Dictionary<string, string?> Parameters)> plan;
+        BlockPlan blocks;
         try
         {
             script = FlatScript.Parse(raw);
@@ -99,11 +108,20 @@ public sealed partial class TerminalRunEngine(
                 throw new ScriptValidationException("Script has no steps.");
 
             plan = [];
+            try
+            {
+                blocks = ControlFlow.Plan(script.Steps.Select(s => (s.StepNumber, s.Action ?? string.Empty)).ToList(),
+                    i => HasCondition(script.Steps[i].Parameters));
+            }
+            catch (ControlFlowException ex)
+            {
+                throw new ScriptValidationException(ex.Message);
+            }
             foreach (var flat in script.Steps)
             {
                 var stepId = $"step.{flat.StepNumber}";
                 var parameters = new Dictionary<string, string?>(flat.Parameters, StringComparer.OrdinalIgnoreCase);
-                CheckStep(stepId, flat.Action, parameters);
+                if (!ControlFlow.IsMarker(flat.Action)) CheckStep(stepId, flat.Action, parameters);
                 plan.Add((flat, stepId, parameters));
             }
         }
@@ -167,29 +185,103 @@ public sealed partial class TerminalRunEngine(
 
         try
         {
-            foreach (var (flat, stepId, parameters) in plan)
+            var flow = new FlowRunner(blocks, FlowVars.Over(vars, v => v));
+            for (var position = 0; position < plan.Count; position++)
             {
+                var (flat, stepId, parameters) = plan[position];
                 ct.ThrowIfCancellationRequested();
                 SeedBuiltIns(vars);
+                // Inside a loop only the first passes are logged step by step; a failure always is.
+                var detailed = flow.Detailed(position);
+
+                if (ControlFlow.IsMarker(flat.Action))
+                {
+                    var markerWatch = Stopwatch.StartNew();
+                    string Raw(string n) => parameters.TryGetValue(n, out var v) ? v ?? string.Empty : string.Empty;
+                    try
+                    {
+                        var move = flow.Move(position, Raw, () =>
+                        {
+                            var view = vars.ToDictionary(kv => kv.Key, kv => (object?)kv.Value, StringComparer.OrdinalIgnoreCase);
+                            return Condition.EvaluateAll(Raw, view);
+                        });
+                        if (detailed)
+                            steps.Add(new StepOutcome(stepId, flat.Action.Trim().ToLowerInvariant(), true, markerWatch.ElapsedMilliseconds, null));
+                        if (detailed || ControlFlow.Is(flat.Action, ControlFlow.EndWhile))
+                            log.LogInformation("[{StepId}] {Log}", stepId, SecretMask.Apply(move.Log));
+                        position = move.Next;
+                        continue;
+                    }
+                    catch (ControlFlowException ex)
+                    {
+                        var detail = SecretMask.Apply(ex.Message);
+                        steps.Add(new StepOutcome(stepId, flat.Action.Trim().ToLowerInvariant(), false, markerWatch.ElapsedMilliseconds, "VALIDATION: " + detail));
+                        log.LogError("[{StepId}] FAILED VALIDATION: {Message}", stepId, detail);
+                        if (flow.Caught(position, detail, out var why) is int caughtAt)
+                        {
+                            log.LogWarning("[{StepId}] {Why}", stepId, why);
+                            position = caughtAt;
+                            continue;
+                        }
+                        terminal = "Failed";
+                        category = "VALIDATION";
+                        message = $"{stepId} ({flat.Action}) failed: {detail}";
+                        break;
+                    }
+                }
                 var sw = Stopwatch.StartNew();
-                log.LogInformation("[{StepId}] {Action}  {Description}", stepId, flat.Action, flat.Description ?? string.Empty);
+                if (detailed)
+                    log.LogInformation("[{StepId}] {Action}  {Description}", stepId, flat.Action, flat.Description ?? string.Empty);
 
                 string? error = null, errorCategory = null;
                 Dictionary<string, string>? evidence = null;
                 string? storeAs = null;
                 try
                 {
+                  if (HttpStep.IsHttp(flat.Action))
+                  {
+                    var hp = PrepareHttp(stepId, flat.Action, parameters, vars, secrets, out var bodyError);
+                    storeAs = Blank(hp.GetValueOrDefault("storeAs"));
+                    if (bodyError is not null)
+                    {
+                        errorCategory = "VALIDATION";
+                        error = "INVALID_JSON_BODY: " + bodyError;
+                    }
+                    else
+                    {
+                        var r = await HttpStep.RunAsync(Http, flat.Action, hp, ct).ConfigureAwait(false);
+                        if (detailed) log.LogInformation("[{StepId}] {Action} {Url} -> {Status}", stepId, flat.Action.Trim().ToLowerInvariant(),
+                            SecretMask.Apply(hp.GetValueOrDefault("url")), r.StatusCode == 0 ? "no reply" : r.StatusCode.ToString());
+                        if (!r.Succeeded)
+                        {
+                            ct.ThrowIfCancellationRequested();
+                            errorCategory = r.ErrorCategory switch { "TIMEOUT" => "TIMEOUT", "CONFIGURATION" => "VALIDATION", _ => "ENVIRONMENT" };
+                            error = r.Error;
+                        }
+                        else
+                        {
+                            evidence = new Dictionary<string, string>(r.Outputs);
+                            if (storeAs is not null && evidence.Values.Any(secrets.HoldsSecret))
+                            {
+                                errorCategory = "VALIDATION";
+                                error = "CREDENTIAL_IN_OUTPUT: the step's output would hold a secret value, so it is not stored";
+                            }
+                        }
+                    }
+                  }
+                  else
+                  {
                     var shell = (parameters.GetValueOrDefault("shell") ?? Shells.PowerShell).Trim().ToLowerInvariant();
                     var env = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                     var p = Prepare(stepId, shell, parameters, vars, secrets, env, out var usesRefs);
                     storeAs = Blank(p.GetValueOrDefault("storeAs"));
 
                     var request = BuildRequest(stepId, shell, p, env, usesRefs);
-                    log.LogInformation("[{StepId}] {Shell} in {Dir}: {Command}", stepId, shell, request.WorkingDir,
+                    if (detailed) log.LogInformation("[{StepId}] {Shell} in {Dir}: {Command}", stepId, shell, request.WorkingDir,
                         request.ScriptPath is null ? request.Command : $"{request.ScriptPath} {request.ScriptArgs}".TrimEnd());
 
                     var result = await runner.RunAsync(request, ct).ConfigureAwait(false);
-                    LogOutput(stepId, result);
+                    if (detailed) LogOutput(stepId, result);
 
                     if (result.TimedOut)
                     {
@@ -211,6 +303,7 @@ public sealed partial class TerminalRunEngine(
                             error = "CREDENTIAL_IN_OUTPUT: the step's output would hold a secret value, so it is not stored";
                         }
                     }
+                  }
                 }
                 catch (ScriptValidationException ex)
                 {
@@ -219,20 +312,27 @@ public sealed partial class TerminalRunEngine(
                 }
 
                 sw.Stop();
-                steps.Add(new StepOutcome(stepId, flat.Action, error is null, sw.ElapsedMilliseconds,
-                    error is null ? null : $"{errorCategory}: {error}"));
+                if (detailed || error is not null)
+                    steps.Add(new StepOutcome(stepId, flat.Action, error is null, sw.ElapsedMilliseconds,
+                        error is null ? null : $"{errorCategory}: {error}"));
 
                 if (error is not null)
                 {
+                    log.LogError("[{StepId}] FAILED {Category}: {Message}", stepId, errorCategory, error);
+                    if (flow.Caught(position, SecretMask.Apply(error), out var why) is int caughtAt)
+                    {
+                        log.LogWarning("[{StepId}] {Why}", stepId, why);
+                        position = caughtAt;
+                        continue;
+                    }
                     terminal = "Failed";
                     category = errorCategory;
                     message = $"{stepId} ({flat.Action}) failed: {error}";
-                    log.LogError("[{StepId}] FAILED {Category}: {Message}", stepId, errorCategory, error);
                     break;
                 }
 
                 StoreEvidence(storeAs, evidence!, vars, outputs);
-                log.LogInformation("[{StepId}] OK ({Ms} ms)", stepId, sw.ElapsedMilliseconds);
+                if (detailed) log.LogInformation("[{StepId}] OK ({Ms} ms)", stepId, sw.ElapsedMilliseconds);
             }
         }
         catch (OperationCanceledException)
@@ -255,11 +355,29 @@ public sealed partial class TerminalRunEngine(
 
     // ── checking ─────────────────────────────────────────────────────────────
 
+    /// <summary>Whether a step holds a condition, so a loop's while can be its way out.</summary>
+    private static bool HasCondition(IReadOnlyDictionary<string, string?>? p) =>
+        p is not null && ((p.TryGetValue("left", out var l) && !string.IsNullOrWhiteSpace(l)) ||
+                          (p.TryGetValue("op", out var o) && !string.IsNullOrWhiteSpace(o)));
+
     /// <summary>Everything that can be checked before the run starts, so a mistake runs nothing.</summary>
     private void CheckStep(string stepId, string action, Dictionary<string, string?> p)
     {
+        if (HttpStep.IsHttp(action))
+        {
+            if (HttpStep.Problem(action, p) is { } problem)
+                throw new ScriptValidationException($"{stepId}: {problem}.");
+            if (Blank(p.GetValueOrDefault("storeAs")) is { } httpStoreAs && !StoreAsPattern().IsMatch(httpStoreAs))
+                throw new ScriptValidationException($"{stepId}: storeAs '{httpStoreAs}' must be letters, digits and _.");
+            foreach (var (key, value) in p)
+                if (value is not null && WorkerSecretPattern().IsMatch(value))
+                    throw new ScriptValidationException($"{stepId}: a worker secret (${{secret:...}}) cannot be used in an http step; use a group variable (${{env:...}}).");
+            return;
+        }
+
         if (!string.Equals(action, ShellRunAction, StringComparison.OrdinalIgnoreCase))
-            throw new ScriptValidationException($"{stepId}: unknown action '{action}'; a terminal step uses '{ShellRunAction}'.");
+            throw new ScriptValidationException(
+                $"{stepId}: unknown action '{action}'; a terminal step uses '{ShellRunAction}', '{HttpStep.Get}' or '{HttpStep.Post}'.");
 
         foreach (var key in p.Keys)
             if (!KnownParameters.Contains(key))
@@ -439,6 +557,52 @@ public sealed partial class TerminalRunEngine(
         return result;
     }
 
+    /// <summary>
+    /// The parameters of an http step with every variable put in. A group variable, plain or
+    /// secret, may be used (it goes into the request, never a command line). In a JSON body a
+    /// value inside a JSON string is escaped; <paramref name="bodyError"/> says when the body is
+    /// not valid JSON afterwards.
+    /// </summary>
+    private static Dictionary<string, string?> PrepareHttp(
+        string stepId, string action, Dictionary<string, string?> parameters, Dictionary<string, string> vars,
+        RunSecrets secrets, out string? bodyError)
+    {
+        var standIns = new List<string>();
+        var held = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, value) in parameters)
+        {
+            if (value is null || !value.Contains("${", StringComparison.Ordinal)) { held[key] = value; continue; }
+            held[key] = RunSecrets.ReplaceRefs(value, vars, name =>
+            {
+                if (!secrets.Values.TryGetValue(name, out var e))
+                    throw new ScriptValidationException($"{stepId}: variable '{name}' was not given to this run.");
+                standIns.Add(e.Value);
+                return $"{Open}{standIns.Count - 1}{Close}";
+            });
+        }
+
+        var result = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (key, v) in held)
+        {
+            if (v is null) { result[key] = null; continue; }
+            var x = VariablePattern().Replace(v, m => vars.TryGetValue(m.Groups[1].Value, out var val) ? val : m.Value);
+            result[key] = StandIn().Replace(x, m => standIns[int.Parse(m.Groups[1].Value)]);
+        }
+
+        bodyError = null;
+        if (HttpStep.IsPost(action) && JsonBody.IsJson(result.GetValueOrDefault("contentType")) &&
+            held.GetValueOrDefault("body") is { } template)
+        {
+            var body = JsonBody.Expand(template, BodyToken, m => m.Groups[2].Success
+                ? standIns[int.Parse(m.Groups[2].Value)]
+                : vars.TryGetValue(m.Groups[1].Value, out var val) ? val : null);
+            result["body"] = body;
+            try { JsonBody.Check(body); }
+            catch (JsonBodyException ex) { bodyError = ex.Message; }
+        }
+        return result;
+    }
+
     private ShellRequest BuildRequest(
         string stepId, string shell, Dictionary<string, string?> p, Dictionary<string, string> env, bool usesRefs)
     {
@@ -522,6 +686,7 @@ public sealed partial class TerminalRunEngine(
         vars["now.local"] = now.ToString("yyyy-MM-dd HH:mm:ss");
         vars["now.date"]  = now.ToString("yyyy-MM-dd");
         vars["now.time"]  = now.ToString("HH:mm:ss");
+        vars["now.stamp"] = now.ToString("yyyyMMdd-HHmmss");
     }
 
     private static void StoreEvidence(

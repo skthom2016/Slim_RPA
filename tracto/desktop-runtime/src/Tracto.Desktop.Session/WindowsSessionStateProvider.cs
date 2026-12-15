@@ -70,7 +70,17 @@ public sealed class WindowsSessionStateProvider : ISessionStateProvider
         if (desktopState != SessionState.Interactive)
             return desktopState;
 
-        // 2. Check WTS connection state for disconnect detection.
+        // 2. Windows 10 and 11 show the lock screen picture inside the user's own session, on the
+        //    normal desktop, so the input desktop test above only catches the moments when the PIN
+        //    box is up. Windows itself knows the session is locked: ask it.
+        var wts = QueryWtsSessionInfo();
+        if (wts is { } info)
+        {
+            var classified = ClassifyWts(info.ConnectState, info.Flags);
+            if (classified != SessionState.Interactive) return classified;
+        }
+
+        // 3. Check WTS connection state for disconnect detection.
         var connectState = QueryWtsConnectState();
         if (connectState != SessionState.Interactive)
             return connectState;
@@ -103,8 +113,7 @@ public sealed class WindowsSessionStateProvider : ISessionStateProvider
 
         if (hDesk == nint.Zero)
         {
-            // Cannot open the input desktop — likely running in a service/non-interactive context.
-            return SessionState.NonInteractive;
+            return ClassifyUnopenableInputDesktop(ProcessSessionId());
         }
 
         try
@@ -130,6 +139,47 @@ public sealed class WindowsSessionStateProvider : ISessionStateProvider
         {
             NativeMethods.CloseDesktop(hDesk);
         }
+    }
+
+    /// <summary>
+    /// What it means when the input desktop cannot be opened. A program in a user's session (session
+    /// 1 or higher) is refused the input desktop exactly when a secure desktop is showing: the lock
+    /// screen, the sign-in screen or a UAC prompt. Keys cannot reach the application then, so the
+    /// session counts as locked. A program in session 0 is a service with no desktop at all.
+    /// </summary>
+    public static SessionState ClassifyUnopenableInputDesktop(uint sessionId) =>
+        sessionId == 0 ? SessionState.NonInteractive : SessionState.Locked;
+
+    private static uint ProcessSessionId()
+    {
+        using var me = System.Diagnostics.Process.GetCurrentProcess();
+        return me.SessionId < 0 ? 0u : (uint)me.SessionId;
+    }
+
+    /// <summary>
+    /// Turns the connection state and the session flag Windows reports (WTSINFOEX_LEVEL1) into a
+    /// session state. The flag is 0 when the session is locked and 1 when it is not.
+    /// </summary>
+    public static SessionState ClassifyWts(int connectState, int sessionFlags) =>
+        connectState != 0 ? SessionState.Disconnected
+        : sessionFlags == 0 ? SessionState.Locked
+        : SessionState.Interactive;
+
+    private static (int ConnectState, int Flags)? QueryWtsSessionInfo()
+    {
+        const int WTSSessionInfoEx = 25;
+        if (!NativeMethods.WTSQuerySessionInformationW(
+                NativeMethods.WTS_CURRENT_SERVER_HANDLE, NativeMethods.WTS_CURRENT_SESSION,
+                (NativeMethods.WTS_INFO_CLASS)WTSSessionInfoEx, out var buffer, out var bytes))
+            return null;
+        try
+        {
+            // WTSINFOEXW: Level (4 bytes), then WTSINFOEX_LEVEL1_W, which holds 64-bit values and so
+            // starts at offset 8: SessionId at 8, SessionState at 12, SessionFlags at 16.
+            if (bytes < 20 || Marshal.ReadInt32(buffer, 0) != 1) return null;
+            return (Marshal.ReadInt32(buffer, 12), Marshal.ReadInt32(buffer, 16));
+        }
+        finally { NativeMethods.WTSFreeMemory(buffer); }
     }
 
     private static SessionState QueryWtsConnectState()
