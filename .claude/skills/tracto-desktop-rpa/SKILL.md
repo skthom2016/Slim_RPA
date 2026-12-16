@@ -5,7 +5,7 @@ description: Use when asked to create, edit, clean, review or validate a Tracto 
 
 # Tracto desktop RPA scripts
 
-Created: 2026-11-02 | Last updated: 2026-12-15
+Created: 2026-11-02 | Last updated: 2026-12-16
 
 A script is one JSON file. It holds an ordered list of **segments**, and each segment holds an
 ordered list of **steps**. The Desktop Runtime (Windows) runs a desktop segment's steps top to
@@ -300,7 +300,7 @@ can. Its outputs reach later segments the same way, `${param.name.value}`,
 Write those steps with the **`tracto-terminal-rpa`** skill. This skill's validator checks terminal
 steps in full (parameters, shells, `okExitCodes`, secrets). A terminal segment has `runtime`,
 `steps` and an optional `name`; `mode` and `profile` are not valid on it. Example:
-`tracto/demo/terminal-mix/` (desktop main job; child with terminal, browser and terminal segments).
+`references/templates/terminal-mix-main.json` (desktop main job) and `terminal-mix-child.json` (child with terminal, browser and terminal segments).
 
 ## Verified runs
 
@@ -463,9 +463,9 @@ with the files checked on disk afterwards. Templates for each are in `references
 - `references/templates/*.json`: working scripts to copy. The verified ones from the table
   above are `skill-one-segment.json`, `skill-two-segments.json`, `skill-three-segments.json`
   and `skill-calculator.json`; `segmented-notepad-to-bing.json` is desktop then browser.
-  Inline flow, each copied from a verified demo: `inline-if-dialog.json` (`window.exists` and
-  `if` / `else` on a dialog that appears only sometimes), `inline-segment-loop.json` (a segment
-  loop over terminal, browser and desktop segments, one sheet row per pass, segments named in
-  `loops`) and `inline-nested-loop.json` (a step loop over each item's lines inside a segment loop).
+  Inline flow: the `inline-*.json` files, each a copy of a script that ran, listed with what they
+  show in `references/loops-and-conditions.md`. `terminal-mix-main.json` / `terminal-mix-child.json`
+  (main and child with terminal, browser and terminal segments), `many-sites-main.json` and
+  `desktop-credential-check.json` (group variables in a desktop segment).
 - `scripts/validate.js`: offline validator (needs only Node) for segmented and flat files.
   `scripts/actions.json`: the desktop action table it uses.

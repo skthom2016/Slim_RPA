@@ -5,7 +5,7 @@ description: Use when asked to create, edit, clean, review or validate a Tracto 
 
 # Tracto browser RPA scripts
 
-Created: 2026-11-06 | Last updated: 2026-12-15
+Created: 2026-11-06 | Last updated: 2026-12-16
 
 A script is one JSON file holding an ordered list of **segments**, each with an ordered list of
 **steps**. The Browser Runtime runs a browser segment's steps top to bottom in Playwright
@@ -19,7 +19,7 @@ A flow can be:
   segments with the `tracto-desktop-rpa` skill; the shapes and the hand-off are identical;
 - **browser and terminal segments mixed** (and desktop too): a terminal segment runs commands
   (PowerShell, cmd, bash, docker) and passes their output on. Write it with the
-  `tracto-terminal-rpa` skill. Example: `tracto/demo/terminal-mix/` (terminal, browser, terminal).
+  `tracto-terminal-rpa` skill. Example: `references/templates/terminal-mix-main.json` and `terminal-mix-child.json` (terminal, browser, terminal).
 
 Everything here was checked against `TractoRuntime.Browser.Host/StepTranslator.cs`, which
 rejects a bad script before a browser opens. Where something was run on a live worker it says
@@ -215,7 +215,7 @@ choice for a search or any public page and lets several runs go at once.
      `break` on `${next.done}` (or the segment loop's `breakWhen`) leaves when none is left. A
      `finally` part (or `finallyFrom` segment) marks a failed item; a failed item ends only its pass.
      A step loop keeps the browser open and signed in between items: sign in once before the
-     `while` (verified, `tracto/demo/acme-loop/`).
+     `while` (verified, `references/templates/inline-step-loop-sheet.json`).
    - **Main-child architecture:** when each item must be its own run, to repeat for each item (rows of a sheet, invoices in a PDF,
      files in a folder, records from an API), write a small child script for one item (the item
      arrives as `${param.<name>}`, the results leave as `storeAs`), and let a main job start a
@@ -290,7 +290,9 @@ choice for a search or any public page and lets several runs go at once.
 - `references/limits.md`: what the runtime cannot do, and what to ask for.
 - `references/templates/*.json`: scripts to copy. `inline-step-loop-sheet.json` is the inline
   flow's step loop in one browser segment: sign in once, then every row of a sheet (`/row/next`,
-  `break`, `/update`, a `finally` that marks a failed row), copied from the verified `acme-loop`.
+  `break`, `/update`, a `finally` that marks a failed row), copied from a verified run.
+  The other inline flow templates (`inline-*.json`) and the table describing them are in
+  `references/loops-and-conditions.md`.
 - `scripts/validate.js`: offline validator (needs only Node) for flat and segmented files.
   `scripts/actions.json`: the action table it uses.
 

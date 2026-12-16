@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "params": {
     "title": "One segment note",
-    "notePath": "C:\\Users\\TNT\\Documents\\tracto-skill-test\\one.txt",
+    "notePath": "C:\\data\\tracto-skill-test\\one.txt",
     "noteName": "one.txt"
   },
   "segments": [

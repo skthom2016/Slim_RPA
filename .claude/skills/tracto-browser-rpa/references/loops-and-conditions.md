@@ -1,6 +1,6 @@
 # Loops and conditions
 
-Created: 2026-11-11 | Last updated: 2026-12-15
+Created: 2026-11-11 | Last updated: 2026-12-16
 
 Tracto has two ways to build a process that decides or repeats. Use these names; a developer who names one gets that one.
 
@@ -151,7 +151,8 @@ Batch states: `Running`, `Completed`, `CompletedWithErrors`, `Cancelled`, `Stopp
 - **Close the workbook in Excel.** A result that cannot be written stops the batch (`Stopped`) rather than losing work.
 - sheet-service needs to reach the Orchestrator (default `http://127.0.0.1:5080`, setting `SHEET_SERVICE_ORCHESTRATOR_URL`). Three rows in a row that cannot reach it stop the batch.
 
-Full API: `tracto/sheet-service/README.md`, section "Running a child job for each row".
+The request, the rules and the reply above are all a script needs. The full sheet-service API is
+in the sheet service's own `README.md`, for people changing the service.
 
 ### Changing the child later
 
@@ -197,25 +198,23 @@ One script decides and repeats on its own:
 4. **Step loop:** `while` ... `endwhile` inside a segment, repeated by the runtime.
 5. **Segment loop:** `loops` over a range of segments, repeated by the Orchestrator.
 
-No child job is queued in an inline flow. Samples:
+No child job is queued in an inline flow.
 
-| Folder | Shows |
-|---|---|
-| `tracto/demo/if-else/` | Step branches in all three runtimes and a segment `when` |
-| `tracto/demo/role-flow/` | Values read through a Go API, segment and step branches |
-| `tracto/demo/acme-loop/` | A step loop in one browser segment: sign in once, then every invoice of a sheet |
-| `tracto/demo/acme-segment-loop/` | A segment loop over browser, terminal and desktop segments, one invoice per pass |
-| `tracto/demo/nested-loop/` | A step loop inside a segment loop: invoices, and each invoice's lines |
+Templates to start from, all in this skill's `references/templates/` (the same files are in the
+desktop, browser and terminal skills). Each is a copy of a script that ran; paths are
+`C:\data\...` placeholders and every sign-in comes from group variables. Sheets are not included:
+make one with the columns listed and a `Status` and `Message` column.
 
-Templates to start from (in each skill's `references/templates/`):
-
-| Template | Skill | Shows |
+| Template | Shows | Sheet columns it reads |
 |---|---|---|
-| `inline-if-dialog.json` | desktop | `window.exists`, then `if` / `else` on a dialog that appears only sometimes |
-| `inline-step-loop-sheet.json` | browser | A step loop in one browser segment: sign in once, then one sheet row per pass |
-| `inline-step-loop-rows.json` | terminal | A step loop in one terminal segment: one command per sheet row |
-| `inline-segment-loop.json` | desktop | A segment loop over terminal, browser and desktop segments, segments named in `loops` |
-| `inline-nested-loop.json` | desktop | A step loop over each item's lines inside a segment loop over the items |
+| `inline-if-dialog.json` | `window.exists`, then `if` / `else` on a dialog that appears only sometimes (Notepad's **Confirm Save As**) | none |
+| `inline-branch-every-runtime.json` | Step branches (`if`, `elseif`, `else`, `match` `any`/`all`) in desktop, browser and terminal segments, and a segment `when` | none |
+| `inline-when-segments.json` | A value read through a Go API (sheet-service `/cell`), then segments run or `SKIPPED` by `when` (manager / developer) | the cell holding the role |
+| `inline-step-loop-sheet.json` | A step loop in one browser segment: sign in once, then one sheet row per pass | `Id` |
+| `inline-step-loop-rows.json` | A step loop in one terminal segment: one command per sheet row | `Id` |
+| `inline-segment-loop.json` | A segment loop over terminal, browser and desktop segments, segments named in `loops` | `Id` |
+| `inline-nested-loop.json` | A step loop over each item's lines inside a segment loop over the items | items: `Id`, `Customer`; lines sheet per item: `Line`, `Item`, `Amount` |
+| `inline-loop-restart-when.json` | A segment loop with no sheet (pass counter in a terminal step) and a `when` on the loop's last segment | none |
 
 ### Step branch: `if` / `elseif` / `else` / `endif`
 
@@ -254,7 +253,7 @@ The same blocks work in desktop, browser and terminal segments. For a choice abo
 - A value stored by a step inside a branch that did not run is not set; an `if` that reads it later fails, and other steps type the `${...}` literally. Store it on both branches, or read it only inside the branch.
 - **Probes per runtime.** Desktop: `window.exists`, `file.exists`. Browser: `exists` (the element as any browser step names it, `waitMs` 0 to 300000; outputs `found`, `count`). Terminal: any `shell.run` output (`${x.value}`, `${x.exitCode}` with `okExitCodes` so a non-zero code does not fail the step), for example `Test-Path` stores `True`/`False`.
 - The run log shows each decision, for example `if 'true' equals 'true' is true: running its steps`. Steps in a branch that is not taken are neither run nor reported.
-- Full example: `tracto/demo/if-else/notepad-save-or-replace_1.0.0.json`. **Verified** on Windows 11: the first run found no file, saw no Replace dialog and ran the `else` steps; the second run saw **Confirm Save As**, ran the `if` steps (Alt+Y) and replaced the file. Both `SUCCEEDED`.
+- Full example: `templates/inline-if-dialog.json`. **Verified** on Windows 11: the first run found no file, saw no Replace dialog and ran the `else` steps; the second run saw **Confirm Save As**, ran the `if` steps (Alt+Y) and replaced the file. Both `SUCCEEDED`.
 
 ### Segment branch: `when` on a segment
 
@@ -271,7 +270,7 @@ For a choice between whole stages of one flow, often in different runtimes (a ma
 - A skipped segment produces no outputs; a later segment that reads them must have the same condition, or check with `if`.
 - When the last segments are all skipped, the run ends `SUCCEEDED`. `GET /jobs/{runId}` lists a skipped segment as `SKIPPED`; the journal has `SEGMENT_SKIPPED` with the values compared, and `SEGMENT_CONDITION_MET` for one that ran.
 - Several conditions: `left2` / `op2` / `right2` with `match` `all` or `any`. A catch-all "any other role" segment is `match: all` with `notEquals` for each named role.
-- **Verified** with `tracto/demo/role-flow/` (read the role from Excel; manager: files and manager email; developer: developer email; any other role: both skipped), all three roles `SUCCEEDED` with the expected segments skipped.
+- **Verified** with the script in `templates/inline-when-segments.json` (read the role from Excel; manager: files and manager email; developer: developer email; any other role: both skipped), all three roles `SUCCEEDED` with the expected segments skipped.
 
 ### Go decision call: ask a Go API, then branch
 
@@ -297,7 +296,7 @@ When the rule is more than `if` can say (many conditions together, arithmetic, d
 - **A reply that is not 2xx fails the step**, and with it the run. A rule the API cannot decide should answer 200 with an `action` such as `unknown`, so the script's `else` handles it.
 - **Always write the `else`.** It catches an answer the script does not know, so a new value in the API is seen instead of silently doing nothing.
 - **The API answers at once.** It decides and replies; it does not queue a job or wait for one. (A Go API that queues a child is main-child, below.)
-- **No decision API exists yet.** sheet-service answers questions about sheets (`/cell`, which `role-flow` uses to read the role and then branch on it), not business rules. When a task needs a rule API, say so and design the endpoint (route, request fields, reply fields, what it answers when no rule matches) before writing the script against it. Do not invent a request shape for an endpoint that does not exist.
+- **No decision API exists yet.** sheet-service answers questions about sheets (`/cell`, which `templates/inline-when-segments.json` uses to read the role and then branch on it), not business rules. When a task needs a rule API, say so and design the endpoint (route, request fields, reply fields, what it answers when no rule matches) before writing the script against it. Do not invent a request shape for an endpoint that does not exist.
 - **Values sent are plain text in the request.** Never send a `${env:...}` secret to a decision API.
 
 ### Step loop: `while` ... `endwhile`
@@ -314,7 +313,7 @@ The same blocks work in desktop, browser and terminal segments. For repeating st
 
 **A loop must have a way out**: a condition on `while`, or a `break` inside it. A loop with neither is refused before the first step (and by the validators and the Designer).
 
-The usual shape, one sheet row per pass (verified, `tracto/demo/acme-loop/`, browser):
+The usual shape, one sheet row per pass (verified, `templates/inline-step-loop-sheet.json`, browser):
 
 ```json
 { "stepNumber": 6,  "action": "http.post", "parameters": { "url": "${param.sheetApi}/row/reset",
@@ -389,7 +388,7 @@ One pass runs `from` .. `to` in order; after `to` the next pass starts at `from`
 
 ### A loop inside a loop
 
-The outer loop is a **segment loop** over the items; one of its segments holds a **step loop** over each item's sub-items. Verified with `tracto/demo/nested-loop/` (invoices, and each invoice's lines):
+The outer loop is a **segment loop** over the items; one of its segments holds a **step loop** over each item's sub-items. Verified with `templates/inline-nested-loop.json` (invoices, and each invoice's lines):
 
 ```
 segment 1  terminal  reset the invoice rows                          (once)
@@ -483,8 +482,8 @@ Copying a block of steps N times looks like a loop but is not one. The number of
 
 ## Verified and not verified
 
-- **Inline flow, run live:** step branches in desktop, browser and terminal segments, `elseif` chains, `match` `all`/`any`, and segment `when` (`tracto/demo/if-else/`, `tracto/demo/role-flow/`); values read through a Go API (sheet-service `/cell`) and branched on. **Not run:** a Go decision API for business rules, because none exists yet.
-- **Inline loops, run live** on Windows 11 with a real Orchestrator and workers: a step loop in one browser segment over an ACME sheet (`acme-loop`: 3 invoices `Done`, the unknown one `Failed` by `finally`, `break` on `done`); a segment loop over browser, terminal and desktop segments (`acme-segment-loop`: 5 passes, 1 failed, 83 s for 18 segment runs, segments named in `loops`, `item` shown per pass); a step loop inside a segment loop (`nested-loop`); a segment `when` inside a loop, including on the loop's last segment, and an Orchestrator restart in the middle of a loop, where the loop carried on from the same pass and no segment ran twice (`loop-restart-when`). Step loops in desktop and terminal segments are covered by automated tests and the nested-loop run (terminal).
+- **Inline flow, run live:** step branches in desktop, browser and terminal segments, `elseif` chains, `match` `all`/`any`, and segment `when` (`templates/inline-branch-every-runtime.json`, `templates/inline-when-segments.json`); values read through a Go API (sheet-service `/cell`) and branched on. **Not run:** a Go decision API for business rules, because none exists yet.
+- **Inline loops, run live** on Windows 11 with a real Orchestrator and workers: a step loop in one browser segment over an ACME sheet (`templates/inline-step-loop-sheet.json`: 3 invoices `Done`, the unknown one `Failed` by `finally`, `break` on `done`); a segment loop over browser, terminal and desktop segments (`templates/inline-segment-loop.json`: 5 passes, 1 failed, 83 s for 18 segment runs, segments named in `loops`, `item` shown per pass); a step loop inside a segment loop (`templates/inline-nested-loop.json`); a segment `when` inside a loop, including on the loop's last segment, and an Orchestrator restart in the middle of a loop, where the loop carried on from the same pass and no segment ran twice (`templates/inline-loop-restart-when.json`). Step loops in desktop and terminal segments are covered by automated tests and the nested-loop run (terminal).
 - **Inline loops, automated tests only:** `LOOP_LIMIT`, `onError` `stop`, two segment loops in one script with segments between them.
 - **A restart of the Orchestrator:** a worker that finishes while the Orchestrator is down keeps its result and sends it again (every 1 to 15 seconds, for up to 10 minutes), so the run is not queued and done a second time.
 - **Inline loops, not run and not tested:** `timeoutMinutes` (`LOOP_TIMEOUT`), and a browser file download inside a loop.

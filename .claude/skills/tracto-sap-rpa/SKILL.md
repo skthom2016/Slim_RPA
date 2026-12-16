@@ -5,7 +5,7 @@ description: Use when asked to automate SAP with Tracto (SAP GUI for Windows, SA
 
 # Tracto and SAP
 
-Created: 2026-12-14 | Last updated: 2026-12-15
+Created: 2026-12-14 | Last updated: 2026-12-16
 
 This skill is a reference. Every client has its own SAP system, its own users and its own way of
 working: other T-codes, other tables, other fields, other values. The examples here (SAP Logon,
@@ -17,14 +17,14 @@ A Tracto SAP script is an ordinary Tracto script. Write its desktop segments wit
 `tracto-desktop-rpa` skill (format, `stepNumber`, all values as strings, `${param.x}`, `storeAs`,
 the validator). This skill adds what is particular to SAP.
 
-The people's guide, with the client questionnaire and the worked example, is
-`tracto/docs/SAP/` (`README.md`, `invoice-list-export.md`).
+Everything needed is in this skill: the client questions and robot PC setup in
+`references/client-questions.md`, and the worked example in `templates/`.
 
 ## 1. Choose the method first
 
 | Method | How | Needs | Locked screen | Strength | Weakness |
 |---|---|---|---|---|---|
-| **Keyboard driving of SAP GUI** | Desktop segment: `type`, `key`, `delay` into the SAP GUI window | SAP GUI installed, a robot user | Must be unlocked (see `tracto/docs/unlocking-locked-machines.md`) | Works today with no SAP-side change; logon, table read, grid filter and export all done by keys | Timing and layout dependent; cannot read the screen; slow (fixed delays) |
+| **Keyboard driving of SAP GUI** | Desktop segment: `type`, `key`, `delay` into the SAP GUI window | SAP GUI installed, a robot user | Must be unlocked (the unlock service on the robot PC signs it in before a desktop job) | Works today with no SAP-side change; logon, table read, grid filter and export all done by keys | Timing and layout dependent; cannot read the screen; slow (fixed delays) |
 | **SAP GUI Scripting** | A script that talks to the SAP GUI's scripting interface (COM), for example from a terminal segment | Scripting allowed on the server (profile parameter `sapgui/user_scripting`) **and** in the SAP GUI options of the robot PC | Not needed for input | Reads fields, the status bar and screen state; presses buttons by id; knows when a screen is ready | Often switched off by SAP teams; **not tried in Tracto yet** |
 | **RFC / BAPI / OData** | A Go service or a terminal command calls SAP directly | A technical user, network access, the SAP team's approval | Not needed | Fast, exact, no screen | Needs SAP-side access; **not tried in Tracto yet** |
 | **Fiori or SAP GUI for HTML** | Browser segment | A Fiori launchpad or Web GUI URL | Not needed | Browser waits and reads text | Only for apps the client exposes in Fiori; **not tried in Tracto yet** |
@@ -42,7 +42,7 @@ fallback when none of the others is allowed. It is the only one verified so far,
 - Whether the robot user gets a "multiple logon" or system message popup at logon.
 - Where exported files may be written.
 
-The full list is in `tracto/docs/SAP/README.md`, "Questions for the client".
+The full list, and the robot PC setup, is in `references/client-questions.md`.
 
 ## 3. Credentials
 
@@ -217,7 +217,7 @@ key outside the first table as something to confirm on the client's system.
 - **SAP's tooltip window.** SAP GUI keeps a small visible tooltip window titled `SAP Easy Access Logon Screen`, above the real `SAP Easy Access` window. Before the Desktop Runtime skipped tool windows, a step with `window` = `SAP Easy Access` activated that tooltip and every key after it was lost (the logon worked, `/nSE16N` was never typed). A runtime from 2026-12-14 on skips it.
 - **Session timeout.** SAP logs an idle user off. A flow must log on at its start and not rely on a session left open.
 - **One robot, one SAP session.** Close what the flow opened (`/nex`), so the next run starts from SAP Logon.
-- **Locked screen.** Keyboard driving needs the screen unlocked; the Orchestrator holds and unlocks it (`tracto/docs/unlocking-locked-machines.md`).
+- **Locked screen.** Keyboard driving needs the screen unlocked; the Orchestrator holds the job and the unlock service installed on the robot PC signs it in.
 - **Mouse clicks** by coordinates depend on resolution, scaling and theme. Prefer keys; if a click is unavoidable, note the screen settings it was taken on.
 
 ## 7. Verified and not verified
@@ -236,10 +236,12 @@ key outside the first table as something to confirm on the client's system.
 The keys were first found by sending them one at a time to the live SAP GUI with a screenshot
 after each, then run as a Tracto script. Mark a recipe verified only after a Tracto run that
 reached `SUCCEEDED` **and** whose result was checked (the file exists, the rows are right).
-Update this table and `tracto/docs/SAP/` together.
+Update this table, `references/client-questions.md` and the templates together.
 
 ## Files
 
 - `templates/sap-logon_1.0.0.json`: the verified logon, ready to copy.
-- Worked example: `tracto/demo/sap/sap-invoice-list-export_0.1.0.json` (logon, SE16N, VBRK, filter F2, export to xlsx, log off) and its write-up `tracto/docs/SAP/invoice-list-export.md`.
+- `templates/sap-invoice-list-export_0.1.0.json`: the worked example (logon, SE16N, VBRK, filter F2,
+  export to xlsx, log off). Its screens and keys are explained in sections 4.4 and 4.5.
+- `references/client-questions.md`: questions for the client and the robot PC setup.
 - Validate with the desktop skill's validator: `node .claude/skills/tracto-desktop-rpa/scripts/validate.js <file>.json`.

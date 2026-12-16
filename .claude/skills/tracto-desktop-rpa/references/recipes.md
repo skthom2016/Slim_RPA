@@ -1,6 +1,6 @@
 # Recipes
 
-Created: 2026-11-02 | Last updated: 2026-12-15
+Created: 2026-11-02 | Last updated: 2026-12-16
 
 Each recipe says whether it was **verified** (run on a Windows 11 machine with the real runtime) or only follows from how the runtime works. Step JSON is shown compactly; every value is a string in the real file.
 
@@ -340,7 +340,7 @@ Orchestrator's Groups page that lists this script. The script reads them with th
 in front (`GP100_`, where 100 is the number shown on the group page). Do not put the password in the script, a
 parameter or a sheet. `references/credentials.md` has the rules (the name, masking, why `reply`
 cannot hold the password). Files:
-`tracto/demo/many-sites/desktop-credential-check_1.0.0.json`.
+`templates/desktop-credential-check.json`.
 
 ---
 ## When a script misbehaves

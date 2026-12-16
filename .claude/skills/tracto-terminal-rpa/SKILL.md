@@ -5,11 +5,11 @@ description: Use when asked to create, edit, clean, review or validate a Tracto 
 
 # Tracto terminal scripts
 
-Created: 2026-12-07 | Last updated: 2026-12-15
+Created: 2026-12-07 | Last updated: 2026-12-16
 
 A terminal segment is an ordered list of `shell.run` steps. The Terminal Runtime (a Windows worker)
-runs each command, waits for it, and stores its output. The worker's full reference is
-`tracto/terminal-runtime/README.md`; this skill has what is needed to write a correct script.
+runs each command, waits for it, and stores its output. This skill has everything needed to
+write a correct script.
 
 ## Inline flow or main-child architecture
 
@@ -171,12 +171,12 @@ see the desktop skill, `references/loops-and-conditions.md`); `mode` and `profil
 
 A child job run once per sheet row (sheet-service `/process/start` from a main job) may contain
 terminal segments; the outputs the batch writes back are named `storeAs.field`
-(`"hash.value": "Sha256"`). Worked example: `tracto/demo/terminal-mix/` (desktop main job; child
+(`"hash.value": "Sha256"`). Worked example: `references/templates/terminal-mix-main.json` and `terminal-mix-child.json` (desktop main job; child
 with terminal, browser and terminal segments).
 
 Every runtime in the flow needs a worker running. Without a terminal worker the run stays
-`RUNNING` and its terminal segment stays `QUEUED`. `./start-demo.sh` starts one;
-`./start-demo.sh terminal-runtime` adds one to a running demo.
+`RUNNING` and its terminal segment stays `QUEUED`. The start script starts one
+(with the name `terminal-runtime` it adds one to a running setup).
 
 ## Inline flow and main-child architecture in a terminal segment
 
@@ -184,7 +184,7 @@ Every runtime in the flow needs a worker running. Without a terminal worker the 
 code: store it, then compare `${x.value}` or `${x.exitCode}`; list the code you branch on in
 `okExitCodes` so it does not fail the step. A `when` on the segment runs or skips it. A rule too
 hard for `if` is asked of a Go API with an `http.post` step and the answer branched on; always
-write the `else`. No child job is queued. Sample: `tracto/demo/if-else/branch-every-runtime_1.0.0.json`
+write the `else`. No child job is queued. Sample: `references/templates/inline-branch-every-runtime.json`
 (segment 1: exit code 0 or 3 picks the branch).
 
 **Inline flow, loops.** `while` ... `endwhile` repeats `shell.run` and `http.post` steps in this
@@ -192,7 +192,7 @@ segment; `loops` repeats a range of segments, terminal ones included. Each pass 
 `/row/next` for one row (`storeAs: next`, read as `${next.<Column>}`), a `break` on `${next.done}`
 leaves when none is left, and a `finally` marks a failed row. Use a step loop when the commands
 alone can do each item; use a PowerShell `foreach` inside one command when one command can do all
-items at once and no step needs to see them one by one. Sample: `tracto/demo/nested-loop/`
+items at once and no step needs to see them one by one. Sample: `references/templates/inline-nested-loop.json`
 (segment 3: a step loop over each invoice's lines, inside a segment loop over the invoices).
 
 **Main-child architecture.** When each item must be its own run, repeating for each item (rows of
@@ -243,4 +243,7 @@ When the worker sets `RegisteredOnly`, a step runs only commands an administrato
   an environment variable, never in a command line.
 - `references/templates/terminal-then-desktop.json`: numbers collected in a terminal segment and
   written into Notepad by a desktop segment.
-- Runtime reference: `tracto/terminal-runtime/README.md`.
+- `references/templates/terminal-mix-main.json`, `terminal-mix-child.json`: a desktop main job and a
+  child with terminal, browser and terminal segments.
+- `references/templates/inline-*.json`: inline flow branches and loops, listed in
+  `references/loops-and-conditions.md`.

@@ -32,7 +32,7 @@ The Orchestrator's scheduler wakes every 15 seconds, finds schedules whose next 
 }
 ```
 
-`POST /admin/schedules` creates it, `GET` lists it with `nextRunAt`, `nextRunLocal`, `lastFireAt`, `lastRunId`, `lastStatus` and `lastError`, `PATCH /admin/schedules/<scheduleId>` changes any field, `DELETE` removes it. Full reference: `tracto/docs/scheduling.md`.
+`POST /admin/schedules` creates it, `GET` lists it with `nextRunAt`, `nextRunLocal`, `lastFireAt`, `lastRunId`, `lastStatus` and `lastError`, `PATCH /admin/schedules/<scheduleId>` changes any field, `DELETE` removes it.
 
 | Field | Rule |
 |---|---|

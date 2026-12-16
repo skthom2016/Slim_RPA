@@ -1,6 +1,6 @@
 # Browser recipes
 
-Created: 2026-11-06 | Last updated: 2026-12-15
+Created: 2026-11-06 | Last updated: 2026-12-16
 
 Worked patterns. Each says whether it has been run on a live worker (**verified**) or only
 checked against the runtime code (**not verified**).
@@ -256,7 +256,7 @@ When a step does fail, the host logs the page URL and title and saves a screensh
 ## 11. Repeating something
 
 For each row of a sheet, use a step loop in the browser segment (**verified**,
-`tracto/demo/acme-loop/`): sign in once, then
+`templates/inline-step-loop-sheet.json`): sign in once, then
 
 ```
 while  maxIterations 1000
@@ -388,7 +388,7 @@ variables. The child does the work after signing in (a download, a read); add th
 
 **Verified:** three local portals with different accounts, one child script, one group of variables; all three
 rows signed in with their own account, and no password was found in any log, output or
-database table. Files: `tracto/demo/many-sites/`. Template: `templates/many-sites-child.json`.
+database table. Templates: `templates/many-sites-main.json` (main job) and `templates/many-sites-child.json` (child).
 
 ---
 ## When a script misbehaves
