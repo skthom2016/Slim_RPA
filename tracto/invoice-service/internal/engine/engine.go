@@ -47,6 +47,7 @@ type SheetService interface {
 type Orchestrator interface {
 	QueueJob(ctx context.Context, artifactID, version string, params map[string]string, businessJobID string) (string, error)
 	FailedStep(ctx context.Context, runID string) (orch.Failure, error)
+	RunSteps(ctx context.Context, runID string) ([]orch.Step, error)
 }
 
 // Error is a refusal with an HTTP status and a code, for the API to pass on.

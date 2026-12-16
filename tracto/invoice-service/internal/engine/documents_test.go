@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-pdf/fpdf"
 
+	"tracto/invoice-service/internal/orch"
 	"tracto/invoice-service/internal/store"
 )
 
@@ -25,29 +26,101 @@ func writePDF(path, title, subject string, pages int) error {
 	return p.OutputFileAndClose(path)
 }
 
-// docsChild plays invoice-docs-child against the portal's seed: INV10099 is unknown (step 8),
+// docsChild plays invoice-docs-child 1.0.1 against the portal's seed: INV10099 is unknown (step 8),
 // INV10005 has no Annexure (step 10), INV10006's Draft Invoice is a 0-byte file.
-func docsChild(p map[string]string) childResult {
-	inv := p["invoice"]
-	if inv == "INV10099" {
-		return childResult{Failed: true, Step: 8, Message: "No element matched any of the declared locator strategies."}
-	}
-	dir := filepath.Join(p["runFolder"], "downloads", inv)
-	_ = os.MkdirAll(dir, 0o755)
-	out := map[string]string{}
-	for i, d := range documents {
-		if inv == "INV10005" && d.Name == "Annexure" {
-			return childResult{Failed: true, Step: d.Step, Message: "No element matched any of the declared locator strategies."}
+var docsChild = docsChildAt(8, []int{9, 10, 11, 12})
+
+// docsChildAt plays a version of invoice-docs-child whose invoice check is step find and whose four
+// downloads are the steps in download (in the order of documents).
+func docsChildAt(find int, download []int) func(p map[string]string) childResult {
+	return func(p map[string]string) childResult {
+		inv := p["invoice"]
+		if inv == "INV10099" {
+			return childResult{Failed: true, Step: find, Message: "No element matched any of the declared locator strategies."}
 		}
-		path := filepath.Join(dir, inv+"_"+strings.TrimSuffix(d.File, ".pdf")+"_2026-11-30_08-20-0"+string(rune('0'+i))+".pdf")
-		if inv == "INV10006" && d.Name == "Draft Invoice" {
-			_ = os.WriteFile(path, nil, 0o644)
-		} else if err := writePDF(path, d.Name, inv, 1+i%2); err != nil {
-			return childResult{Failed: true, Message: err.Error()}
+		dir := filepath.Join(p["runFolder"], "downloads", inv)
+		_ = os.MkdirAll(dir, 0o755)
+		out := map[string]string{}
+		for i, d := range documents {
+			if inv == "INV10005" && d.Name == "Annexure" {
+				return childResult{Failed: true, Step: download[i], Message: "No element matched any of the declared locator strategies."}
+			}
+			path := filepath.Join(dir, inv+"_"+strings.TrimSuffix(d.File, ".pdf")+"_2026-11-30_08-20-0"+string(rune('0'+i))+".pdf")
+			if inv == "INV10006" && d.Name == "Draft Invoice" {
+				_ = os.WriteFile(path, nil, 0o644)
+			} else if err := writePDF(path, d.Name, inv, 1+i%2); err != nil {
+				return childResult{Failed: true, Message: err.Error()}
+			}
+			out[strings.ToLower(strings.Fields(d.Name)[0])+".path"] = filepath.ToSlash(path)
 		}
-		out[strings.ToLower(strings.Fields(d.Name)[0])+".path"] = filepath.ToSlash(path)
+		return childResult{Outputs: out}
 	}
-	return childResult{Outputs: out}
+}
+
+// demoSteps reads the steps of a published invoice-docs-child version from the demo folder.
+func demoSteps(t *testing.T, version string) []orch.Step {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "demo", "invoice-package", "invoice-docs-child_"+version+".json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps, err := orch.ScriptSteps(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return steps
+}
+
+func TestDocsStepsOfFindsTheStepsInEachVersion(t *testing.T) {
+	for _, tc := range []struct {
+		version  string
+		find     int
+		download []int
+	}{
+		{"1.0.1", 8, []int{9, 10, 11, 12}},
+		{"1.0.2", 14, []int{16, 18, 20, 22}}, // slowed for recording: delays between the steps
+	} {
+		ds, ok := docsStepsOf(demoSteps(t, tc.version))
+		if !ok || ds.findInvoice != tc.find {
+			t.Errorf("%s: find invoice = %d, ok %v; want %d", tc.version, ds.findInvoice, ok, tc.find)
+			continue
+		}
+		for i, n := range tc.download {
+			if got, found := ds.download[n]; !found || got != i {
+				t.Errorf("%s: step %d -> document %d (%v), want %s", tc.version, n, got, found, documents[i].Name)
+			}
+		}
+	}
+	if _, ok := docsStepsOf([]orch.Step{{Number: 1, Action: "navigate"}}); ok {
+		t.Error("a script without the invoice check and the four downloads was recognised")
+	}
+}
+
+func TestDocumentsPhaseUsesTheStepsOfTheVersionThatRan(t *testing.T) {
+	rg := newRig(t)
+	rg.orch.steps = demoSteps(t, "1.0.2")
+	rg.sheets.children["invoice-docs-child"] = docsChildAt(14, []int{16, 18, 20, 22})
+	ctx := context.Background()
+	r, err := rg.e.StartRun(ctx, rg.config, testCreds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rg.waitState(t, r.ID, store.StateAwaitingApproval)
+	invs, _ := rg.e.Store.Invoices(ctx, r.ID)
+	status := map[string]store.Invoice{}
+	for _, v := range invs {
+		status[v.Invoice] = v
+	}
+	want := map[string][3]string{
+		"INV10099": {ActFindInvoice, "Invoice not found in the billing portal", "1"},
+		"INV10005": {"Download Annexure", "Annexure not available", "2"},
+	}
+	for n, w := range want {
+		v := status[n]
+		if v.Status != StatusException || v.FailedActivity != w[0] || v.Error != w[1] || string(rune('0'+v.Attempts)) != w[2] {
+			t.Errorf("%s: %s / %s / %s after %d attempt(s)", n, v.Status, v.FailedActivity, v.Error, v.Attempts)
+		}
+	}
 }
 
 func TestDocumentsPhaseChecksRetriesAndFiles(t *testing.T) {

@@ -1,6 +1,6 @@
 # Invoice package demo: runbook
 
-Created: 2026-11-30 | Last updated: 2026-11-30
+Created: 2026-11-30 | Last updated: 2026-12-16
 
 How to prepare, run and show the invoice package demo. Everything the demo reads and writes is in the project folder `tracto/demo/invoice-package`: the scripts, the configuration workbook, and each run's `Runs`, `Invoice_Packages`, `Exceptions` and `Archive` folders (git-ignored). Testing step by step, with every input, output and mail, is in `testing-guide.md`; the design is in `design.md`, the stories in `stories.md`.
 
@@ -14,7 +14,7 @@ How to prepare, run and show the invoice package demo. Everything the demo reads
 | Group `inovice-package` (GP103) | `BILLING_USERNAME`, `BILLING_PASSWORD` (secret `billing-password`), `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET` (secret `ms-client-secret`), `MAIL_FROM`; scripts `invoice-report-child`, `invoice-docs-child`, `invoice-main`, `invoice-release-main`, `invoice-mail-test` |
 | Entra app registration | Microsoft Graph `Mail.Send` (application) with admin consent; its client secret in the secret `ms-client-secret` |
 | Configuration workbook | `tracto\demo\invoice-package\invoice-config.xlsx` (git-ignored: it holds the real addresses), written by `python tracto/demo/invoice-package/make-config.py --real --sender <Outlook address> --client <Gmail address>`. Its `Work folder` is the project folder itself. `invoice-config.example.xlsx` beside it is the committed copy with placeholder addresses. |
-| Scripts | `tracto/demo/invoice-package/*.json`, the newest version of each published and tagged `latest` |
+| Scripts | `tracto/demo/invoice-package/*.json`, the newest version of each published and tagged `latest`. Version 1.0.2 of `invoice-docs-child` and `invoice-report-child` has a pause of 1 to 2 seconds between steps so people watching a demo can follow each screen; 1.0.1 is the same flow without the pauses, for quick test runs (move `latest` to it). The invoice service reads the step numbers from whichever version ran. |
 | Schedule | `invoice-main`, 09:00 on the 1st of each month (Asia/Kolkata), disabled; enable it on the Orchestrator's Schedules tab to run monthly |
 
 The billing portal's password in `.env` and in the secret `billing-password` must be the same.

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"tracto/invoice-service/internal/orch"
 	"tracto/invoice-service/internal/pdf"
 	"tracto/invoice-service/internal/sheets"
 	"tracto/invoice-service/internal/store"
@@ -35,7 +36,7 @@ type document struct {
 	Name   string // as on the portal and in the PDF Title
 	Column string // column of the Invoices sheet
 	File   string // standard file name in the package folder
-	Step   int    // the invoice-docs-child step that downloads it
+	Step   int    // the step that downloads it in invoice-docs-child 1.0.1 (used when a run's script cannot be read)
 	pathOf func(v *store.Invoice) *string
 }
 
@@ -46,10 +47,57 @@ var documents = []document{
 	{"Final Invoice", "Final", "Final_Invoice.pdf", 12, func(v *store.Invoice) *string { return &v.FinalPath }},
 }
 
-// The invoice-docs-child steps (version 1.0.x) that mean something to the checks.
-const (
-	stepFindInvoice = 8 // waits for the "Invoice <number>" heading
-)
+// docsSteps are the invoice-docs-child steps that mean something to the checks, by step number.
+type docsSteps struct {
+	findInvoice int         // the wait for the "Invoice <number>" heading
+	download    map[int]int // a download step -> index in documents
+}
+
+// stepsOfVersion101 are the steps of invoice-docs-child 1.0.1, used when the script a run executed
+// cannot be read or recognised.
+func stepsOfVersion101() docsSteps {
+	ds := docsSteps{findInvoice: 8, download: map[int]int{}}
+	for i, d := range documents {
+		ds.download[d.Step] = i
+	}
+	return ds
+}
+
+// docsStepsOf finds the steps in a version of invoice-docs-child: the wait for the invoice heading
+// and the download of each document, by action and link name. Versions differ only in where these
+// steps are (a version slowed for recording has delays in between). ok is false when the script
+// does not have the invoice check and all four downloads.
+func docsStepsOf(steps []orch.Step) (ds docsSteps, ok bool) {
+	ds.download = map[int]int{}
+	for _, s := range steps {
+		switch {
+		case s.Action == "wait" && strings.HasPrefix(s.Name, "Invoice ") && ds.findInvoice == 0:
+			ds.findInvoice = s.Number
+		case s.Action == "download":
+			for i, d := range documents {
+				if s.Name == d.Name {
+					ds.download[s.Number] = i
+				}
+			}
+		}
+	}
+	return ds, ds.findInvoice > 0 && len(ds.download) == len(documents)
+}
+
+// childSteps returns the steps of the invoice-docs-child version a run executed, or those of 1.0.1.
+func (e *Engine) childSteps(ctx context.Context, runID string) docsSteps {
+	steps, err := e.Orch.RunSteps(ctx, runID)
+	if err != nil {
+		e.Log.Printf("reading the script of run %s: %v; using the steps of invoice-docs-child 1.0.1", runID, err)
+		return stepsOfVersion101()
+	}
+	ds, ok := docsStepsOf(steps)
+	if !ok {
+		e.Log.Printf("the script of run %s has no invoice check and four downloads; using the steps of invoice-docs-child 1.0.1", runID)
+		return stepsOfVersion101()
+	}
+	return ds
+}
 
 func (e *Engine) invoicesRequest(ctx context.Context, r *store.Run) (*sheets.ProcessRequest, error) {
 	invs, err := e.Store.Invoices(ctx, r.ID)
@@ -205,13 +253,17 @@ func (e *Engine) childFailure(ctx context.Context, it sheets.Item) (activity, ms
 	if f.Message != "" {
 		detail = f.Message
 	}
-	switch {
-	case f.Step == stepFindInvoice:
-		return ActFindInvoice, "Invoice not found in the billing portal", true
-	case f.Step >= 9 && f.Step <= 12:
-		return "Download " + documents[f.Step-9].Name, documents[f.Step-9].Name + " not available", false
-	case f.Step >= 1 && f.Step < stepFindInvoice:
-		return ActSignIn, "Billing portal: " + detail, false
+	if f.Step > 0 {
+		ds := e.childSteps(ctx, it.RunID)
+		if i, ok := ds.download[f.Step]; ok {
+			return "Download " + documents[i].Name, documents[i].Name + " not available", false
+		}
+		switch {
+		case f.Step == ds.findInvoice:
+			return ActFindInvoice, "Invoice not found in the billing portal", true
+		case f.Step < ds.findInvoice:
+			return ActSignIn, "Billing portal: " + detail, false
+		}
 	}
 	if detail == "" {
 		detail = "the download failed"

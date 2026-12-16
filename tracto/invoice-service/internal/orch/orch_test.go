@@ -2,6 +2,7 @@ package orch
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -57,5 +58,40 @@ func TestFailedStep(t *testing.T) {
 	}
 	if _, err := c.FailedStep(context.Background(), "missing"); err == nil {
 		t.Error("404 gave no error")
+	}
+}
+
+func TestRunSteps(t *testing.T) {
+	script := `{"schemaVersion":"1","script":{"id":"invoice-docs-child","version":"1.0.2","segments":[{"runtime":"browser","steps":[
+ {"stepNumber":1,"action":"navigate","parameters":{"url":"http://localhost:5180/login"}},
+ {"stepNumber":2,"action":"delay","parameters":{"ms":"1000"}},
+ {"stepNumber":3,"action":"wait","parameters":{"role":"heading","name":"Invoice ${param.invoice}"}},
+ {"stepNumber":4,"action":"download","parameters":{"role":"link","name":"Timesheet","storeAs":"timesheet"}}]}]}}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/jobs/child-1":
+			_, _ = w.Write([]byte(`{"runId":"child-1","state":"FAILED","scriptArtifactId":"invoice-docs-child","scriptVersion":"1.0.2"}`))
+		case "/artifacts/invoice-docs-child/versions/1.0.2":
+			_, _ = w.Write([]byte(`{"artifactId":"invoice-docs-child","version":"1.0.2","payload":"` + base64.StdEncoding.EncodeToString([]byte(script)) + `"}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	steps, err := New(srv.URL).RunSteps(context.Background(), "child-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Step{{1, "navigate", ""}, {2, "delay", ""}, {3, "wait", "Invoice ${param.invoice}"}, {4, "download", "Timesheet"}}
+	if len(steps) != len(want) {
+		t.Fatalf("%+v", steps)
+	}
+	for i := range want {
+		if steps[i] != want[i] {
+			t.Errorf("step %d = %+v, want %+v", i, steps[i], want[i])
+		}
+	}
+	if _, err := New(srv.URL).RunSteps(context.Background(), "missing"); err == nil {
+		t.Error("unknown run gave no error")
 	}
 }

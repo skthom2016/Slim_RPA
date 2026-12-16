@@ -199,6 +199,7 @@ type fakeOrch struct {
 	mu     sync.Mutex
 	queued []queuedJob
 	sheets *fakeSheets
+	steps  []orch.Step // what RunSteps answers for every run; nil: a script it cannot read
 }
 
 type queuedJob struct {
@@ -218,6 +219,13 @@ func (o *fakeOrch) FailedStep(_ context.Context, runID string) (orch.Failure, er
 	defer o.sheets.mu.Unlock()
 	r := o.sheets.runs[runID]
 	return orch.Failure{Step: r.Step, Message: r.Message}, nil
+}
+
+func (o *fakeOrch) RunSteps(_ context.Context, _ string) ([]orch.Step, error) {
+	if o.steps == nil {
+		return nil, fmt.Errorf("no script")
+	}
+	return o.steps, nil
 }
 
 func (o *fakeOrch) jobs(artifact string) []queuedJob {

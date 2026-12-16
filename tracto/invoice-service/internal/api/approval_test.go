@@ -31,6 +31,10 @@ func (f *fakeOrch) FailedStep(context.Context, string) (orch.Failure, error) {
 	return orch.Failure{}, nil
 }
 
+func (f *fakeOrch) RunSteps(context.Context, string) ([]orch.Step, error) {
+	return nil, nil
+}
+
 // approvalRig: a run awaiting approval with two packages and one exception.
 func approvalRig(t *testing.T) (*Server, *fakeOrch, string) {
 	t.Helper()

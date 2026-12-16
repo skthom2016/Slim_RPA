@@ -1,6 +1,6 @@
 # Invoice package demo: stories and tasks
 
-Created: 2026-11-30 | Last updated: 2026-11-30
+Created: 2026-11-30 | Last updated: 2026-12-16
 
 The work to build the invoice package demo, story by story. The process is in `End-to-end Automation Scenario.docx`, the design in `design.md`; both are in this folder. Each story names its docx steps, what is built, how it is called, its acceptance criteria and its tasks. Paths are relative to `tracto/` unless they start with a drive letter.
 
@@ -822,9 +822,10 @@ GET /runs/{runId}
 **Start.** Starts the S2 batch (request in S2).
 
 **Finish, per `Invoices` row.**
-1. Child failed: read the failing step of the row's child run (`runId` of the batch item) through `orch.FailedStep`, map it with the S2 table.
-   - Step 8: `Exception`, activity `Find invoice`, error "Invoice not found in the billing portal". The sheet row's `Status` is set to `Exception` through `/update`, so no retry runs it.
-   - Steps 9–12: retryable, error "<Document> not available".
+1. Child failed: read the failing step of the row's child run (`runId` of the batch item) through `orch.FailedStep`. The step numbers are read from the child version that run executed (`orch.RunSteps`): the `wait` on the heading `Invoice ...` and the `download` of each document, found by action and link name. A version slowed with delays (1.0.2: steps 14 and 16, 18, 20, 22) maps the same as 1.0.1 (steps 8 and 9–12); when the script cannot be read or has not those five steps, the 1.0.1 numbers are used.
+   - The invoice heading step: `Exception`, activity `Find invoice`, error "Invoice not found in the billing portal". The sheet row's `Status` is set to `Exception` through `/update`, so no retry runs it.
+   - A download step: retryable, error "<Document> not available".
+   - A step before the invoice heading: retryable, activity `Sign in`, error "Billing portal: <error>".
    - Other steps: retryable, error from the run.
 2. Child succeeded: check each of the four files.
 | Check | Error |

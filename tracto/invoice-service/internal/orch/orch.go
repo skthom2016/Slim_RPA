@@ -5,6 +5,7 @@ package orch
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -46,6 +47,82 @@ func (c *Client) QueueJob(ctx context.Context, artifactID, version string, param
 		return "", fmt.Errorf("orchestrator queued no run for %s", artifactID)
 	}
 	return out.RunID, nil
+}
+
+// Step is one step of a published script: its number, its action and the element name it acts on
+// (the "name" parameter; empty when the step has none).
+type Step struct {
+	Number int
+	Action string
+	Name   string
+}
+
+// RunSteps returns the steps of the script version a run executed, segment after segment, read from
+// the Orchestrator: the run gives the script id and version, the artifact gives the script.
+func (c *Client) RunSteps(ctx context.Context, runID string) ([]Step, error) {
+	var run struct {
+		ArtifactID string `json:"scriptArtifactId"`
+		Version    string `json:"scriptVersion"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/jobs/"+runID, nil, &run); err != nil {
+		return nil, err
+	}
+	if run.ArtifactID == "" || run.Version == "" {
+		return nil, fmt.Errorf("run %s names no script version", runID)
+	}
+	var art struct {
+		Payload string `json:"payload"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/artifacts/"+run.ArtifactID+"/versions/"+run.Version, nil, &art); err != nil {
+		return nil, err
+	}
+	raw, err := base64.StdEncoding.DecodeString(art.Payload)
+	if err != nil {
+		return nil, fmt.Errorf("script %s %s: %w", run.ArtifactID, run.Version, err)
+	}
+	steps, err := ScriptSteps(raw)
+	if err != nil {
+		return nil, fmt.Errorf("script %s %s: %w", run.ArtifactID, run.Version, err)
+	}
+	return steps, nil
+}
+
+// ScriptSteps reads the steps of a script, segment after segment. It takes the script itself or the
+// envelope it is published in ({"schemaVersion":"1","script":{...}}).
+func ScriptSteps(raw []byte) ([]Step, error) {
+	type step struct {
+		StepNumber int               `json:"stepNumber"`
+		Action     string            `json:"action"`
+		Parameters map[string]string `json:"parameters"`
+	}
+	type script struct {
+		Steps    []step `json:"steps"`
+		Segments []struct {
+			Steps []step `json:"steps"`
+		} `json:"segments"`
+	}
+	var env struct {
+		Script *script `json:"script"`
+	}
+	if err := json.Unmarshal(raw, &env); err != nil {
+		return nil, err
+	}
+	sc := env.Script
+	if sc == nil {
+		sc = &script{}
+		if err := json.Unmarshal(raw, sc); err != nil {
+			return nil, err
+		}
+	}
+	all := sc.Steps
+	for _, seg := range sc.Segments {
+		all = append(all, seg.Steps...)
+	}
+	out := make([]Step, 0, len(all))
+	for _, s := range all {
+		out = append(out, Step{Number: s.StepNumber, Action: s.Action, Name: s.Parameters["name"]})
+	}
+	return out, nil
 }
 
 // Failure is where a run failed: the step number (0 when no step is named) and the error text.
