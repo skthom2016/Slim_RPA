@@ -36,10 +36,11 @@
         },
         {
           "stepNumber": 2,
-          "action": "delay",
-          "description": "Wait for the window",
+          "action": "window.wait",
+          "description": "Wait for Untitled - Notepad",
           "parameters": {
-            "ms": "2000"
+            "window": "Untitled - Notepad",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -53,10 +54,11 @@
         },
         {
           "stepNumber": 4,
-          "action": "delay",
-          "description": "Let the text land",
+          "action": "window.wait",
+          "description": "Wait for Notepad",
           "parameters": {
-            "ms": "800"
+            "window": "Notepad",
+            "timeoutMs": "30000"
           }
         },
         {

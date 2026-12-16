@@ -55,6 +55,12 @@ list the script's id, or the run is refused. Conventional names:
 | `SAP_USERNAME` | plain |
 | `SAP_PASSWORD` | points to a secret |
 | `SAP_CLIENT` | plain |
+| `SAPLOGON_PATH` | plain: the full path of `saplogon.exe` on the robot PC, for example `C:\Program Files\SAP\FrontEnd\SAPGUI\saplogon.exe` |
+
+The path is a group variable, not a script value, because SAP GUI is installed in a different
+folder or drive on each PC. The script reads `${env:GP105_SAPLOGON_PATH}`; a PC with SAP on
+another drive needs only the variable changed, not the script. Robot PCs with different paths
+need one group each (each group has its own number).
 
 The rules for groups and secrets are in the `tracto-desktop-rpa` skill, `references/credentials.md`.
 
@@ -67,23 +73,23 @@ Logon.
 
 | # | Action | Parameters | Why |
 |---|---|---|---|
-| 1 | `app.launch` | `executable` = `${param.saplogonPath}`, `attachIfRunning` = `true` | Starts SAP Logon or uses the one that is open |
-| 2 | `delay` | `3000` | |
-| 3 | `navigate` | `window` = `SAP Logon` | Brings it to the front |
-| 4 | `delay` | `1000` | |
-| 5 | `key` | `%l`, `window` = `SAP Logon` | Alt+L: Log On to the **selected** system entry |
-| 6 | `delay` | `6000` | The logon screen opens |
-| 7 | `type` | `${env:GP105_SAP_USERNAME}` | The cursor starts in User |
-| 8 | `key` | `{TAB}` | To Password |
-| 9 | `type` | `${env:GP105_SAP_PASSWORD}` | |
-| 10 | `key` | `+{TAB}` | Back to User |
-| 11 | `key` | `+{TAB}` | Back to Client; its pre-filled value is selected |
-| 12 | `type` | `${env:GP105_SAP_CLIENT}` | Replaces it |
-| 13 | `key` | `{ENTER}` | Log on |
-| 14 | `delay` | `9000` | Until SAP Easy Access |
+| 1 | `app.launch` | `executable` = `${env:GP105_SAPLOGON_PATH}`, `attachIfRunning` = `true` | Starts SAP Logon or uses the one that is open |
+| 2-6 | check loop | until `SAP Logon` is open (4.2) | |
+| 7 | `key` | `%l`, `window` = `SAP Logon` | Alt+L: Log On to the **selected** system entry |
+| 8-12 | check loop | until the front SAP window's title is exactly `SAP` (4.2) | The logon screen. Its title is only `SAP`, and SAP Logon (`SAP Logon 800`) also holds `SAP`, so the loop compares the whole title |
+| 13 | `type` | `${env:GP105_SAP_USERNAME}` | The cursor starts in User |
+| 14 | `key` | `{TAB}` | To Password |
+| 15 | `type` | `${env:GP105_SAP_PASSWORD}` | |
+| 16 | `key` | `+{TAB}` | Back to User |
+| 17 | `key` | `+{TAB}` | Back to Client; its pre-filled value is selected |
+| 18 | `type` | `${env:GP105_SAP_CLIENT}` | Replaces it |
+| 19 | `key` | `{ENTER}` | Log on |
+| 20-24 | check loop | until `SAP Easy Access` is open (4.2) | |
 
 Group 105 is the one on the test Orchestrator; use the client's group number. Copy
-`templates/sap-logon_1.0.0.json`.
+`templates/sap-logon_1.1.0.json`. The steps were verified with fixed waits; the check loops in
+place of them, and the logon screen's title `SAP` (read on the test PC), are not yet verified in a
+Tracto run.
 
 What varies:
 
@@ -91,7 +97,33 @@ What varies:
 - **Field order on the logon screen** can differ (language field, a custom logon screen). Check it once by hand: Tab from User, Shift+Tab back.
 - **A popup after logon** (system messages, "multiple logon", password change) stops the flow. Agree with the SAP team that the robot user has none, or add steps that close it.
 
-### 4.2 Start a transaction
+### 4.2 Wait for a screen with a check loop
+
+A screen change takes as long as the SAP system needs, which changes with its load. Instead of a
+fixed `delay`, check for the screen every half second, up to a limit:
+
+```json
+{ "action": "while",         "parameters": { "maxIterations": "120", "onError": "stop" } },
+{ "action": "window.exists", "parameters": { "window": "SAP Easy Access", "storeAs": "screen3" } },
+{ "action": "break",         "parameters": { "left": "${screen3.found}", "op": "equals", "right": "true" } },
+{ "action": "delay",         "parameters": { "ms": "500" } },
+{ "action": "endwhile" }
+```
+
+- The run goes on as soon as the screen is there. If it never comes, the loop ends after
+  `maxIterations` passes (120 x 0.5 s = 60 s) and fails the run with `LOOP_LIMIT`, so no key goes
+  to the wrong screen.
+- `window.exists` sees visible windows only, the front one first, and stores its full `title`.
+  When the wanted title is part of another window's title (the logon screen `SAP` and
+  `SAP Logon 800`), break on `${screenN.title}` `equals` the whole title instead of `found`.
+- To wait until a popup has **closed**, break on `found` `equals` `false`.
+- Give each loop its own `storeAs` name (`screen1`, `screen2`, ...).
+- Keep a short `delay` after the loop where the fields need time to take typing (SE16N's Table
+  box, about 1.5 s), and after keys that open a menu (Shift+F10): a menu has no title to check.
+- The two SAP GUI Security prompts have the same title, so the wait between them stays a fixed
+  `delay`: a loop could not tell the first from the second.
+
+### 4.3 Start a transaction
 
 **Ctrl+/** puts the cursor in the command field from any SAP screen (verified). Press it first
 rather than trusting where the cursor is.
@@ -107,7 +139,7 @@ rather than trusting where the cursor is.
 `/o` would open it in a new session window instead. `/nex` logs off and closes every session
 without asking; use it as the last step of a flow.
 
-### 4.3 Read a table with SE16N (verified to the result list)
+### 4.4 Read a table with SE16N (verified to the result list)
 
 Verified with `T001` and `VBRK`.
 
@@ -122,7 +154,7 @@ Verified with `T001` and `VBRK`.
 Do not press Tab on the SE16N selection screen without knowing where it lands: the **Maintain
 Entries** checkbox is on that screen, and a key that ticks it opens the table for change.
 
-### 4.4 Filter the result grid by a column value (verified)
+### 4.5 Filter the result grid by a column value (verified)
 
 Verified on `VBRK: Display of Entries Found` (SAP GUI for Windows, Quartz theme, 1536x864), billing
 type `F2`: 46 rows became 23.
@@ -139,9 +171,9 @@ type `F2`: 46 rows became 23.
 The Tab count and the column position depend on the screen layout and the display variant. Check
 them once on the client's screen.
 
-### 4.5 Export a result list to a spreadsheet (verified)
+### 4.6 Export a result list to a spreadsheet (verified)
 
-From the grid, after 4.4 or without it:
+From the grid, after 4.5 or without it:
 
 | # | Action | Parameters | Window after it |
 |---|---|---|---|
@@ -162,7 +194,7 @@ the same. Keep the script and the PC in step: with a rule in place, the `%a` and
 go to the SAP window instead. A file name that already exists raises a "replace?" prompt, so the
 example builds the name from `${now.stamp}` (date and time, `20261214-104416`), so every run writes a new file.
 
-### 4.6 Working through the exported rows
+### 4.7 Working through the exported rows
 
 **Inline flow (one script):** after the export, add a `Status` column to the file (a terminal
 step), then a step loop in a desktop segment: `while`, `http.post` sheet-service `/row/next` with
@@ -213,7 +245,7 @@ key outside the first table as something to confirm on the client's system.
 - **Dates** follow the user's settings (`27.05.2026`). Agree the format for the robot user.
 - **Language and theme** change labels, menus and window titles. Use one logon language and theme on every robot PC.
 - **Window titles** change with every screen: `SAP Easy Access  -  User Menu For <USER>`, `General Table Display`, `VBRK: Display of Entries Found`. Popups have their own titles (`Determine Values for Filter Criteria`, `Export as`, `SAP GUI Security`, `Information`). Match the most specific title.
-- **Check every screen with `window.wait`.** After each step that opens a screen or a popup, a `window.wait` on its title stops the run with `WINDOW_NOT_FOUND` if it never opens, instead of typing the next keys into the wrong screen. Keep a short `delay` after it: the window exists before its fields take typing (SE16N's Table box needs about 1.5 s).
+- **Check every screen with a check loop (4.2).** After each step that opens a screen or a popup, a check loop on its title waits only as long as needed and stops the run with `LOOP_LIMIT` if the screen never opens, instead of typing the next keys into the wrong screen. Keep a short `delay` after it: the window exists before its fields take typing (SE16N's Table box needs about 1.5 s).
 - **SAP's tooltip window.** SAP GUI keeps a small visible tooltip window titled `SAP Easy Access Logon Screen`, above the real `SAP Easy Access` window. Before the Desktop Runtime skipped tool windows, a step with `window` = `SAP Easy Access` activated that tooltip and every key after it was lost (the logon worked, `/nSE16N` was never typed). A runtime from 2026-12-14 on skips it.
 - **Session timeout.** SAP logs an idle user off. A flow must log on at its start and not rely on a session left open.
 - **One robot, one SAP session.** Close what the flow opened (`/nex`), so the next run starts from SAP Logon.
@@ -225,11 +257,12 @@ key outside the first table as something to confirm on the client's system.
 | What | State |
 |---|---|
 | Log on through SAP Logon with group variables (4.1) | Verified |
-| Ctrl+/ and `/n<T-code>` from the command field (4.2) | Verified with `SE16N` |
-| SE16N table, F8 to the result list (4.3) | Verified with `T001` and `VBRK` |
-| Grid filter by keyboard (4.4) | Verified in a Tracto run |
-| Export to spreadsheet, Save As, both SAP GUI Security prompts (4.5) | Verified in a Tracto run; file checked (23 rows, all `F2`) |
+| Ctrl+/ and `/n<T-code>` from the command field (4.3) | Verified with `SE16N` |
+| SE16N table, F8 to the result list (4.4) | Verified with `T001` and `VBRK` |
+| Grid filter by keyboard (4.5) | Verified in a Tracto run |
+| Export to spreadsheet, Save As, both SAP GUI Security prompts (4.6) | Verified in a Tracto run; file checked (23 rows, all `F2`) |
 | The whole worked example, `sap-invoice-list-export` 0.1.0 (logon to log off, `window.wait` on every screen) | Verified: run `SUCCEEDED` on the Desktop Runtime, `sap_invoice_list_20261214-112226.xlsx` held 23 rows, all `F2` |
+| Check loops in place of fixed waits (4.2), SAP Logon path from the group variable `SAPLOGON_PATH`, `sap-invoice-list-export` 0.2.1 and `sap-logon` 1.1.0 | Partly verified: a Tracto run of 0.2.0 passed every check loop from SAP Logon to Save As (logon screen title `SAP`, SAP Easy Access, SE16N, result list, filter popup, Export as, Save As); it stopped at Save As because its export folder did not exist on the PC. 0.2.1 defaults the folder to `C:\Users\Public\Documents`; not yet run to the end |
 | Selection values and Max. Number of Hits on the SE16N selection screen | Not verified |
 | SAP GUI Scripting, RFC, OData, Fiori | Not tried |
 
@@ -240,8 +273,10 @@ Update this table, `references/client-questions.md` and the templates together.
 
 ## Files
 
-- `templates/sap-logon_1.0.0.json`: the verified logon, ready to copy.
+- `templates/sap-logon_1.1.0.json`: the logon with check loops and the SAP Logon path from a group variable, ready to copy.
 - `templates/sap-invoice-list-export_0.1.0.json`: the worked example (logon, SE16N, VBRK, filter F2,
-  export to xlsx, log off). Its screens and keys are explained in sections 4.4 and 4.5.
+  export to xlsx, log off), verified with `window.wait` and fixed waits. Its screens and keys are explained in sections 4.5 and 4.6.
+- `templates/sap-invoice-list-export_0.2.1.json`: the same flow with a check loop (4.2) at every
+  screen change and SAP Logon's path from the group variable `SAPLOGON_PATH`.
 - `references/client-questions.md`: questions for the client and the robot PC setup.
 - Validate with the desktop skill's validator: `node .claude/skills/tracto-desktop-rpa/scripts/validate.js <file>.json`.

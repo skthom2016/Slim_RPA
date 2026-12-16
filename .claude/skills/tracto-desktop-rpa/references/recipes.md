@@ -4,6 +4,12 @@ Created: 2026-11-02 | Last updated: 2026-12-16
 
 Each recipe says whether it was **verified** (run on a Windows 11 machine with the real runtime) or only follows from how the runtime works. Step JSON is shown compactly; every value is a string in the real file.
 
+**Waiting.** Wait for a window with `window.wait`, and for anything else (a popup closing, a file
+written, a key that must take effect) with a check loop; never with a fixed `delay`, whose right
+length differs between systems (`loops-and-conditions.md`, "Waiting: check, never sleep"). Where
+a recipe below still shows a `delay` after an action, that is how it was first verified: replace
+it with the check that fits.
+
 Paths below use `C:\\Users\\<you>\\...` as JSON strings (doubled backslashes). Inside a `type` value that goes to the Run dialog the same string is typed as `C:\Users\...`.
 
 ---
@@ -13,28 +19,40 @@ Paths below use `C:\\Users\\<you>\\...` as JSON strings (doubled backslashes). I
 
 ```json
 { "stepNumber": 1, "action": "app.launch", "description": "Open Notepad", "parameters": { "executable": "notepad.exe" } },
-{ "stepNumber": 2, "action": "delay", "description": "Wait for the window", "parameters": { "ms": "1500" } }
+{ "stepNumber": 2, "action": "window.wait", "description": "Wait for the window", "parameters": { "window": "Untitled - Notepad", "timeoutMs": "30000" } }
 ```
 
-Open File Explorer on a folder: `"executable": "explorer.exe", "args": "C:\\Users\\me\\Documents"` (path without spaces), then `delay` 2500.
+Open File Explorer on a folder: `"executable": "explorer.exe", "args": "C:\\Users\\me\\Documents"` (path without spaces), then `window.wait` with the folder's name (`Documents`).
 
 ## 2. Run a shell command or open anything: the Run dialog
 **Verified.** This is the workhorse for everything `app.launch` cannot do: console commands, documents, browsers, apps that are already running.
 
 ```json
 { "stepNumber": 1, "action": "key",   "description": "Open the Run dialog", "parameters": { "key": "{LWIN}r" } },
-{ "stepNumber": 2, "action": "delay", "description": "Wait for it", "parameters": { "ms": "1000" } },
-{ "stepNumber": 3, "action": "type",  "description": "Command to run", "parameters": { "value": "cmd /c mkdir C:\\Users\\me\\Documents\\archive" } },
-{ "stepNumber": 4, "action": "key",   "description": "Run it", "parameters": { "key": "Enter" } },
-{ "stepNumber": 5, "action": "delay", "description": "Let it finish", "parameters": { "ms": "1500" } }
+{ "stepNumber": 2, "action": "while", "description": "Check every half second until the Run dialog is in front (30 s limit)", "parameters": { "maxIterations": "60", "onError": "stop" } },
+{ "stepNumber": 3, "action": "window.exists", "parameters": { "window": "Run", "storeAs": "run" } },
+{ "stepNumber": 4, "action": "break", "description": "The title is exactly Run", "parameters": { "left": "${run.title}", "op": "equals", "right": "Run" } },
+{ "stepNumber": 5, "action": "delay", "parameters": { "ms": "500" } },
+{ "stepNumber": 6, "action": "endwhile" },
+{ "stepNumber": 7, "action": "type",  "description": "Command to run", "parameters": { "value": "cmd /c mkdir C:\\Users\\me\\Documents\\archive" } },
+{ "stepNumber": 8, "action": "key",   "description": "Run it", "parameters": { "key": "Enter" } },
+{ "stepNumber": 9, "action": "while", "description": "Check until the folder exists (30 s limit)", "parameters": { "maxIterations": "60", "onError": "stop" } },
+{ "stepNumber": 10, "action": "file.exists", "parameters": { "path": "C:\\Users\\me\\Documents\\archive", "type": "folder", "storeAs": "made" } },
+{ "stepNumber": 11, "action": "break", "parameters": { "left": "${made.found}", "op": "equals", "right": "true" } },
+{ "stepNumber": 12, "action": "delay", "parameters": { "ms": "500" } },
+{ "stepNumber": 13, "action": "endwhile" }
 ```
 
+The loop on the Run dialog compares the whole title: `window.exists` matches part of a title, and
+`Run` is part of many. The second loop checks the command's effect (the folder) rather than
+waiting a guessed time. **Verified** with fixed delays in place of the loops.
+
 Rules:
-- Four steps plus a delay for each command. Repeat the block for several commands.
+- Open, check, type, run, check the effect, for each command. Repeat the block for several commands.
 - The command is typed as plain text: use full paths, no `{ENTER}`. `${now.date}` and other variables are expanded before typing (**verified**: `moved-${now.date}.txt` became `moved-2026-11-02.txt`).
 - A console window flashes briefly. Nothing is captured: the script cannot read the command's output or exit code, and a failed command still reports success. Check the effect afterwards.
 - Paths with spaces: wrap in quotes inside the value, `"value": "cmd /c copy \"C:\\My Files\\a.txt\" C:\\out\\"` (the quoting reaches `cmd`; a Word launch with a quoted path started correctly).
-- Leave the delay generous for slow disks or large copies.
+- Give the effect's check loop a limit that fits the slowest disk or largest copy; it ends as soon as the effect is there.
 
 ## 3. Create a text file with content
 **Verified.**
@@ -347,7 +365,7 @@ cannot hold the password). Files:
 
 | Symptom | Likely cause |
 |---|---|
-| Run succeeded but nothing happened | Keystrokes went to the wrong window, a dialog swallowed them, or the delay was too short. Add delays, use specific titles, look for confirmation dialogs. |
+| Run succeeded but nothing happened | Keystrokes went to the wrong window, a dialog swallowed them, or the step went on before the screen was ready. Check for each screen (`window.wait` or a check loop), use specific titles, look for confirmation dialogs. |
 | Text appeared in the wrong Notepad window or tab | `"Notepad"` matched several windows. Use the file name or `"Untitled - Notepad"`. |
 | Step failed right after a program started | Console program, document path or running browser used with `app.launch`. Use the Run dialog. |
 | `UnknownAction:<name>` | The action does not exist, or the Host running the job is an older build. |

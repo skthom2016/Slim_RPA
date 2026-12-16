@@ -1,6 +1,6 @@
 # Worked example: export the invoice list from SAP
 
-Created: 2026-12-14 | Last updated: 2026-12-14
+Created: 2026-12-14 | Last updated: 2026-12-16
 
 Status: verified. `tracto/demo/sap/sap-invoice-list-export_0.1.0.json` (57 steps, each screen
 checked with `window.wait`) ran to `SUCCEEDED` on the Desktop Runtime; the exported
@@ -94,6 +94,37 @@ left by the filter are exported.
 - The SAP variables are in group 105 (`SAP-1`). Add `sap-invoice-list-export` to that group's
   allowed scripts, or the run is refused before its first step.
 - SAP Logon must have the sandbox entry selected, and the screen must be free for the run.
+
+## Version 0.2.1: check loops and the SAP Logon path from a group variable
+
+`tracto/demo/sap-check-loops/sap-invoice-list-export_0.2.1.json` is the same flow with two changes.
+Status: partly verified. A run of 0.2.0 passed every check loop from SAP Logon to Save As, and
+read the logon screen's title as `SAP`. It stopped at Save As because its export folder,
+`C:\data\sap-export`, did not exist on the PC. 0.2.1 defaults `exportFolder` to
+`C:\Users\Public\Documents`, which exists on every Windows PC; it has not yet run to the end.
+
+- **SAP Logon's path** is the group variable `SAPLOGON_PATH` (plain), read as
+  `${env:GP105_SAPLOGON_PATH}`, in place of the `saplogonPath` parameter. A PC with SAP GUI in
+  another folder or drive needs only the variable changed. Add it to group 105 before the run, or
+  the run is refused naming it.
+- **Every screen change is a check loop** in place of a fixed wait or `window.wait`: every half
+  second `window.exists` looks for the screen, and `break` leaves the loop once it is there. The
+  run goes on as soon as the screen opens, however busy SAP is. A screen that never opens fails
+  the run with `LOOP_LIMIT`.
+
+| Waits for | Check | Limit |
+|---|---|---|
+| SAP Logon | `SAP Logon` is open | 30 s |
+| The logon screen | the front SAP window's title is exactly `SAP` (SAP Logon's own title, `SAP Logon 800`, also holds `SAP`) | 60 s |
+| SAP Easy Access, after the password | `SAP Easy Access` is open | 60 s |
+| SE16N | `General Table Display` is open | 30 s |
+| The result list | `Display of Entries Found` is open | 120 s |
+| The filter popup, then its closing | `Determine Values for Filter Criteria` is open, then gone | 15 s each |
+| Export as, Save As, SAP GUI Security, Information, the result list again | each title is open | 15 s each |
+
+Fixed waits that remain: the short pauses after a screen opens (its fields take typing a moment
+later), after Shift+F10 (a menu has no title), and 2.5 s between the two SAP GUI Security prompts,
+which share one title.
 
 ## Still to describe
 

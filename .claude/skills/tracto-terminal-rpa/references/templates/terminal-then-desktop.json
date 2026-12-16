@@ -15,7 +15,10 @@
           "stepNumber": 1,
           "action": "shell.run",
           "description": "Free space on C: in GB",
-          "parameters": { "command": "[math]::Round((Get-PSDrive C).Free / 1GB, 1)", "storeAs": "free" }
+          "parameters": {
+            "command": "[math]::Round((Get-PSDrive C).Free / 1GB, 1)",
+            "storeAs": "free"
+          }
         },
         {
           "stepNumber": 2,
@@ -31,7 +34,9 @@
           "stepNumber": 3,
           "action": "shell.run",
           "description": "Create the empty report file so Notepad opens it with a known title",
-          "parameters": { "command": "New-Item -ItemType File -Force -Path '${param.outPath}' | Out-Null\n'ready'" }
+          "parameters": {
+            "command": "New-Item -ItemType File -Force -Path '${param.outPath}' | Out-Null\n'ready'"
+          }
         }
       ]
     },
@@ -43,13 +48,19 @@
           "stepNumber": 1,
           "action": "app.launch",
           "description": "Open the empty report",
-          "parameters": { "executable": "notepad.exe", "args": "${param.outPath}" }
+          "parameters": {
+            "executable": "notepad.exe",
+            "args": "${param.outPath}"
+          }
         },
         {
           "stepNumber": 2,
-          "action": "delay",
-          "description": "Wait for the window",
-          "parameters": { "ms": "2500" }
+          "action": "window.wait",
+          "description": "Wait for ${param.outName} - Notepad",
+          "parameters": {
+            "window": "${param.outName} - Notepad",
+            "timeoutMs": "30000"
+          }
         },
         {
           "stepNumber": 3,
@@ -64,19 +75,60 @@
           "stepNumber": 4,
           "action": "key",
           "description": "Save; the file already has a path, so no dialog opens",
-          "parameters": { "key": "Ctrl+S", "window": "${param.outName} - Notepad" }
+          "parameters": {
+            "key": "Ctrl+S",
+            "window": "${param.outName} - Notepad"
+          }
         },
         {
           "stepNumber": 5,
-          "action": "delay",
-          "description": "Wait for the save",
-          "parameters": { "ms": "1500" }
+          "action": "while",
+          "description": "Check every half second until the save is done: the title loses its * (30 s limit)",
+          "parameters": {
+            "maxIterations": "60",
+            "onError": "stop"
+          }
         },
         {
           "stepNumber": 6,
+          "action": "window.exists",
+          "description": "Read the title of the ${param.outName} - Notepad window",
+          "parameters": {
+            "window": "${param.outName} - Notepad",
+            "storeAs": "check1"
+          }
+        },
+        {
+          "stepNumber": 7,
+          "action": "break",
+          "description": "the window in front is titled exactly ${param.outName} - Notepad",
+          "parameters": {
+            "left": "${check1.title}",
+            "op": "equals",
+            "right": "${param.outName} - Notepad"
+          }
+        },
+        {
+          "stepNumber": 8,
+          "action": "delay",
+          "description": "Not yet: check again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 9,
+          "action": "endwhile",
+          "description": "Check again"
+        },
+        {
+          "stepNumber": 10,
           "action": "key",
           "description": "Close Notepad",
-          "parameters": { "key": "Alt+F4", "window": "${param.outName} - Notepad" }
+          "parameters": {
+            "key": "Alt+F4",
+            "window": "${param.outName} - Notepad"
+          }
         }
       ]
     }

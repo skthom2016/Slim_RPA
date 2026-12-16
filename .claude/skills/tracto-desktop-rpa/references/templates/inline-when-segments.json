@@ -99,10 +99,12 @@
         },
         {
           "stepNumber": 2,
-          "action": "delay",
-          "description": "Wait 5000 ms",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "5000"
+            "role": "button",
+            "name": "New",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -116,10 +118,11 @@
         },
         {
           "stepNumber": 4,
-          "action": "delay",
-          "description": "Wait 5000 ms",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "5000"
+            "label": "To",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -141,10 +144,11 @@
         },
         {
           "stepNumber": 7,
-          "action": "delay",
-          "description": "Wait 3000 ms",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "3000"
+            "label": "To",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -158,10 +162,11 @@
         },
         {
           "stepNumber": 9,
-          "action": "delay",
-          "description": "Wait 2400 ms",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "2400"
+            "label": "To",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -175,10 +180,11 @@
         },
         {
           "stepNumber": 11,
-          "action": "delay",
-          "description": "Wait 500 ms",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "500"
+            "label": "Cc",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -192,10 +198,11 @@
         },
         {
           "stepNumber": 13,
-          "action": "delay",
-          "description": "Wait 3700 ms",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "3700"
+            "label": "Subject",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -209,10 +216,11 @@
         },
         {
           "stepNumber": 15,
-          "action": "delay",
-          "description": "Wait 1000 ms",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "1000"
+            "css": "div[aria-label^='Message body']",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -226,10 +234,12 @@
         },
         {
           "stepNumber": 17,
-          "action": "delay",
-          "description": "Wait 2000 ms",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "2000"
+            "role": "button",
+            "name": "Send",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -243,11 +253,45 @@
         },
         {
           "stepNumber": 19,
-          "action": "delay",
-          "description": "Wait 3000 ms",
+          "action": "while",
+          "description": "Check every half second until the Send button is gone (the page moved on) (30 s limit)",
           "parameters": {
-            "ms": "3000"
+            "maxIterations": "60",
+            "onError": "stop"
           }
+        },
+        {
+          "stepNumber": 20,
+          "action": "exists",
+          "description": "Is it still on the page?",
+          "parameters": {
+            "role": "button",
+            "name": "Send",
+            "storeAs": "check1"
+          }
+        },
+        {
+          "stepNumber": 21,
+          "action": "break",
+          "description": "the Send button is gone (the page moved on)",
+          "parameters": {
+            "left": "${check1.found}",
+            "op": "equals",
+            "right": "false"
+          }
+        },
+        {
+          "stepNumber": 22,
+          "action": "delay",
+          "description": "Not yet: check again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 23,
+          "action": "endwhile",
+          "description": "Check again"
         }
       ]
     },
@@ -273,10 +317,12 @@
         },
         {
           "stepNumber": 2,
-          "action": "delay",
-          "description": "Wait 5000 ms",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "5000"
+            "role": "button",
+            "name": "New",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -290,10 +336,11 @@
         },
         {
           "stepNumber": 4,
-          "action": "delay",
-          "description": "Wait 5000 ms",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "5000"
+            "label": "To",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -315,10 +362,11 @@
         },
         {
           "stepNumber": 7,
-          "action": "delay",
-          "description": "Wait 3000 ms",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "3000"
+            "label": "To",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -332,10 +380,11 @@
         },
         {
           "stepNumber": 9,
-          "action": "delay",
-          "description": "Wait 2400 ms",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "2400"
+            "label": "To",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -349,10 +398,11 @@
         },
         {
           "stepNumber": 11,
-          "action": "delay",
-          "description": "Wait 500 ms",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "500"
+            "label": "Cc",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -366,10 +416,11 @@
         },
         {
           "stepNumber": 13,
-          "action": "delay",
-          "description": "Wait 3700 ms",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "3700"
+            "label": "Subject",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -383,10 +434,11 @@
         },
         {
           "stepNumber": 15,
-          "action": "delay",
-          "description": "Wait 1000 ms",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "1000"
+            "css": "div[aria-label^='Message body']",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -400,10 +452,12 @@
         },
         {
           "stepNumber": 17,
-          "action": "delay",
-          "description": "Wait 2000 ms",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "2000"
+            "role": "button",
+            "name": "Send",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -417,11 +471,45 @@
         },
         {
           "stepNumber": 19,
-          "action": "delay",
-          "description": "Wait 3000 ms",
+          "action": "while",
+          "description": "Check every half second until the Send button is gone (the page moved on) (30 s limit)",
           "parameters": {
-            "ms": "3000"
+            "maxIterations": "60",
+            "onError": "stop"
           }
+        },
+        {
+          "stepNumber": 20,
+          "action": "exists",
+          "description": "Is it still on the page?",
+          "parameters": {
+            "role": "button",
+            "name": "Send",
+            "storeAs": "check1"
+          }
+        },
+        {
+          "stepNumber": 21,
+          "action": "break",
+          "description": "the Send button is gone (the page moved on)",
+          "parameters": {
+            "left": "${check1.found}",
+            "op": "equals",
+            "right": "false"
+          }
+        },
+        {
+          "stepNumber": 22,
+          "action": "delay",
+          "description": "Not yet: check again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 23,
+          "action": "endwhile",
+          "description": "Check again"
         }
       ]
     },

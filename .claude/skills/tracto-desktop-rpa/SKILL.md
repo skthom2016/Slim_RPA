@@ -66,7 +66,8 @@ when it answers `done`. Details, examples and rules: `references/loops-and-condi
 ## How to work
 
 1. Decide the **architecture** (above) and the **segments**: one per stage that can stand on its own. One segment is fine.
-2. Break each segment into small desktop steps (open, wait, act, save, close). If a step needs a
+2. Break each segment into small desktop steps (open, wait, act, save, close). Every wait is a
+   **check** (`window.wait` or a check loop), never a fixed `delay` (rule 7). If a step needs a
    password, key or per-installation value, read `references/credentials.md` first. When the
    group does not exist yet, give the user its setup checklist and wait for the group number.
 3. For each step, pick the primitive in `references/actions.md`. For common jobs use the ready
@@ -105,8 +106,8 @@ when it answers `done`. Details, examples and rules: `references/loops-and-condi
       "steps": [
         { "stepNumber": 1, "action": "app.launch", "description": "Open Notepad",
           "parameters": { "executable": "notepad.exe" } },
-        { "stepNumber": 2, "action": "delay", "description": "Wait for the window",
-          "parameters": { "ms": "2000" } },
+        { "stepNumber": 2, "action": "window.wait", "description": "Wait for the window",
+          "parameters": { "window": "Untitled - Notepad", "timeoutMs": "30000" } },
         { "stepNumber": 3, "action": "notepad.type", "description": "Type what was read",
           "parameters": { "text": "First line: ${param.invoice.firstLine}",
                           "windowTitle": "Untitled - Notepad" } }
@@ -375,9 +376,18 @@ with the files checked on disk afterwards. Templates for each are in `references
    fields of a JSON reply into variables. Nested objects and arrays are not reachable.
    `file.read` and `clipboard.get` read a text file or the clipboard text into variables. A
    script still cannot read the screen.
-7. **Timing is yours to manage.** Handlers wait a few hundred milliseconds internally, but
-   opening windows, rendering documents and dialogs need explicit `delay` steps (`ms` up to
-   30000). Typical: app start 1500-2000, document render 4000-6000, dialog 800-1000.
+7. **Wait by checking, never by a fixed time.** How long a window, a screen or a dialog takes
+   depends on the PC and on how busy the app's system is, so a `delay` that works on one machine
+   fails on another. After every step that opens or changes something, check for the result:
+   `window.wait` for a window that opens, a **check loop** (`while`, `window.exists` or
+   `file.exists`, `break` when it is there, a 500 ms `delay` between checks, `endwhile`) for
+   anything else: a popup that closes, a title that is part of another, a file being written, or
+   an action to repeat until it takes effect. The run goes on as soon as the check holds and
+   fails with `LOOP_LIMIT` or `WINDOW_NOT_FOUND` when it never does. See
+   `references/loops-and-conditions.md`, "Waiting: check, never sleep". A short `delay`
+   (under 2 s) is allowed only where nothing can be checked (a window already open that takes
+   typing a moment later, a context menu with no title); say why in its `description`. The
+   validator warns on every `delay` outside a loop, so each one is a decision.
 8. **Windows has one keyboard.** While a script runs, the machine should not be used by a
    person. Anything that steals focus (a Teams or Outlook notification, another window opening,
    a modal dialog such as Notepad's "save changes?" prompt) sends keystrokes to the wrong place
@@ -422,7 +432,7 @@ with the files checked on disk afterwards. Templates for each are in `references
 | I need to... | Use |
 |---|---|
 | Start a GUI app (`notepad.exe`, `explorer.exe`, `calc.exe`) | `app.launch` |
-| Start a console tool, open a document, open a browser, run any command | Run dialog: `key {LWIN}r`, `delay`, `type`, `key Enter` (**verified**) |
+| Start a console tool, open a document, open a browser, run any command | Run dialog: `key {LWIN}r`, a check loop until `window.exists` `Run` has the `title` exactly `Run` (a plain `Run` would also match any title holding it), `type`, `key Enter` (**verified** with a fixed delay in place of the loop) |
 | Put text into Notepad | `notepad.type` (clipboard paste) |
 | Read a text file into variables | `file.read` |
 | Read what was copied (Ctrl+C) in any app | `key Ctrl+C`, then `clipboard.get` |
@@ -442,7 +452,8 @@ with the files checked on disk afterwards. Templates for each are in `references
 | Repeat several segments for each item, across runtimes (inline flow) | Segment loop: `loops` with `from`, `to`, `breakWhen` (`templates/inline-segment-loop.json`) |
 | Items with sub-items (inline flow) | Segment loop for the items, step loop in one segment for the sub-items (`templates/inline-nested-loop.json`) |
 | Repeat for each row or item, each its own run (main-child) | Main job `http.post` to sheet-service `/process/start`; one child job per item |
-| Wait | `delay` |
+| Wait for a window to open | `window.wait` |
+| Wait for anything else (a popup to close, a file to be written, an action to take effect) | A check loop: `while`, a probe, `break`, a 500 ms `delay` between checks, `endwhile` (`references/loops-and-conditions.md`, "Waiting: check, never sleep") |
 | Switch to a window | `navigate` or `focus` |
 | Click something | `click` with `window` + `offset`, only when no keyboard route exists |
 

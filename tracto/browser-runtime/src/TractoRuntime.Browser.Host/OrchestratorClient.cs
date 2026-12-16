@@ -203,34 +203,41 @@ public sealed class OrchestratorClient(HttpClient http, ILogger<OrchestratorClie
         string runId, string? attemptId, string workerId,
         IReadOnlyList<RunLogEntry> entries, CancellationToken ct)
     {
-        if (entries.Count == 0) return;
-
-        var body = new
+        // The Orchestrator takes at most MaxLogEntriesPerRequest entries per request and refuses
+        // a larger one whole, so a long run is sent in parts.
+        foreach (var part in entries.Chunk(MaxLogEntriesPerRequest))
         {
-            workerId,
-            runtime   = "browser",
-            attemptId,
-            entries   = entries.Select(e => new
+            var body = new
             {
-                level      = e.Level,
-                stepId     = e.StepId,
-                message    = e.Message,
-                occurredAt = e.OccurredAt.UtcDateTime.ToString("O"),
-            }),
-        };
+                workerId,
+                runtime   = "browser",
+                attemptId,
+                entries   = part.Select(e => new
+                {
+                    level      = e.Level,
+                    stepId     = e.StepId,
+                    message    = e.Message,
+                    occurredAt = e.OccurredAt.UtcDateTime.ToString("O"),
+                }),
+            };
 
-        try
-        {
-            using var resp = await http.PostAsJsonAsync($"jobs/{runId}/logs", body, Json, ct)
-                .ConfigureAwait(false);
-            if (!resp.IsSuccessStatusCode)
-                logger.LogDebug("Run {RunId}: log upload returned {Status}.", runId, (int)resp.StatusCode);
-        }
-        catch (Exception ex)
-        {
-            logger.LogDebug(ex, "Run {RunId}: log upload failed.", runId);
+            try
+            {
+                using var resp = await http.PostAsJsonAsync($"jobs/{runId}/logs", body, Json, ct)
+                    .ConfigureAwait(false);
+                if (!resp.IsSuccessStatusCode)
+                    logger.LogWarning("Run {RunId}: the Orchestrator refused its log ({Status}).", runId, (int)resp.StatusCode);
+            }
+            catch (Exception ex)
+            {
+                logger.LogDebug(ex, "Run {RunId}: log upload failed.", runId);
+                return;
+            }
         }
     }
+
+    /// <summary>How many log entries the Orchestrator accepts in one request.</summary>
+    public const int MaxLogEntriesPerRequest = 500;
 
     private sealed class PullDto
     {

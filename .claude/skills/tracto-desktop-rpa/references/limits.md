@@ -10,7 +10,7 @@ Tell the developer plainly when a request hits one of these. Do not invent an ac
 | Loops | Available (inline flow): `while` ... `endwhile` in a segment, `loops` over segments; see `loops-and-conditions.md`. Each needs a way out (`break` or `breakWhen`). A set-based call (`/apply`, `/update`) covers a change to many rows with no loop. Copying steps is right only for a fixed, known count. |
 | Conditions / branches | **Inline flow:** `if` / `elseif` / `else` / `endif` in a segment, `when` on a segment, and a Go API answer branched on (`loops-and-conditions.md`, "Inline flow"). **Main-child architecture:** a main job passes the values to a Go API, which queues the appropriate child; that branch API is **not built yet**: say so and create it first. |
 | Running at a time, or repeating | Not in the script. An Orchestrator schedule (`POST /admin/schedules`) starts a published script on a cron pattern in a named time zone; see `scheduling.md`. Starting a run from an event is not built. |
-| Error handling, retry, timeout per step | No retry or per-step timeout. Inside a loop, `onError` `continue` ends only the failed pass and `finally` handles it; elsewhere the first failure stops the run. Add `delay`s and specific window titles to avoid failures. |
+| Error handling, retry, timeout per step | No retry or per-step timeout. Inside a loop, `onError` `continue` ends only the failed pass and `finally` handles it; elsewhere the first failure stops the run. Check for every screen (`window.wait` or a check loop) and use specific window titles to avoid failures. |
 | Setting or computing a variable | Only `storeAs` outputs and `${now.*}` exist. No string functions, no arithmetic. |
 | Sub-flows, includes | None. Copy steps. A segmented script chains scripts in a fixed order but does not call one from another. |
 | Jumping back to an earlier segment, retrying a segment | None. Segments only run forward; a `when` can skip one. The first failed or cancelled segment ends the run and later segments never start. |
@@ -27,7 +27,7 @@ Tell the developer plainly when a request hits one of these. Do not invent an ac
 | Read text from a PDF | Keyboard copy from a viewer; did not work on the test machine (recipe 9) | `pdf.extractText` (with optional page and region) |
 | Read text from the screen or a control | None. The script cannot see the screen. | UI Automation text read, OCR |
 | Wait until a window appears | `window.wait` (fails the run when it does not come) | |
-| Wait until a file appears | Fixed `delay` | `file.waitFor` |
+| Wait until a file appears | A check loop with `file.exists` (`found` `equals` `true`) | `file.waitFor` |
 | Check whether a window exists | `window.exists` (stores `found`) | |
 | Close a window by handle | `key Alt+F4` with a window title | `window.close` |
 | Run a command and capture its output/exit code | A terminal segment with `shell.run` (`tracto-terminal-rpa` skill); a desktop Run dialog loses the output | |

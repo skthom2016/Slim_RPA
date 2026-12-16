@@ -73,10 +73,11 @@
         },
         {
           "stepNumber": 4,
-          "action": "delay",
-          "description": "Bing swallows an Enter sent before its handlers attach",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "800"
+            "css": "#sb_form_q",
+            "timeoutMs": "30000"
           }
         },
         {

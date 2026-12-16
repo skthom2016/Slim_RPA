@@ -21,10 +21,11 @@
         },
         {
           "stepNumber": 2,
-          "action": "delay",
-          "description": "Let the page settle",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "2000"
+            "placeholder": "Search the web",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -38,10 +39,11 @@
         },
         {
           "stepNumber": 4,
-          "action": "delay",
-          "description": "Bing swallows an Enter sent too early",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "800"
+            "placeholder": "Search the web",
+            "timeoutMs": "30000"
           }
         },
         {

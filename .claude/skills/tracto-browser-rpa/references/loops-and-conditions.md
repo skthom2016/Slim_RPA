@@ -216,6 +216,51 @@ make one with the columns listed and a `Status` and `Message` column.
 | `inline-nested-loop.json` | A step loop over each item's lines inside a segment loop over the items | items: `Id`, `Customer`; lines sheet per item: `Line`, `Item`, `Amount` |
 | `inline-loop-restart-when.json` | A segment loop with no sheet (pass counter in a terminal step) and a `when` on the loop's last segment | none |
 
+### Waiting: check, never sleep
+
+**Never wait a fixed time for something to happen.** How long a window, a page, a file or a
+service takes depends on the PC, the network and how busy the other system is; a `delay` that is
+enough on one machine is too short on another and wastes time on a third. Wait by **checking**:
+look for the thing that shows the step is done, go on as soon as it is there, and stop the run
+when it never comes.
+
+1. **A waiting action, when one fits.** It is a check loop in one step:
+   desktop `window.wait` (a window opens; fails `WINDOW_NOT_FOUND`), browser `wait` (an element
+   becomes visible) and every browser action (each waits for its element on its own).
+2. **A check loop**, for everything else: a probe every half second, `break` when it shows the
+   step is done, and `maxIterations` as the limit. A loop that reaches it fails the run with
+   `LOOP_LIMIT`, so nothing goes on into the wrong screen.
+
+   ```json
+   { "action": "while",         "parameters": { "maxIterations": "60", "onError": "stop" } },
+   { "action": "window.exists", "parameters": { "window": "Export as", "storeAs": "screen1" } },
+   { "action": "break",         "parameters": { "left": "${screen1.found}", "op": "equals", "right": "true" } },
+   { "action": "delay",         "parameters": { "ms": "500" } },
+   { "action": "endwhile" }
+   ```
+
+   60 passes x 0.5 s = a 30 s limit. The `delay` here is the pause **between checks**, not a
+   guess at how long the step takes, and is the only kind of `delay` a script should have.
+
+| Runtime | Probe | Done when |
+|---|---|---|
+| Desktop | `window.exists` (`found`, `title`) | a window opened: `found` `equals` `true`; a popup closed: `found` `equals` `false`; a title that is part of another (`SAP` in `SAP Logon 800`): `title` `equals` the whole title |
+| Desktop | `file.exists` (`found`, `sizeBytes`) | a file was written: `found` `equals` `true` |
+| Browser | `exists` (`found`, `count`) | an element appeared or went away; a URL or text: `getText` / `getValue` then `contains` |
+| Terminal | `shell.run` with `okExitCodes` so a "not yet" does not fail the step | `Test-Path`, a service's status, a port answering, a row in a log: its `${x.value}` or `${x.exitCode}` |
+
+- **Retry the action, not only the wait.** When a key or click is sometimes lost (a page that
+  attaches its handlers late, an app still starting), put the action inside the loop: act, probe
+  with a short `waitMs`, `break` when it worked. The action is repeated only when it had no effect.
+- **A loop per wait, each with its own `storeAs`** (`screen1`, `screen2`, ...).
+- **Pick the limit from the slowest system expected**, not the usual one: the loop ends as soon as
+  the check holds, so a generous limit costs nothing on a fast system.
+- **What cannot be checked.** A few things leave no trace to look for: the moment a window that
+  is already open takes typing, a context menu (no title), two popups with the same title. There,
+  a short `delay` (under 2 s) is allowed; say in its `description` why nothing can be checked.
+- A terminal command waits inside itself the same way: a PowerShell `do { ... } until (...)`
+  loop with a limit, never a bare `Start-Sleep 30`.
+
 ### Step branch: `if` / `elseif` / `else` / `endif`
 
 The same blocks work in desktop, browser and terminal segments. For a choice about what is on this PC or page now, or about a value already read. A probe stores what it sees, and `if` compares it:

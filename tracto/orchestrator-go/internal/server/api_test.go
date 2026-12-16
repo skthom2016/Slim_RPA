@@ -401,3 +401,23 @@ func TestAdmin_SecurityEventsAndTelemetry(t *testing.T) {
 		t.Fatalf("telemetry list: %d", code)
 	}
 }
+
+// A segmented run's workers report against its segment runs, so the parent's timeline gathers
+// them; each event keeps the segment run it came from.
+func TestTelemetry_ParentRunShowsItsSegmentsEvents(t *testing.T) {
+	e := newEnv(t)
+	e.publish("seg1", "1.0.0", segScript("seg1", "1.0.0"))
+	e.register("w1")
+	parent := e.create("seg1", "1.0.0", nil)
+	o := e.pull("w1")
+	e.accept("w1", o)
+	e.finish(o, "Failed", nil)
+
+	code, raw := e.raw("GET", "/admin/telemetry/"+parent, nil)
+	if code != http.StatusOK || !contains(string(raw), "RUN_FAILED") || !contains(string(raw), o.runID) {
+		t.Fatalf("parent timeline must hold the segment's RUN_FAILED: %d %s", code, raw)
+	}
+	if code, raw := e.raw("GET", "/admin/telemetry/"+o.runID, nil); code != http.StatusOK || !contains(string(raw), "RUN_FAILED") {
+		t.Fatalf("segment timeline: %d %s", code, raw)
+	}
+}

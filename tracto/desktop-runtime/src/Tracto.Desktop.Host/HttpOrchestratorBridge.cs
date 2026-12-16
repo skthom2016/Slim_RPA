@@ -302,32 +302,40 @@ internal sealed class HttpOrchestratorBridge : IOrchestratorServer, IRunSecretSo
         string runId, string? attemptId, string workerId,
         IReadOnlyList<RunLogEntry> entries, CancellationToken ct = default)
     {
-        if (entries.Count == 0) return;
-
-        var body = new
+        // The Orchestrator takes at most MaxLogEntriesPerRequest entries per request and refuses
+        // a larger one whole, so a long run is sent in parts.
+        foreach (var part in entries.Chunk(MaxLogEntriesPerRequest))
         {
-            workerId,
-            runtime   = "desktop",
-            attemptId,
-            entries   = entries.Select(e => new
+            var body = new
             {
-                level      = e.Level,
-                stepId     = e.StepId,
-                message    = e.Message,
-                occurredAt = e.OccurredAt.UtcDateTime.ToString("O"),
-            }).ToArray(),
-        };
+                workerId,
+                runtime   = "desktop",
+                attemptId,
+                entries   = part.Select(e => new
+                {
+                    level      = e.Level,
+                    stepId     = e.StepId,
+                    message    = e.Message,
+                    occurredAt = e.OccurredAt.UtcDateTime.ToString("O"),
+                }).ToArray(),
+            };
 
-        try
-        {
-            using var resp = await _http.PostAsJsonAsync($"/jobs/{runId}/logs", body, JsonOpts, ct);
-            // A rejection is not worth a console line of its own: the run already reported.
-        }
-        catch (Exception)
-        {
-            // The Orchestrator may be down; the run's own result matters more than its logs.
+            try
+            {
+                using var resp = await _http.PostAsJsonAsync($"/jobs/{runId}/logs", body, JsonOpts, ct);
+                if (!resp.IsSuccessStatusCode)
+                    _log?.LogWarning("Run {RunId}: the Orchestrator refused its log ({Status})", runId, (int)resp.StatusCode);
+            }
+            catch (Exception)
+            {
+                // The Orchestrator may be down; the run's own result matters more than its logs.
+                return;
+            }
         }
     }
+
+    /// <summary>How many log entries the Orchestrator accepts in one request.</summary>
+    public const int MaxLogEntriesPerRequest = 500;
 
     // ── Reconcile ─────────────────────────────────────────────────────────────
 

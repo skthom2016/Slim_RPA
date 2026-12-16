@@ -22,10 +22,11 @@
         },
         {
           "stepNumber": 2,
-          "action": "delay",
-          "description": "Wait for the window",
+          "action": "window.wait",
+          "description": "Wait for Untitled - Notepad",
           "parameters": {
-            "ms": "2500"
+            "window": "Untitled - Notepad",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -39,10 +40,11 @@
         },
         {
           "stepNumber": 4,
-          "action": "delay",
-          "description": "Let the text land",
+          "action": "window.wait",
+          "description": "Wait for Notepad",
           "parameters": {
-            "ms": "800"
+            "window": "Notepad",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -58,10 +60,11 @@
         },
         {
           "stepNumber": 6,
-          "action": "delay",
-          "description": "Let the save finish",
+          "action": "window.wait",
+          "description": "Wait for ${param.noteName} - Notepad",
           "parameters": {
-            "ms": "1200"
+            "window": "${param.noteName} - Notepad",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -75,11 +78,44 @@
         },
         {
           "stepNumber": 8,
-          "action": "delay",
-          "description": "Let it close",
+          "action": "while",
+          "description": "Check every half second until ${param.noteName} - Notepad has closed (30 s limit)",
           "parameters": {
-            "ms": "1200"
+            "maxIterations": "60",
+            "onError": "stop"
           }
+        },
+        {
+          "stepNumber": 9,
+          "action": "window.exists",
+          "description": "Is ${param.noteName} - Notepad open?",
+          "parameters": {
+            "window": "${param.noteName} - Notepad",
+            "storeAs": "check1"
+          }
+        },
+        {
+          "stepNumber": 10,
+          "action": "break",
+          "description": "${param.noteName} - Notepad has closed",
+          "parameters": {
+            "left": "${check1.found}",
+            "op": "equals",
+            "right": "false"
+          }
+        },
+        {
+          "stepNumber": 11,
+          "action": "delay",
+          "description": "Not yet: check again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 12,
+          "action": "endwhile",
+          "description": "Check again"
         }
       ]
     }

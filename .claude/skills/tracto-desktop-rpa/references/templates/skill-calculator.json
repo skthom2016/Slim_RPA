@@ -20,10 +20,11 @@
         },
         {
           "stepNumber": 2,
-          "action": "delay",
-          "description": "Wait for the window",
+          "action": "window.wait",
+          "description": "Wait for Calculator",
           "parameters": {
-            "ms": "3500"
+            "window": "Calculator",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -45,10 +46,11 @@
         },
         {
           "stepNumber": 5,
-          "action": "delay",
-          "description": "Let the keys land",
+          "action": "window.wait",
+          "description": "Wait for Calculator",
           "parameters": {
-            "ms": "800"
+            "window": "Calculator",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -58,14 +60,6 @@
           "parameters": {
             "key": "Enter",
             "window": "Calculator"
-          }
-        },
-        {
-          "stepNumber": 7,
-          "action": "delay",
-          "description": "Let it settle",
-          "parameters": {
-            "ms": "1200"
           }
         }
       ]

@@ -12,11 +12,16 @@ type TelemetryHandler struct{ db *sql.DB }
 func NewTelemetryHandler(db *sql.DB) *TelemetryHandler { return &TelemetryHandler{db: db} }
 
 // GET /admin/telemetry/{runId}
+// Returns the run's own events and those of its segment runs together, oldest first: a segmented
+// run's workers report against the segment runs, so the parent alone has none. Each event keeps
+// its own runId, which tells the segment it came from.
 func (h *TelemetryHandler) GetByRun(w http.ResponseWriter, r *http.Request) {
 	runID := chi.URLParam(r, "runId")
 	rows, err := h.db.Query(
 		`SELECT Id,RunId,WorkerId,AttemptId,EventType,OccurredAt,Metadata
-		 FROM TelemetryEvents WHERE RunId=$1 ORDER BY OccurredAt ASC`, runID)
+		 FROM TelemetryEvents
+		 WHERE RunId=$1 OR RunId IN (SELECT Id FROM RunRecords WHERE ParentRunId=$2)
+		 ORDER BY OccurredAt ASC`, runID, runID)
 	if err != nil {
 		errResp(w, http.StatusInternalServerError, "DB_ERROR", err.Error())
 		return

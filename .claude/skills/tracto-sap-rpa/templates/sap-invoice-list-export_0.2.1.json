@@ -1,0 +1,968 @@
+{
+  "id": "sap-invoice-list-export",
+  "name": "SAP Invoice List Export",
+  "version": "0.2.1",
+  "params": {
+    "tcode": "SE16N",
+    "table": "VBRK",
+    "billingType": "F2",
+    "exportFolder": "C:\\Users\\Public\\Documents"
+  },
+  "segments": [
+    {
+      "name": "Log on to SAP, filter the billing documents and export them",
+      "runtime": "desktop",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "app.launch",
+          "description": "Open SAP Logon (uses the open one if it is running)",
+          "parameters": {
+            "executable": "${env:GP105_SAPLOGON_PATH}",
+            "attachIfRunning": "true"
+          }
+        },
+        {
+          "stepNumber": 2,
+          "action": "while",
+          "description": "Check every half second until SAP Logon is open (fails with LOOP_LIMIT after 30 s)",
+          "parameters": {
+            "maxIterations": "60",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "action": "window.exists",
+          "description": "Is SAP Logon open yet?",
+          "parameters": {
+            "window": "SAP Logon",
+            "storeAs": "screen2"
+          }
+        },
+        {
+          "stepNumber": 4,
+          "action": "break",
+          "description": "SAP Logon is open",
+          "parameters": {
+            "left": "${screen2.found}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 5,
+          "action": "delay",
+          "description": "Not yet: look again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 6,
+          "action": "endwhile",
+          "description": "Check again"
+        },
+        {
+          "stepNumber": 7,
+          "action": "key",
+          "description": "Press Log On (Alt+L) for the selected system",
+          "parameters": {
+            "key": "%l",
+            "window": "SAP Logon"
+          }
+        },
+        {
+          "stepNumber": 8,
+          "action": "while",
+          "description": "Check every half second until the logon screen (title exactly SAP) is in front (fails with LOOP_LIMIT after 60 s)",
+          "parameters": {
+            "maxIterations": "120",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 9,
+          "action": "window.exists",
+          "description": "Read the title of the front SAP window",
+          "parameters": {
+            "window": "SAP",
+            "storeAs": "screen1"
+          }
+        },
+        {
+          "stepNumber": 10,
+          "action": "break",
+          "description": "the logon screen (title exactly SAP) is in front",
+          "parameters": {
+            "left": "${screen1.title}",
+            "op": "equals",
+            "right": "SAP"
+          }
+        },
+        {
+          "stepNumber": 11,
+          "action": "delay",
+          "description": "Not yet: look again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 12,
+          "action": "endwhile",
+          "description": "Check again"
+        },
+        {
+          "stepNumber": 13,
+          "action": "type",
+          "description": "User (the cursor starts in the User box)",
+          "parameters": {
+            "value": "${env:GP105_SAP_USERNAME}"
+          }
+        },
+        {
+          "stepNumber": 14,
+          "action": "key",
+          "description": "Move to Password",
+          "parameters": {
+            "key": "{TAB}"
+          }
+        },
+        {
+          "stepNumber": 15,
+          "action": "type",
+          "description": "Password",
+          "parameters": {
+            "value": "${env:GP105_SAP_PASSWORD}"
+          }
+        },
+        {
+          "stepNumber": 16,
+          "action": "key",
+          "description": "Back to User",
+          "parameters": {
+            "key": "+{TAB}"
+          }
+        },
+        {
+          "stepNumber": 17,
+          "action": "key",
+          "description": "Back to Client (its content is selected)",
+          "parameters": {
+            "key": "+{TAB}"
+          }
+        },
+        {
+          "stepNumber": 18,
+          "action": "type",
+          "description": "Client, replacing the pre-filled value",
+          "parameters": {
+            "value": "${env:GP105_SAP_CLIENT}"
+          }
+        },
+        {
+          "stepNumber": 19,
+          "action": "key",
+          "description": "Sign in",
+          "parameters": {
+            "key": "{ENTER}"
+          }
+        },
+        {
+          "stepNumber": 20,
+          "action": "while",
+          "description": "Check every half second until SAP Easy Access is open (fails with LOOP_LIMIT after 60 s)",
+          "parameters": {
+            "maxIterations": "120",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 21,
+          "action": "window.exists",
+          "description": "Is SAP Easy Access open yet?",
+          "parameters": {
+            "window": "SAP Easy Access",
+            "storeAs": "screen3"
+          }
+        },
+        {
+          "stepNumber": 22,
+          "action": "break",
+          "description": "SAP Easy Access is open",
+          "parameters": {
+            "left": "${screen3.found}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 23,
+          "action": "delay",
+          "description": "Not yet: look again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 24,
+          "action": "endwhile",
+          "description": "Check again"
+        },
+        {
+          "stepNumber": 25,
+          "action": "delay",
+          "description": "Let SAP Easy Access settle",
+          "parameters": {
+            "ms": "1000"
+          }
+        },
+        {
+          "stepNumber": 26,
+          "action": "key",
+          "description": "Put the cursor in the command field (Ctrl+/)",
+          "parameters": {
+            "key": "^/",
+            "window": "SAP Easy Access"
+          }
+        },
+        {
+          "stepNumber": 27,
+          "action": "type",
+          "description": "Go to SE16N (/n ends whatever transaction is open first)",
+          "parameters": {
+            "value": "/n${param.tcode}",
+            "window": "SAP Easy Access"
+          }
+        },
+        {
+          "stepNumber": 28,
+          "action": "key",
+          "description": "Open SE16N",
+          "parameters": {
+            "key": "{ENTER}",
+            "window": "SAP Easy Access"
+          }
+        },
+        {
+          "stepNumber": 29,
+          "action": "while",
+          "description": "Check every half second until General Table Display is open (fails with LOOP_LIMIT after 30 s)",
+          "parameters": {
+            "maxIterations": "60",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 30,
+          "action": "window.exists",
+          "description": "Is General Table Display open yet?",
+          "parameters": {
+            "window": "General Table Display",
+            "storeAs": "screen4"
+          }
+        },
+        {
+          "stepNumber": 31,
+          "action": "break",
+          "description": "General Table Display is open",
+          "parameters": {
+            "left": "${screen4.found}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 32,
+          "action": "delay",
+          "description": "Not yet: look again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 33,
+          "action": "endwhile",
+          "description": "Check again"
+        },
+        {
+          "stepNumber": 34,
+          "action": "delay",
+          "description": "Let the Table box take typing",
+          "parameters": {
+            "ms": "1500"
+          }
+        },
+        {
+          "stepNumber": 35,
+          "action": "type",
+          "description": "Table name (the cursor starts in the Table box)",
+          "parameters": {
+            "value": "${param.table}",
+            "window": "General Table Display"
+          }
+        },
+        {
+          "stepNumber": 36,
+          "action": "key",
+          "description": "Execute (F8) straight from the Table box",
+          "parameters": {
+            "key": "{F8}",
+            "window": "General Table Display"
+          }
+        },
+        {
+          "stepNumber": 37,
+          "action": "while",
+          "description": "Check every half second until Display of Entries Found is open (fails with LOOP_LIMIT after 120 s)",
+          "parameters": {
+            "maxIterations": "240",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 38,
+          "action": "window.exists",
+          "description": "Is Display of Entries Found open yet?",
+          "parameters": {
+            "window": "Display of Entries Found",
+            "storeAs": "screen5"
+          }
+        },
+        {
+          "stepNumber": 39,
+          "action": "break",
+          "description": "Display of Entries Found is open",
+          "parameters": {
+            "left": "${screen5.found}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 40,
+          "action": "delay",
+          "description": "Not yet: look again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 41,
+          "action": "endwhile",
+          "description": "Check again"
+        },
+        {
+          "stepNumber": 42,
+          "action": "delay",
+          "description": "Let the grid finish drawing",
+          "parameters": {
+            "ms": "1500"
+          }
+        },
+        {
+          "stepNumber": 43,
+          "action": "key",
+          "description": "Five Tabs: Insert Column, its two buttons, the grid toolbar, then the first cell (Billing Doc.)",
+          "parameters": {
+            "key": "{TAB}{TAB}{TAB}{TAB}{TAB}",
+            "window": "Display of Entries Found"
+          }
+        },
+        {
+          "stepNumber": 44,
+          "action": "delay",
+          "description": "Let the grid take the focus",
+          "parameters": {
+            "ms": "800"
+          }
+        },
+        {
+          "stepNumber": 45,
+          "action": "key",
+          "description": "One cell right: Billing Type",
+          "parameters": {
+            "key": "{RIGHT}",
+            "window": "Display of Entries Found"
+          }
+        },
+        {
+          "stepNumber": 46,
+          "action": "key",
+          "description": "Open the cell menu (Shift+F10)",
+          "parameters": {
+            "key": "+{F10}",
+            "window": "Display of Entries Found"
+          }
+        },
+        {
+          "stepNumber": 47,
+          "action": "delay",
+          "description": "Wait for the menu",
+          "parameters": {
+            "ms": "800"
+          }
+        },
+        {
+          "stepNumber": 48,
+          "action": "key",
+          "description": "S highlights Set Filter... (the first entry starting with S)",
+          "parameters": {
+            "key": "s"
+          }
+        },
+        {
+          "stepNumber": 49,
+          "action": "key",
+          "description": "Choose Set Filter...",
+          "parameters": {
+            "key": "{ENTER}"
+          }
+        },
+        {
+          "stepNumber": 50,
+          "action": "while",
+          "description": "Check every half second until Determine Values for Filter Criteria is open (fails with LOOP_LIMIT after 15 s)",
+          "parameters": {
+            "maxIterations": "30",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 51,
+          "action": "window.exists",
+          "description": "Is Determine Values for Filter Criteria open yet?",
+          "parameters": {
+            "window": "Determine Values for Filter Criteria",
+            "storeAs": "screen6"
+          }
+        },
+        {
+          "stepNumber": 52,
+          "action": "break",
+          "description": "Determine Values for Filter Criteria is open",
+          "parameters": {
+            "left": "${screen6.found}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 53,
+          "action": "delay",
+          "description": "Not yet: look again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 54,
+          "action": "endwhile",
+          "description": "Check again"
+        },
+        {
+          "stepNumber": 55,
+          "action": "key",
+          "description": "Select the pre-filled value",
+          "parameters": {
+            "key": "{HOME}+{END}",
+            "window": "Determine Values for Filter Criteria"
+          }
+        },
+        {
+          "stepNumber": 56,
+          "action": "type",
+          "description": "Billing type to keep",
+          "parameters": {
+            "value": "${param.billingType}",
+            "window": "Determine Values for Filter Criteria"
+          }
+        },
+        {
+          "stepNumber": 57,
+          "action": "key",
+          "description": "Apply the filter",
+          "parameters": {
+            "key": "{ENTER}",
+            "window": "Determine Values for Filter Criteria"
+          }
+        },
+        {
+          "stepNumber": 58,
+          "action": "while",
+          "description": "Check every half second until the filter popup has closed (fails with LOOP_LIMIT after 15 s)",
+          "parameters": {
+            "maxIterations": "30",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 59,
+          "action": "window.exists",
+          "description": "Is the filter popup still open?",
+          "parameters": {
+            "window": "Determine Values for Filter Criteria",
+            "storeAs": "popup"
+          }
+        },
+        {
+          "stepNumber": 60,
+          "action": "break",
+          "description": "the filter popup has closed",
+          "parameters": {
+            "left": "${popup.found}",
+            "op": "equals",
+            "right": "false"
+          }
+        },
+        {
+          "stepNumber": 61,
+          "action": "delay",
+          "description": "Still open: look again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 62,
+          "action": "endwhile",
+          "description": "Check again"
+        },
+        {
+          "stepNumber": 63,
+          "action": "delay",
+          "description": "Let the grid redraw with only the filtered rows",
+          "parameters": {
+            "ms": "1000"
+          }
+        },
+        {
+          "stepNumber": 64,
+          "action": "while",
+          "description": "Check every half second until Display of Entries Found is open (fails with LOOP_LIMIT after 15 s)",
+          "parameters": {
+            "maxIterations": "30",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 65,
+          "action": "window.exists",
+          "description": "Is Display of Entries Found open yet?",
+          "parameters": {
+            "window": "Display of Entries Found",
+            "storeAs": "screen7"
+          }
+        },
+        {
+          "stepNumber": 66,
+          "action": "break",
+          "description": "Display of Entries Found is open",
+          "parameters": {
+            "left": "${screen7.found}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 67,
+          "action": "delay",
+          "description": "Not yet: look again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 68,
+          "action": "endwhile",
+          "description": "Check again"
+        },
+        {
+          "stepNumber": 69,
+          "action": "key",
+          "description": "Open the cell menu again",
+          "parameters": {
+            "key": "+{F10}",
+            "window": "Display of Entries Found"
+          }
+        },
+        {
+          "stepNumber": 70,
+          "action": "delay",
+          "description": "Wait for the menu",
+          "parameters": {
+            "ms": "800"
+          }
+        },
+        {
+          "stepNumber": 71,
+          "action": "key",
+          "description": "S once: Set Filter...",
+          "parameters": {
+            "key": "s"
+          }
+        },
+        {
+          "stepNumber": 72,
+          "action": "key",
+          "description": "S twice: Spreadsheet...",
+          "parameters": {
+            "key": "s"
+          }
+        },
+        {
+          "stepNumber": 73,
+          "action": "key",
+          "description": "Choose Spreadsheet...",
+          "parameters": {
+            "key": "{ENTER}"
+          }
+        },
+        {
+          "stepNumber": 74,
+          "action": "while",
+          "description": "Check every half second until Export as is open (fails with LOOP_LIMIT after 15 s)",
+          "parameters": {
+            "maxIterations": "30",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 75,
+          "action": "window.exists",
+          "description": "Is Export as open yet?",
+          "parameters": {
+            "window": "Export as",
+            "storeAs": "screen8"
+          }
+        },
+        {
+          "stepNumber": 76,
+          "action": "break",
+          "description": "Export as is open",
+          "parameters": {
+            "left": "${screen8.found}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 77,
+          "action": "delay",
+          "description": "Not yet: look again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 78,
+          "action": "endwhile",
+          "description": "Check again"
+        },
+        {
+          "stepNumber": 79,
+          "action": "key",
+          "description": "Export to... (Enter in the File name box)",
+          "parameters": {
+            "key": "{ENTER}",
+            "window": "Export as"
+          }
+        },
+        {
+          "stepNumber": 80,
+          "action": "while",
+          "description": "Check every half second until Save As is open (fails with LOOP_LIMIT after 15 s)",
+          "parameters": {
+            "maxIterations": "30",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 81,
+          "action": "window.exists",
+          "description": "Is Save As open yet?",
+          "parameters": {
+            "window": "Save As",
+            "storeAs": "screen9"
+          }
+        },
+        {
+          "stepNumber": 82,
+          "action": "break",
+          "description": "Save As is open",
+          "parameters": {
+            "left": "${screen9.found}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 83,
+          "action": "delay",
+          "description": "Not yet: look again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 84,
+          "action": "endwhile",
+          "description": "Check again"
+        },
+        {
+          "stepNumber": 85,
+          "action": "delay",
+          "description": "Let the File name box take the focus",
+          "parameters": {
+            "ms": "800"
+          }
+        },
+        {
+          "stepNumber": 86,
+          "action": "type",
+          "description": "Full path; replaces the selected name",
+          "parameters": {
+            "value": "${param.exportFolder}\\sap_invoice_list_${now.stamp}.xlsx",
+            "window": "Save As"
+          }
+        },
+        {
+          "stepNumber": 87,
+          "action": "key",
+          "description": "Save",
+          "parameters": {
+            "key": "{ENTER}",
+            "window": "Save As"
+          }
+        },
+        {
+          "stepNumber": 88,
+          "action": "while",
+          "description": "Check every half second until SAP GUI Security is open (fails with LOOP_LIMIT after 15 s)",
+          "parameters": {
+            "maxIterations": "30",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 89,
+          "action": "window.exists",
+          "description": "Is SAP GUI Security open yet?",
+          "parameters": {
+            "window": "SAP GUI Security",
+            "storeAs": "screen10"
+          }
+        },
+        {
+          "stepNumber": 90,
+          "action": "break",
+          "description": "SAP GUI Security is open",
+          "parameters": {
+            "left": "${screen10.found}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 91,
+          "action": "delay",
+          "description": "Not yet: look again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 92,
+          "action": "endwhile",
+          "description": "Check again"
+        },
+        {
+          "stepNumber": 93,
+          "action": "key",
+          "description": "Allow (Alt+A); the file is written",
+          "parameters": {
+            "key": "%a",
+            "window": "SAP GUI Security"
+          }
+        },
+        {
+          "stepNumber": 94,
+          "action": "delay",
+          "description": "Let the first prompt close",
+          "parameters": {
+            "ms": "2500"
+          }
+        },
+        {
+          "stepNumber": 95,
+          "action": "while",
+          "description": "Check every half second until SAP GUI Security is open (fails with LOOP_LIMIT after 15 s)",
+          "parameters": {
+            "maxIterations": "30",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 96,
+          "action": "window.exists",
+          "description": "Is SAP GUI Security open yet?",
+          "parameters": {
+            "window": "SAP GUI Security",
+            "storeAs": "screen11"
+          }
+        },
+        {
+          "stepNumber": 97,
+          "action": "break",
+          "description": "SAP GUI Security is open",
+          "parameters": {
+            "left": "${screen11.found}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 98,
+          "action": "delay",
+          "description": "Not yet: look again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 99,
+          "action": "endwhile",
+          "description": "Check again"
+        },
+        {
+          "stepNumber": 100,
+          "action": "key",
+          "description": "Deny (Alt+D); the file is not opened in Excel",
+          "parameters": {
+            "key": "%d",
+            "window": "SAP GUI Security"
+          }
+        },
+        {
+          "stepNumber": 101,
+          "action": "while",
+          "description": "Check every half second until Information is open (fails with LOOP_LIMIT after 15 s)",
+          "parameters": {
+            "maxIterations": "30",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 102,
+          "action": "window.exists",
+          "description": "Is Information open yet?",
+          "parameters": {
+            "window": "Information",
+            "storeAs": "screen12"
+          }
+        },
+        {
+          "stepNumber": 103,
+          "action": "break",
+          "description": "Information is open",
+          "parameters": {
+            "left": "${screen12.found}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 104,
+          "action": "delay",
+          "description": "Not yet: look again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 105,
+          "action": "endwhile",
+          "description": "Check again"
+        },
+        {
+          "stepNumber": 106,
+          "action": "key",
+          "description": "Close Information",
+          "parameters": {
+            "key": "{ENTER}",
+            "window": "Information"
+          }
+        },
+        {
+          "stepNumber": 107,
+          "action": "while",
+          "description": "Check every half second until Display of Entries Found is open (fails with LOOP_LIMIT after 15 s)",
+          "parameters": {
+            "maxIterations": "30",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 108,
+          "action": "window.exists",
+          "description": "Is Display of Entries Found open yet?",
+          "parameters": {
+            "window": "Display of Entries Found",
+            "storeAs": "screen13"
+          }
+        },
+        {
+          "stepNumber": 109,
+          "action": "break",
+          "description": "Display of Entries Found is open",
+          "parameters": {
+            "left": "${screen13.found}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 110,
+          "action": "delay",
+          "description": "Not yet: look again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 111,
+          "action": "endwhile",
+          "description": "Check again"
+        },
+        {
+          "stepNumber": 112,
+          "action": "key",
+          "description": "Command field",
+          "parameters": {
+            "key": "^/",
+            "window": "Display of Entries Found"
+          }
+        },
+        {
+          "stepNumber": 113,
+          "action": "type",
+          "description": "Log off and close the session",
+          "parameters": {
+            "value": "/nex",
+            "window": "Display of Entries Found"
+          }
+        },
+        {
+          "stepNumber": 114,
+          "action": "key",
+          "description": "Log off",
+          "parameters": {
+            "key": "{ENTER}",
+            "window": "Display of Entries Found"
+          }
+        }
+      ]
+    }
+  ]
+}

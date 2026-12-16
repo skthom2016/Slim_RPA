@@ -232,6 +232,11 @@ function jsonBodyProblem(body) {
 }
 
 function checkTerminalStep(step, where, ctx, defineStore) {
+  {
+    const cmd = String((step.parameters || {}).command || '');
+    if (/\bStart-Sleep\b|(^|[\s;&|])(sleep\s+\d|timeout\s+\/t)/i.test(cmd) && !/\b(until|while|for)\b/i.test(cmd))
+      ctx.report.warn(`${where} (shell.run): the command sleeps a fixed time. Wait by checking instead: a loop with a limit (PowerShell do { ... } until (...)), or a check loop of steps; see references/loops-and-conditions.md, "Waiting: check, never sleep".`);
+  }
   const { report } = ctx;
   const w = `${where} (${step.action})`;
   if (step.action === 'http.get' || step.action === 'http.post') {
@@ -457,6 +462,7 @@ function checkSteps(steps, ctx) {
     if (act === 'while') ctx.loopDepth = (ctx.loopDepth || 0) + 1;
     else if (act === 'endwhile') ctx.loopDepth = Math.max(0, (ctx.loopDepth || 0) - 1);
     if (act === 'if') path.push([++blockId, 0]);
+    if (act === 'delay' && !ctx.loopDepth) ctx.report.warn(`${where} (delay): a fixed delay waits the same time on every system. Wait by checking instead: window.wait, a wait on the element, or a check loop (while, a probe, break, a 500 ms delay between checks, endwhile); see references/loops-and-conditions.md, \"Waiting: check, never sleep\". Keep it only where nothing can be checked, and say why in its description.`);
     if (step === null || typeof step !== 'object' || Array.isArray(step)) { report.error(`${where}: must be an object`); return; }
     if (step.stepNumber !== i + 1) report.error(`${where}: stepNumber is ${JSON.stringify(step.stepNumber)}, expected ${i + 1} (1-based, in order, no gaps${ctx.segmented ? ', restarting at 1 in every segment' : ''})`);
     for (const k of Object.keys(step)) if (!STEP_FIELDS.includes(k)) report.error(`${where}: unknown field "${k}"`);

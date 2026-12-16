@@ -98,14 +98,48 @@
         },
         {
           "stepNumber": 5,
-          "action": "delay",
-          "description": "Let the sign-in finish before leaving the page",
+          "action": "while",
+          "description": "Check every half second until the Login button is gone (the page moved on) (30 s limit)",
           "parameters": {
-            "ms": "3000"
+            "maxIterations": "60",
+            "onError": "stop"
           }
         },
         {
           "stepNumber": 6,
+          "action": "exists",
+          "description": "Is it still on the page?",
+          "parameters": {
+            "role": "button",
+            "name": "Login",
+            "storeAs": "check1"
+          }
+        },
+        {
+          "stepNumber": 7,
+          "action": "break",
+          "description": "the Login button is gone (the page moved on)",
+          "parameters": {
+            "left": "${check1.found}",
+            "op": "equals",
+            "right": "false"
+          }
+        },
+        {
+          "stepNumber": 8,
+          "action": "delay",
+          "description": "Not yet: check again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 9,
+          "action": "endwhile",
+          "description": "Check again"
+        },
+        {
+          "stepNumber": 10,
           "action": "navigate",
           "description": "Open the invoice search page",
           "parameters": {
@@ -113,7 +147,7 @@
           }
         },
         {
-          "stepNumber": 7,
+          "stepNumber": 11,
           "action": "wait",
           "description": "Wait for the search box (not there means the sign-in failed)",
           "parameters": {
@@ -122,7 +156,7 @@
           }
         },
         {
-          "stepNumber": 8,
+          "stepNumber": 12,
           "action": "fill",
           "description": "Type this row's invoice number",
           "parameters": {
@@ -131,7 +165,7 @@
           }
         },
         {
-          "stepNumber": 9,
+          "stepNumber": 13,
           "action": "click",
           "description": "Click Search",
           "parameters": {
@@ -140,7 +174,7 @@
           }
         },
         {
-          "stepNumber": 10,
+          "stepNumber": 14,
           "action": "wait",
           "description": "Wait for the result row (not there means no such invoice)",
           "parameters": {
@@ -149,7 +183,7 @@
           }
         },
         {
-          "stepNumber": 11,
+          "stepNumber": 15,
           "action": "getText",
           "description": "Read Invoice Item",
           "parameters": {
@@ -158,7 +192,7 @@
           }
         },
         {
-          "stepNumber": 12,
+          "stepNumber": 16,
           "action": "getText",
           "description": "Read Total",
           "parameters": {
@@ -167,7 +201,7 @@
           }
         },
         {
-          "stepNumber": 13,
+          "stepNumber": 17,
           "action": "getText",
           "description": "Read Date",
           "parameters": {

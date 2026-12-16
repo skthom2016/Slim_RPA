@@ -28,7 +28,7 @@ Other methods
 ## Robot PC setup for SAP
 
 - SAP GUI for Windows installed; the client's system entry added to SAP Logon and selected once by hand (Alt+L logs on to the selected entry).
-- The robot user's password in an Orchestrator secret; `SAP_USERNAME`, `SAP_PASSWORD` (pointing to the secret) and `SAP_CLIENT` as variables of a group that lists the script.
+- The robot user's password in an Orchestrator secret; `SAP_USERNAME`, `SAP_PASSWORD` (pointing to the secret), `SAP_CLIENT` and `SAPLOGON_PATH` (the full path of `saplogon.exe` on the robot PC, which differs from PC to PC) as variables of a group that lists the script.
 - A SAP GUI security rule allowing writes to the export folder, so no "allow file access" prompt appears at run time.
 - One logon language and one theme on every robot PC, because labels and window titles depend on them.
 - The screen lock handled: keyboard driving needs an unlocked screen, so the unlock service must be installed on the robot PC and the Orchestrator lets it sign in before a desktop job runs.

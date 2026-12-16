@@ -14,11 +14,13 @@ public sealed record RunLogEntry(string Level, string? StepId, string Message, D
 /// and errors are always collected; Info only from the step engine. The buffer is capped, and
 /// entries past the cap are counted and reported instead. A worker runs one job at a time.
 /// </summary>
-public sealed class RunLogSink(int capacity = 500)
+public sealed class RunLogSink(int capacity = 2000)
 {
     private readonly object _gate = new();
     private readonly List<RunLogEntry> _entries = [];
     private int _dropped;
+    private int _info;
+    private int _problems;
 
     public string? CurrentRunId { get; private set; }
 
@@ -31,6 +33,8 @@ public sealed class RunLogSink(int capacity = 500)
         {
             _entries.Clear();
             _dropped = 0;
+            _info = 0;
+            _problems = 0;
             CurrentRunId = runId;
         }
     }
@@ -42,11 +46,15 @@ public sealed class RunLogSink(int capacity = 500)
         lock (_gate)
         {
             if (CurrentRunId is null) return false;
-            if (_entries.Count >= capacity)
+            // Info and problems (warnings, errors) are capped apart, so a long run's Info lines
+            // can never push out the error that explains why it failed.
+            var isInfo = name == "Info";
+            if ((isInfo ? _info : _problems) >= capacity)
             {
                 _dropped++;
                 return false;
             }
+            if (isInfo) _info++; else _problems++;
             _entries.Add(new RunLogEntry(name, stepId, message.Trim(), DateTimeOffset.UtcNow));
             return true;
         }
@@ -59,10 +67,12 @@ public sealed class RunLogSink(int capacity = 500)
             var taken = _entries.ToList();
             if (_dropped > 0)
                 taken.Add(new RunLogEntry("Warning", null,
-                    $"{_dropped} further log entries were dropped; this run's buffer holds {capacity}.",
+                    $"{_dropped} further log entries were dropped; this run keeps {capacity} Info lines and {capacity} warnings and errors.",
                     DateTimeOffset.UtcNow));
             _entries.Clear();
             _dropped = 0;
+            _info = 0;
+            _problems = 0;
             CurrentRunId = null;
             return taken;
         }

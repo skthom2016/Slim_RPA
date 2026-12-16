@@ -88,11 +88,16 @@ when it answers `done`. Details, examples and rules: `references/loops-and-condi
           "parameters": { "url": "https://www.bing.com/" } },
         { "stepNumber": 2, "action": "fill", "description": "Type the search",
           "parameters": { "placeholder": "Search the web", "value": "${param.query}" } },
-        { "stepNumber": 3, "action": "delay", "description": "Bing swallows an Enter sent too early",
-          "parameters": { "ms": "800" } },
+        { "stepNumber": 3, "action": "while", "description": "Press Enter until results show",
+          "parameters": { "maxIterations": "5", "onError": "stop" } },
         { "stepNumber": 4, "action": "press", "description": "Search",
           "parameters": { "placeholder": "Search the web", "key": "Enter" } },
-        { "stepNumber": 5, "action": "getText", "description": "Read the first heading",
+        { "stepNumber": 5, "action": "exists", "description": "Did the results come?",
+          "parameters": { "css": "#b_results .b_algo h2 >> nth=0", "waitMs": "4000", "storeAs": "results" } },
+        { "stepNumber": 6, "action": "break", "description": "They did",
+          "parameters": { "left": "${results.found}", "op": "equals", "right": "true" } },
+        { "stepNumber": 7, "action": "endwhile" },
+        { "stepNumber": 8, "action": "getText", "description": "Read the first heading",
           "parameters": { "css": "#b_results .b_algo h2 >> nth=0", "storeAs": "headline" } }
       ]
     }
@@ -231,10 +236,17 @@ choice for a search or any public page and lets several runs go at once.
    refused up front, so the failure names the step rather than a timeout.
 3. **Not found and ambiguous are both failures.** A locator that matches nothing fails with
    `TARGET_NOT_FOUND`; one that matches several fails rather than guessing.
-4. **A page is slower than a script.** `navigate` waits for DOM ready, not for the page to
-   settle. Put a `delay` or a `wait` on the element before acting. A known one: pressing Enter
-   straight after `fill` on Bing is swallowed while the page attaches its handlers; an 800 ms
-   `delay` fixes it (**verified**).
+4. **Wait by checking, never by a fixed time.** How long a page takes depends on the network
+   and on how busy the site is, so a `delay` that works once fails on another day. Every action
+   already waits for its own element; `navigate` waits for DOM ready, not for the page to settle.
+   For anything else, check: `wait` on the element you need next, or a **check loop** (`while`,
+   `exists`, `break` when it shows the step is done, `endwhile`); see
+   `references/loops-and-conditions.md`, "Waiting: check, never sleep". When an action is
+   sometimes lost, repeat it inside the loop until its effect shows: pressing Enter straight
+   after `fill` on Bing is swallowed while the page attaches its handlers, so the example above
+   presses, checks for results, and presses again only when none came. A `delay` belongs only
+   between checks inside a loop, or, short, where nothing can be checked; the validator warns on
+   any other.
 5. **`fill` replaces, `type` presses keys.** Use `type` when the page reacts as you type, such
    as an autocomplete or a recipient box; `fill` sets the value in one go and may open no
    suggestion list at all.
@@ -267,7 +279,8 @@ choice for a search or any public page and lets several runs go at once.
 | Read text, a field value, an attribute | `getText`, `getValue`, `getAttr` |
 | Read every matching element at once | `getTexts` (with `limit`, `separator`) |
 | Check the page is as expected | `assert` (`visible`, `enabled`, `checked`, `urlEquals`, `textEquals`) |
-| Wait a fixed time | `delay` |
+| Wait for something to appear, change or go away | `wait` on it, or a check loop with `exists` |
+| Pause between checks inside a loop | `delay` |
 | Save a file the page offers (report, export, invoice) | `download` (the button or link, optional `folder`, `storeAs`) |
 | Put a file into an upload or import field | `upload` (the field or its button, `path`), then `click` the page's submit |
 | Sign in with a stored user id and password | `${env:GP100_NAME_USERNAME}`, `${env:GP100_NAME_PASSWORD}` in `fill` (100 = the group's number) |

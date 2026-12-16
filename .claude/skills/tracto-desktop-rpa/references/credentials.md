@@ -59,7 +59,7 @@ them and nothing for a script goes there.
   it, send it).
 - A value is inserted as plain text: a password that contains `${...}` is typed as it is.
 - `type` with a secret sends the keys to whatever window has the keyboard. Name the `window`,
-  and put a `delay` after anything that opens a window (SKILL.md rule 3 and 8).
+  and put a `window.wait` or a check loop after anything that opens a window (SKILL.md rules 3, 7 and 8).
 - A secret past its expiry date is still given, with a warning in the run log.
 - An API key for one child script: a secret for the key, a group that allows that script, a
   variable such as `LLM_API_KEY` pointing at the secret, and `${env:GP100_LLM_API_KEY}` in the

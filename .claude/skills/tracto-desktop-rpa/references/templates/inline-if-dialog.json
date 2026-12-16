@@ -66,14 +66,6 @@
         },
         {
           "stepNumber": 7,
-          "action": "delay",
-          "description": "Let the File name box take the focus",
-          "parameters": {
-            "ms": "800"
-          }
-        },
-        {
-          "stepNumber": 8,
           "action": "type",
           "description": "Full path over the selected name",
           "parameters": {
@@ -82,7 +74,7 @@
           }
         },
         {
-          "stepNumber": 9,
+          "stepNumber": 8,
           "action": "key",
           "description": "Save",
           "parameters": {
@@ -91,7 +83,7 @@
           }
         },
         {
-          "stepNumber": 10,
+          "stepNumber": 9,
           "action": "window.exists",
           "description": "Did Windows ask to replace the file",
           "parameters": {
@@ -101,7 +93,7 @@
           }
         },
         {
-          "stepNumber": 11,
+          "stepNumber": 10,
           "action": "if",
           "description": "The replace question is open",
           "parameters": {
@@ -111,7 +103,7 @@
           }
         },
         {
-          "stepNumber": 12,
+          "stepNumber": 11,
           "action": "key",
           "description": "Yes, replace it (Alt+Y)",
           "parameters": {
@@ -120,25 +112,12 @@
           }
         },
         {
-          "stepNumber": 13,
-          "action": "else",
-          "description": "No question: the file was saved straight away"
-        },
-        {
-          "stepNumber": 14,
-          "action": "delay",
-          "description": "Nothing to answer",
-          "parameters": {
-            "ms": "200"
-          }
-        },
-        {
-          "stepNumber": 15,
+          "stepNumber": 12,
           "action": "endif",
           "description": "End of the replace check"
         },
         {
-          "stepNumber": 16,
+          "stepNumber": 13,
           "action": "window.wait",
           "description": "Stop the run if Notepad does not show the saved file name",
           "parameters": {
@@ -147,7 +126,7 @@
           }
         },
         {
-          "stepNumber": 17,
+          "stepNumber": 14,
           "action": "file.read",
           "description": "Read the saved file back",
           "parameters": {
@@ -156,7 +135,7 @@
           }
         },
         {
-          "stepNumber": 18,
+          "stepNumber": 15,
           "action": "key",
           "description": "Close the Notepad tab (Ctrl+W)",
           "parameters": {

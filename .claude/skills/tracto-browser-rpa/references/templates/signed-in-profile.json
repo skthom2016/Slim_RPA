@@ -22,10 +22,12 @@
         },
         {
           "stepNumber": 2,
-          "action": "delay",
-          "description": "Let the mailbox load",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "6000"
+            "role": "button",
+            "name": "New",
+            "timeoutMs": "30000"
           }
         },
         {

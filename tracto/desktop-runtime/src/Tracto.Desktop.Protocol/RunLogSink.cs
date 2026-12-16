@@ -34,10 +34,12 @@ public sealed class RunLogSink
     private readonly List<RunLogEntry> _entries = new();
     private readonly int _capacity;
     private int _dropped;
+    private int _info;
+    private int _problems;
 
     /// <summary>Creates a sink holding at most <paramref name="capacity"/> entries per run.</summary>
     /// <param name="capacity">How many entries one run may keep before further lines are counted and dropped.</param>
-    public RunLogSink(int capacity = 500) => _capacity = capacity;
+    public RunLogSink(int capacity = 2000) => _capacity = capacity;
 
     public string? CurrentRunId { get; private set; }
     public string? CurrentAttemptId { get; private set; }
@@ -51,6 +53,8 @@ public sealed class RunLogSink
         {
             _entries.Clear();
             _dropped = 0;
+            _info = 0;
+            _problems = 0;
             CurrentRunId = runId;
             CurrentAttemptId = attemptId;
         }
@@ -71,11 +75,15 @@ public sealed class RunLogSink
         lock (_gate)
         {
             if (CurrentRunId is null) return false;
-            if (_entries.Count >= _capacity)
+            // Info and problems (warnings, errors) are capped apart, so a long run's Info lines
+            // can never push out the error that explains why it failed.
+            var isInfo = name == "Info";
+            if ((isInfo ? _info : _problems) >= _capacity)
             {
                 _dropped++;
                 return false;
             }
+            if (isInfo) _info++; else _problems++;
             _entries.Add(new RunLogEntry(name, stepId, message.Trim(), DateTimeOffset.UtcNow));
             return true;
         }
@@ -93,11 +101,13 @@ public sealed class RunLogSink
             var taken = new List<RunLogEntry>(_entries);
             if (_dropped > 0)
                 taken.Add(new RunLogEntry("Warning", null,
-                    $"{_dropped} further log entries were dropped; this run's buffer holds {_capacity}.",
+                    $"{_dropped} further log entries were dropped; this run keeps {_capacity} Info lines and {_capacity} warnings and errors.",
                     DateTimeOffset.UtcNow));
 
             _entries.Clear();
             _dropped = 0;
+            _info = 0;
+            _problems = 0;
             CurrentRunId = null;
             CurrentAttemptId = null;
             return taken;

@@ -137,6 +137,22 @@ in logs; a worker secret (`${secret:...}`) may not.
    ```
 6. **Output is text.** Up to 100000 characters per stream are kept. For structured data print one
    value per line or JSON and read `firstLine`, or pass the whole `value` on.
+7. **Wait by checking, never by a fixed time.** How long a file, a service, a container or a
+   download takes differs between machines and loads, so `Start-Sleep 30` (or `timeout /t`,
+   `sleep 30`) is either too short or wasted time. Check for the result instead, with a limit:
+   inside the command, a loop that ends as soon as the check holds and fails when the limit is
+   reached:
+
+   ```powershell
+   $limit = (Get-Date).AddSeconds(120)
+   do { if (Test-Path 'C:\data\export.csv') { break }; Start-Sleep -Milliseconds 500 } until ((Get-Date) -gt $limit)
+   if (-not (Test-Path 'C:\data\export.csv')) { Write-Error 'export.csv did not appear within 120 s'; exit 1 }
+   ```
+
+   or, across steps, a check loop (`while`, a `shell.run` probe with `okExitCodes`, `break` when it
+   shows the step is done, `endwhile`); see `references/loops-and-conditions.md`, "Waiting:
+   check, never sleep". The pause between checks (500 ms) is the only sleep a script should have.
+   The validator warns on a command that sleeps without a loop.
 
 ## Variables and secrets
 

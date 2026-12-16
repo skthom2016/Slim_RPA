@@ -433,6 +433,7 @@ function checkSteps(steps, ctx) {
     const act = step.action.toLowerCase();
     if (act === 'while') ctx.loopDepth = (ctx.loopDepth || 0) + 1;
     if (MARKERS.includes(act)) checkMarker(step, where, ctx);
+    if (act === 'delay' && !ctx.loopDepth) report.warn(`${where} (delay): a fixed delay waits the same time on every system. Wait by checking instead: window.wait, a wait on the element, or a check loop (while, a probe, break, a 500 ms delay between checks, endwhile); see references/loops-and-conditions.md, \"Waiting: check, never sleep\". Keep it only where nothing can be checked, and say why in its description.`);
     if (act === 'endwhile') ctx.loopDepth = Math.max(0, (ctx.loopDepth || 0) - 1);
     if (MARKERS.includes(act)) return;
     if (ctx.runtime === 'browser') checkBrowserStep(step, where, ctx);

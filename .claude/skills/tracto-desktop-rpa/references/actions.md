@@ -119,7 +119,7 @@ Same as `navigate` with optional `window` and an informational `target`. Without
 ---
 
 ## `delay`
-Waits. Required `ms` (`"1500"`), capped at `30000`. This is the only way to wait: there is no "wait until window appears".
+Pauses a fixed time. Required `ms` (`"500"`), capped at `30000`. **Not a way to wait for something to happen**: how long a window or a dialog takes differs between systems. Wait with `window.wait` or a check loop (`references/loops-and-conditions.md`, "Waiting: check, never sleep"). Use `delay` only as the pause between checks inside such a loop (500 ms), or, short, where nothing can be checked (a window already open that takes typing a moment later, a context menu with no title); say why in the `description`. The validator warns on a `delay` outside a loop.
 
 ---
 
@@ -165,7 +165,7 @@ Fails `EXECUTION_FAILED` when the clipboard holds no text (for example the copy 
 ## `window.wait`
 Waits until a window whose title contains `window` is open, brings it to the front, and **fails the run** (`WINDOW_NOT_FOUND`) if it does not appear within `timeoutMs` (default `30000`, at most `300000`). `activate: "false"` leaves it where it is. Outputs `windowTitle` and `waitedMs`.
 
-Use it after every step that opens a window, screen or dialog, instead of a long fixed `delay`: the run carries on as soon as the window is there, and stops with a clear error when it never comes, rather than typing into the wrong place. It sees only that the window exists, not that its content has loaded; keep a short `delay` (500-1500) after it for slow screens. It cannot wait for a window to close.
+Use it after every step that opens a window, screen or dialog, instead of a long fixed `delay`: the run carries on as soon as the window is there, and stops with a clear error when it never comes, rather than typing into the wrong place. It sees only that the window exists, not that its content has loaded; where its fields take typing a moment later and nothing else can be checked, a short `delay` (under 2 s) after it is allowed. It cannot wait for a window to close, nor tell a title from a longer one holding it: use a check loop with `window.exists` for those (`found` `equals` `false`, or `title` `equals` the whole title).
 
 ```json
 { "stepNumber": 4, "action": "window.wait", "description": "Stop if Notepad did not open",

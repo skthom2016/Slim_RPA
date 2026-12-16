@@ -27,7 +27,8 @@ Every parameter value is a string. Every step may add `timeoutMs`; only the read
 | Read text / a field value / an attribute | `getText` / `getValue` / `getAttr` | `attribute` for `getAttr` |
 | Read every match at once | `getTexts` | — |
 | Check the page is right | `assert` | `kind`, plus `expected` for `urlEquals` and `textEquals` |
-| Wait a fixed time | `delay` | `ms` |
+| Wait for something to change | `wait`, or a check loop with `exists` (`loops-and-conditions.md`, "Waiting: check, never sleep") | — |
+| Pause between checks inside a loop | `delay` | `ms` |
 | Save a file the page offers | `download` | — (optional `folder`) |
 | Put a file into an upload field | `upload` | `path` (full path) |
 
@@ -44,22 +45,26 @@ Ran to `SUCCEEDED` on a live browser worker; the heading reached a later desktop
 ```json
 { "stepNumber": 1, "action": "navigate", "description": "Open Bing",
   "parameters": { "url": "https://www.bing.com/" } },
-{ "stepNumber": 2, "action": "delay", "description": "Let the page settle",
-  "parameters": { "ms": "2000" } },
-{ "stepNumber": 3, "action": "fill", "description": "Type the search",
+{ "stepNumber": 2, "action": "fill", "description": "Type the search (fill waits for the box)",
   "parameters": { "placeholder": "Search the web", "value": "${param.query}" } },
-{ "stepNumber": 4, "action": "delay", "description": "Bing swallows an Enter sent too early",
-  "parameters": { "ms": "800" } },
-{ "stepNumber": 5, "action": "press", "description": "Search",
+{ "stepNumber": 3, "action": "while", "description": "Press Enter until results show (Bing swallows an Enter sent too early)",
+  "parameters": { "maxIterations": "5", "onError": "stop" } },
+{ "stepNumber": 4, "action": "press", "description": "Search",
   "parameters": { "placeholder": "Search the web", "key": "Enter" } },
-{ "stepNumber": 6, "action": "wait", "description": "Wait for the results",
-  "parameters": { "css": "#b_results .b_algo h2 >> nth=0", "timeoutMs": "20000" } },
-{ "stepNumber": 7, "action": "getText", "description": "Read the first heading",
+{ "stepNumber": 5, "action": "exists", "description": "Did the results come?",
+  "parameters": { "css": "#b_results .b_algo h2 >> nth=0", "waitMs": "4000", "storeAs": "results" } },
+{ "stepNumber": 6, "action": "break", "description": "They did",
+  "parameters": { "left": "${results.found}", "op": "equals", "right": "true" } },
+{ "stepNumber": 7, "action": "endwhile" },
+{ "stepNumber": 8, "action": "getText", "description": "Read the first heading",
   "parameters": { "css": "#b_results .b_algo h2 >> nth=0", "storeAs": "headline" } }
 ```
 
-The 800 ms `delay` at step 4 is not padding. Pressing Enter straight after `fill` is swallowed
-while the page is still attaching its handlers; this was observed on Bing.
+Pressing Enter straight after `fill` is swallowed while Bing is still attaching its handlers
+(observed). The loop does not guess how long that takes: it presses Enter, checks for results
+for up to 4 s, and presses again only when none came. A fast page needs one pass; a page that
+never answers fails the run with `LOOP_LIMIT` after 5. **Verified** with an 800 ms `delay` before
+a single Enter; the loop form is not yet run.
 
 Template: `templates/search-and-read.json`.
 
@@ -80,13 +85,14 @@ Then the segment names it. No password anywhere in the script:
 { "name": "Read the mail", "runtime": "browser", "profile": "default", "steps": [
   { "stepNumber": 1, "action": "navigate", "description": "Open the mailbox",
     "parameters": { "url": "https://outlook.office.com/mail/" } },
-  { "stepNumber": 2, "action": "delay", "description": "Let the mailbox load",
-    "parameters": { "ms": "6000" } }
+  { "stepNumber": 2, "action": "wait", "description": "Wait for the message list",
+    "parameters": { "css": "[aria-label='Message list']", "timeoutMs": "60000" } }
 ] }
 ```
 
 **Verified:** a profile signed in to Outlook by hand was still signed in on a later run, and the
-mailbox opened without a login page.
+mailbox opened without a login page (with a fixed wait; the `wait` on the message list is not yet
+run, so check the selector on the client's mailbox).
 
 Close the sign-in window before running anything: the folder is locked while a browser has it
 open, and a run naming the same profile fails until it is free.
@@ -129,14 +135,15 @@ and often leaves the suggestion list closed, so the next step finds nothing.
   "parameters": { "css": "[aria-label='To']" } },
 { "stepNumber": 6, "action": "type", "description": "Type the recipient",
   "parameters": { "css": "[aria-label='To']", "value": "${param.recipient}" } },
-{ "stepNumber": 7, "action": "delay", "description": "Let the suggestions appear",
-  "parameters": { "ms": "3500" } },
+{ "stepNumber": 7, "action": "wait", "description": "Wait for the suggestion list",
+  "parameters": { "css": "[role='listbox'] [role='option'] >> nth=0", "timeoutMs": "15000" } },
 { "stepNumber": 8, "action": "press", "description": "Accept the recipient",
   "parameters": { "css": "[aria-label='To']", "key": "Enter" } }
 ```
 
-**Verified** against Outlook: these four steps ran green where a single `fill` had produced no
-suggestion list at all.
+**Verified** against Outlook, with a 3.5 s `delay` at step 7: these four steps ran green where a
+single `fill` had produced no suggestion list at all. The `wait` on the suggestion list replaces
+that delay and is not yet run; check the selector on the client's Outlook.
 
 ---
 
@@ -399,7 +406,7 @@ database table. Templates: `templates/many-sites-main.json` (main job) and `temp
 | Ambiguous / matched several | Two elements share that name. Narrow with `role` + `name`, or `css` with `>> nth=0`. |
 | A site asks to sign in although a profile is named | The sign-in expired, or the sign-in browser is still open and holding the folder. Run `--login` again. |
 | The run is refused before a browser opens | A missing secret, an unknown action, a relative `url`, a step with no element. The message names the step. |
-| Enter did nothing after `fill` | The page had not attached its handlers. Put a short `delay` before `press`, or use `type`. |
+| Enter did nothing after `fill` | The page had not attached its handlers. Press it in a retry loop that checks for the result (recipe 1), or use `type`. |
 | A suggestion list never appeared | `fill` set the value without keystrokes. Use `type`. |
 | `${param.x.value}` appears literally in the page or a file | The name is not published, or the prefix is wrong: no `param.` inside the same segment, `param.` from a later one. |
 | A CAPTCHA page | Google blocks automated Chromium. Nothing can be done; use a site that does not. |

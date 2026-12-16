@@ -16,10 +16,11 @@
     },
     {
       "stepNumber": 2,
-      "action": "delay",
-      "description": "Wait for the window",
+      "action": "window.wait",
+      "description": "Wait for data",
       "parameters": {
-        "ms": "2500"
+        "window": "data",
+        "timeoutMs": "30000"
       }
     },
     {
@@ -80,10 +81,11 @@
     },
     {
       "stepNumber": 10,
-      "action": "delay",
-      "description": "Wait for the confirmation dialog",
+      "action": "window.wait",
+      "description": "Wait for Delete File",
       "parameters": {
-        "ms": "1000"
+        "window": "Delete File",
+        "timeoutMs": "30000"
       }
     },
     {
@@ -97,10 +99,11 @@
     },
     {
       "stepNumber": 12,
-      "action": "delay",
-      "description": "Wait",
+      "action": "window.wait",
+      "description": "Wait for data",
       "parameters": {
-        "ms": "1500"
+        "window": "data",
+        "timeoutMs": "30000"
       }
     },
     {

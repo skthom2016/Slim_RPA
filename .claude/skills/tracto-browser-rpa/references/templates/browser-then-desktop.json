@@ -23,10 +23,11 @@
         },
         {
           "stepNumber": 2,
-          "action": "delay",
-          "description": "Let the results render",
+          "action": "wait",
+          "description": "Wait for the element the next step uses",
           "parameters": {
-            "ms": "3000"
+            "css": "#b_results .b_algo h2 >> nth=0",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -54,10 +55,11 @@
         },
         {
           "stepNumber": 2,
-          "action": "delay",
-          "description": "Wait for the window",
+          "action": "window.wait",
+          "description": "Wait for Untitled - Notepad",
           "parameters": {
-            "ms": "2500"
+            "window": "Untitled - Notepad",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -71,10 +73,11 @@
         },
         {
           "stepNumber": 4,
-          "action": "delay",
-          "description": "Let the text land",
+          "action": "window.wait",
+          "description": "Wait for Notepad",
           "parameters": {
-            "ms": "800"
+            "window": "Notepad",
+            "timeoutMs": "30000"
           }
         },
         {
@@ -89,10 +92,11 @@
         },
         {
           "stepNumber": 6,
-          "action": "delay",
-          "description": "Let the save finish",
+          "action": "window.wait",
+          "description": "Wait for ${param.noteName} - Notepad",
           "parameters": {
-            "ms": "1200"
+            "window": "${param.noteName} - Notepad",
+            "timeoutMs": "30000"
           }
         },
         {

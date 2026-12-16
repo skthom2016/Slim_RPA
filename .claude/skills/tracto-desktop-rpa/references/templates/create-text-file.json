@@ -14,10 +14,11 @@
     },
     {
       "stepNumber": 2,
-      "action": "delay",
-      "description": "Wait for the window",
+      "action": "window.wait",
+      "description": "Wait for Untitled - Notepad",
       "parameters": {
-        "ms": "1500"
+        "window": "Untitled - Notepad",
+        "timeoutMs": "30000"
       }
     },
     {
@@ -31,10 +32,11 @@
     },
     {
       "stepNumber": 4,
-      "action": "delay",
-      "description": "Let Notepad update its window title",
+      "action": "window.wait",
+      "description": "Wait for Hello from Tracto",
       "parameters": {
-        "ms": "1000"
+        "window": "Hello from Tracto",
+        "timeoutMs": "30000"
       }
     },
     {
@@ -48,10 +50,11 @@
     },
     {
       "stepNumber": 6,
-      "action": "delay",
-      "description": "Wait for the save",
+      "action": "window.wait",
+      "description": "Wait for note1.txt - Notepad",
       "parameters": {
-        "ms": "1000"
+        "window": "note1.txt - Notepad",
+        "timeoutMs": "30000"
       }
     },
     {

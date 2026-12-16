@@ -490,7 +490,12 @@ function renderSegments(segments, job) {
         `</tbody></table>`;
 }
 
-function renderTimeline(events) {
+// A segmented run's events come from its segment runs; each is labelled with its segment.
+function renderTimeline(events, runId, job) {
+    const segOf = {};
+    (job && Array.isArray(job.segments) ? job.segments : []).forEach(s => {
+        if (s.runId) segOf[s.runId] = `Segment ${s.index + 1}${s.name ? ' (' + s.name + ')' : ''}`;
+    });
     if (!events || events.length === 0) {
         return `<div class="notice notice-warning">
             No lifecycle events for this run. The job may still be queued (no worker has picked
@@ -502,13 +507,15 @@ function renderTimeline(events) {
         events.map((ev, i) => {
             const dotCls = tlDotClass(ev.eventType);
             const isLast = i === events.length - 1;
+            const from   = ev.runId && ev.runId !== runId
+                ? ' · ' + esc(segOf[ev.runId] || 'Segment run ' + shortId(ev.runId)) : '';
             return `
             <div class="timeline-item">
                 ${!isLast ? '<div class="tl-track"></div>' : ''}
                 <div class="tl-dot ${dotCls}"></div>
                 <div class="tl-body">
                     <div class="tl-event">${esc(ev.eventType)}</div>
-                    <div class="tl-time">${fmtDate(ev.occurredAt)}${ev.workerId ? ' · Worker: ' + esc(ev.workerId) : ''}</div>
+                    <div class="tl-time">${fmtDate(ev.occurredAt)}${ev.workerId ? ' · Worker: ' + esc(ev.workerId) : ''}${from}</div>
                     ${ev.metadata ? `<pre class="tl-meta">${esc(ev.metadata)}</pre>` : ''}
                 </div>
             </div>`;
@@ -548,7 +555,7 @@ async function loadLogs(runId) {
         <h3 class="logs-heading">Run lifecycle</h3>
         ${events.error
             ? `<div class="notice notice-error">Could not load the timeline: ${esc(events.error)}</div>`
-            : renderTimeline(events)}`;
+            : renderTimeline(events, runId, job)}`;
 }
 
 function openLogs(runId) {

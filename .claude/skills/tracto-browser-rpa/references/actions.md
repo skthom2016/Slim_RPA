@@ -1,6 +1,6 @@
 # Browser actions
 
-Created: 2026-11-06 | Last updated: 2026-12-15
+Created: 2026-11-06 | Last updated: 2026-12-16
 
 Every parameter value is a **string**. Every action also accepts `timeoutMs` (a positive whole
 number, how long to wait for its element) and `storeAs` (a name for what it publishes, though
@@ -82,7 +82,7 @@ The validator in this skill reports it as an error.
 
 Goes to a page. `url` must be absolute (`https://...`); a relative one is refused before the
 browser opens. Waits for DOM ready — **not** for the page to finish settling, so follow it with
-a `delay` or a `wait` on the element you need.
+a `wait` on the element you need (never a fixed `delay`).
 
 ```json
 { "stepNumber": 1, "action": "navigate", "description": "Open the portal",
@@ -279,8 +279,12 @@ the step with the status and the start of the reply.
 
 ## delay
 
-Waits a fixed time. `ms` is a whole number of milliseconds, **capped at 60000** (a desktop
-delay caps at 30000). Prefer `wait` on the element you actually need; use `delay` for the cases
-where there is nothing to wait for, such as a page that re-attaches its handlers after load.
+Pauses a fixed time. `ms` is a whole number of milliseconds, **capped at 60000** (a desktop
+delay caps at 30000). **Not a way to wait for something to happen**: a page's speed differs
+between systems and days. Wait with `wait` on the element you need, or a check loop
+(`loops-and-conditions.md`, "Waiting: check, never sleep"); for an action the page sometimes
+swallows, repeat it in a loop until its effect shows. Use `delay` only as the pause between
+checks inside a loop, or, short, where nothing can be checked; say why in the `description`. The
+validator warns on a `delay` outside a loop.
 
 Aliases: `sleep`.
