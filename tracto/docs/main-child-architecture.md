@@ -1,23 +1,35 @@
 # Main and child jobs
 
-Created: 2026-12-08 | Last updated: 2026-12-08
+Created: 2026-12-08 | Last updated: 2026-12-15
 
-Why a batch of work in Tracto is split into a main job and a child job, and how the two work together. The ACME invoice batch (`tracto/demo/acme-with-login/`) is the example throughout.
+Why a batch of work in Tracto can be split into a main job and a child job, and how the two work together. The ACME invoice batch (`tracto/demo/acme-with-login/`) is the example throughout.
+
+Tracto has two ways to repeat work or decide between paths:
+
+| Way | What it is | Described in |
+|---|---|---|
+| **Inline flow** | One script that branches and loops by itself: `if` / `elseif` / `else` / `endif` and a segment's `when`; a **step loop** (`while` ... `endwhile`) inside a segment; a **segment loop** (`loops`) over several segments, in any runtimes. Go APIs only answer a question or hand out the next item. No child jobs. | `loop-design.md`, `script-control-flow-design.md`, `action-catalog.md` |
+| **Main-child architecture** | A short main job asks a Go service to run one child job per item. Each item is its own run. | This document |
 
 ## The problem
 
 The same task often has to be done for many items, for example looking up 200 invoices listed in an Excel sheet.
 
-A Tracto script cannot do this by itself:
+An inline flow can do this in one script: a loop takes one row per pass from the sheet service (`/row/next`), does the work, writes the row back, and moves on to the next row when one fails. Use the main-child architecture instead when each item should be its own run:
 
-- **A script is a straight line of steps.** It has no loops and no conditions.
-- **The first failed step ends the run.**
+- **A record per item.** Each child is a separate run in the Orchestrator, with its own logs, outputs and time limit.
+- **A clean start per item.** Each child starts with a new browser and its own sign-in; nothing from one item can affect the next.
+- **A child tested on its own.** The child can be run alone with one value before a full batch, and replaced by publishing a new `latest` version.
+- **A decision made outside the script.** A Go service can choose which child script runs for an item.
 
-Doing 200 invoices in one script would mean copying the steps 200 times, and if invoice 3 failed, invoices 4 to 200 would never run.
+| Choose | When |
+|---|---|
+| Inline flow | One process, items handled one after another in the same session (signed in once, an app kept open), a failed item recorded in the sheet and the loop carrying on |
+| Main-child | Each item needs its own run, record, time limit or retry, or a fresh session |
 
 ## The solution
 
-The work is split into two jobs, with the sheet service running the loop between them.
+With the main-child architecture the work is split into two jobs, with the sheet service running the loop between them.
 
 ```mermaid
 flowchart LR
@@ -70,6 +82,7 @@ For each pending row, one row at a time, it:
 ## Things to know
 
 - Rows run one after another, not in parallel.
+- A child script may itself use branches and loops (inline flow), for example a step loop over one invoice's lines.
 - The main job shows as succeeded almost immediately. Follow progress in the child runs and in the sheet.
 - A child can have several segments mixing runtimes (browser, desktop, terminal). The outputs of all its segments are collected and written back to its row.
 - A child needs a running worker for each runtime it uses. Without one, its segment waits in the queue until the row's time limit passes, and the row is marked Failed.

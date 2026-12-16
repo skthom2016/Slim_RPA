@@ -1,5 +1,7 @@
 # Migrating an existing UiPath flow into Tracto
 
+Created: 2026-11-10 | Last updated: 2026-12-15
+
 How to take a flow that already runs in UiPath and end up with a Tracto script that runs as a
 job. Companion to `UIPATH-TRACTO-CAPABILITY-MAPPING.md`, which lists what Tracto can and cannot
 do; this document is about the conversion process itself.
@@ -140,7 +142,7 @@ enough that enumerating activities by hand becomes unreliable.
 
 | UiPath | Tracto today | Resolution |
 |---|---|---|
-| `If`, `Switch`, `While`, `ForEach`, `Try/Catch`, `Retry Scope` | straight line only | move the iteration into a backend service, unroll the steps, or split into jobs. Never drop silently — a converted flow missing its `Try/Catch` looks correct and behaves differently |
+| `If`, `Switch`, `While`, `ForEach`, `Try/Catch`, `Retry Scope` | `If` → `if` / `elseif` / `else` / `endif`; `Switch` → an `elseif` chain; `While` → `while` ... `endwhile`; `ForEach` over sheet rows → a loop with sheet-service `/row/next`; `Try/Catch` → a loop's `finally` with `${loop.failed}` / `${loop.error}` (no try block outside a loop); `Retry Scope` → not built | see `loop-design.md`. Never drop silently — a converted flow missing its `Try/Catch` looks correct and behaves differently |
 | VB.NET expressions (`row("Email").ToString`, `DateTime.Now.AddDays(-1)`) | `${param.x}`, `${now.date}` | simple reads map directly; anything computed becomes a job parameter |
 | Desktop control selectors | window title, keystrokes, pixel offsets | Table 2 #23, or a keyboard-route rewrite |
 | Browser `webctrl` selectors | `role`/`label`/`placeholder`/`css` | mechanical: `webctrl id='email'` → `css: "#email"` |
