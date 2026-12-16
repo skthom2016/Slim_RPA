@@ -1,0 +1,170 @@
+{
+  "id": "inline-if-dialog",
+  "name": "Inline If Dialog",
+  "version": "1.0.0",
+  "params": {
+    "filePath": "C:\\data\\if-else-note.txt",
+    "fileName": "if-else-note.txt"
+  },
+  "segments": [
+    {
+      "name": "Write a note and save it, replacing the file when it is already there",
+      "runtime": "desktop",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "file.exists",
+          "description": "Was the file there before this run",
+          "parameters": {
+            "path": "${param.filePath}",
+            "storeAs": "before"
+          }
+        },
+        {
+          "stepNumber": 2,
+          "action": "app.launch",
+          "description": "Open Notepad",
+          "parameters": {
+            "executable": "notepad.exe"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "action": "window.wait",
+          "description": "Stop the run if Notepad does not open",
+          "parameters": {
+            "window": "Untitled - Notepad",
+            "timeoutMs": "15000"
+          }
+        },
+        {
+          "stepNumber": 4,
+          "action": "notepad.type",
+          "description": "Type the note",
+          "parameters": {
+            "text": "Saved by Tracto at ${now.local}\nThe file was there before this run: ${before.found}",
+            "windowTitle": "Untitled - Notepad"
+          }
+        },
+        {
+          "stepNumber": 5,
+          "action": "key",
+          "description": "Save As (Ctrl+Shift+S)",
+          "parameters": {
+            "key": "^+s",
+            "window": "Saved by Tracto"
+          }
+        },
+        {
+          "stepNumber": 6,
+          "action": "window.wait",
+          "description": "Stop the run if the Save as dialog does not open",
+          "parameters": {
+            "window": "Save as",
+            "timeoutMs": "15000"
+          }
+        },
+        {
+          "stepNumber": 7,
+          "action": "delay",
+          "description": "Let the File name box take the focus",
+          "parameters": {
+            "ms": "800"
+          }
+        },
+        {
+          "stepNumber": 8,
+          "action": "type",
+          "description": "Full path over the selected name",
+          "parameters": {
+            "value": "${param.filePath}",
+            "window": "Save as"
+          }
+        },
+        {
+          "stepNumber": 9,
+          "action": "key",
+          "description": "Save",
+          "parameters": {
+            "key": "{ENTER}",
+            "window": "Save as"
+          }
+        },
+        {
+          "stepNumber": 10,
+          "action": "window.exists",
+          "description": "Did Windows ask to replace the file",
+          "parameters": {
+            "window": "Confirm Save As",
+            "waitMs": "2000",
+            "storeAs": "replace"
+          }
+        },
+        {
+          "stepNumber": 11,
+          "action": "if",
+          "description": "The replace question is open",
+          "parameters": {
+            "left": "${replace.found}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 12,
+          "action": "key",
+          "description": "Yes, replace it (Alt+Y)",
+          "parameters": {
+            "key": "%y",
+            "window": "Confirm Save As"
+          }
+        },
+        {
+          "stepNumber": 13,
+          "action": "else",
+          "description": "No question: the file was saved straight away"
+        },
+        {
+          "stepNumber": 14,
+          "action": "delay",
+          "description": "Nothing to answer",
+          "parameters": {
+            "ms": "200"
+          }
+        },
+        {
+          "stepNumber": 15,
+          "action": "endif",
+          "description": "End of the replace check"
+        },
+        {
+          "stepNumber": 16,
+          "action": "window.wait",
+          "description": "Stop the run if Notepad does not show the saved file name",
+          "parameters": {
+            "window": "${param.fileName}",
+            "timeoutMs": "10000"
+          }
+        },
+        {
+          "stepNumber": 17,
+          "action": "file.read",
+          "description": "Read the saved file back",
+          "parameters": {
+            "path": "${param.filePath}",
+            "storeAs": "saved"
+          }
+        },
+        {
+          "stepNumber": 18,
+          "action": "key",
+          "description": "Close the Notepad tab (Ctrl+W)",
+          "parameters": {
+            "key": "^w",
+            "window": "${param.fileName}"
+          }
+        }
+      ]
+    }
+  ]
+}

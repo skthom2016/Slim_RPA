@@ -1,6 +1,6 @@
 # What the browser runtime cannot do
 
-Created: 2026-11-06 | Last updated: 2026-12-15
+Created: 2026-11-06 | Last updated: 2026-12-16
 
 Tell the developer plainly when one of these blocks the request. Do not invent an action.
 
@@ -11,7 +11,7 @@ Steps run in order and the first failure stops the run, except inside a loop wit
 `endwhile` and the script's `loops` (inline flow). There is no retry.
 
 - **To do something for each row of a sheet:** a step loop in the browser segment that asks
-  sheet-service `/row/next` for one row per pass (inline flow; `tracto/demo/acme-loop/`), or, when
+  sheet-service `/row/next` for one row per pass (inline flow; `templates/inline-step-loop-sheet.json`), or, when
   each row must be its own run, a child script for one item started by a main job's sheet-service
   batch (main-child). Writing the steps out N times is
   right only for a fixed, known N: a copy with no value still runs, with `${...}` left in the step

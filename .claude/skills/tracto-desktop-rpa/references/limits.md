@@ -1,6 +1,6 @@
 # What the runtime cannot do (and what to do about it)
 
-Created: 2026-11-02 | Last updated: 2026-12-15
+Created: 2026-11-02 | Last updated: 2026-12-16
 
 Tell the developer plainly when a request hits one of these. Do not invent an action name; an unknown action fails the whole run with `UnknownAction:<name>`.
 
@@ -53,7 +53,7 @@ Tell the developer plainly when a request hits one of these. Do not invent an ac
 - **Flat bare scripts are rejected by the Desktop Host.** A flat script uploaded without the `{"schemaVersion":"1","script":{...}}` envelope fails when run (verified). Segmented scripts must also be uploaded inside the envelope.
 
 ## Adding something to the runtime (for the core team)
-A new action is a class implementing `IActionHandler` in `tracto/desktop-runtime/src/Tracto.Desktop.Actions/Handlers/`, registered in `tracto/desktop-runtime/src/Tracto.Desktop.Host/Program.cs`. After adding one, update `scripts/actions.json` and `references/actions.md` in this skill; the validator warns when a handler exists that it does not know.
+A new action is added by the core team to the Desktop Runtime's source code (a new action handler, registered at start-up), then released as a new runtime build. After adding one, update `scripts/actions.json` and `references/actions.md` in this skill; the validator warns when a handler exists that it does not know.
 
 ## A step whose action is literally `action` does nothing
 

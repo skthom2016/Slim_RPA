@@ -1,6 +1,6 @@
 # Actions
 
-Created: 2026-11-02 | Last updated: 2026-12-15
+Created: 2026-11-02 | Last updated: 2026-12-16
 
 Seventeen desktop actions exist, plus the block markers `if`, `elseif`, `else`, `endif` and the loop markers `while`, `break`, `continue`, `finally`, `endwhile`. Anything else fails with `UnknownAction:<name>`. (A browser segment of a segmented script uses the browser runtime's own actions, which are not listed here.) All parameter values are strings. Every action also accepts `storeAs` (a name) to expose its outputs as `${name.output}`; without `storeAs` the outputs go to bare names such as `${statusCode}`, which collide between steps, so always set `storeAs` when you will use an output.
 
@@ -196,7 +196,7 @@ Block markers; the same in desktop, browser and terminal segments. `if` and `els
 | `isEmpty`, `notEmpty` | `left` is empty or blank (no `right`) |
 | `gt`, `gte`, `lt`, `lte` | both sides are numbers and the comparison holds; otherwise the step fails |
 
-A `${...}` in `left` or `right` that is not set **fails the step** (`CONFIGURATION`), naming it. `${env:...}` and `${secret:...}` are refused. Unpaired blocks fail the run before its first step. Booleans stored by a step read as `true`/`false`. See `loops-and-conditions.md`, "Inline flow", and `tracto/demo/if-else/`.
+A `${...}` in `left` or `right` that is not set **fails the step** (`CONFIGURATION`), naming it. `${env:...}` and `${secret:...}` are refused. Unpaired blocks fail the run before its first step. Booleans stored by a step read as `true`/`false`. See `loops-and-conditions.md`, "Inline flow", and `templates/inline-if-dialog.json`, `templates/inline-branch-every-runtime.json`.
 
 **Verified** with `window.exists` + `if` on Notepad's **Confirm Save As** dialog: both branches ran in live runs (dialog absent: `else`; dialog open: `if`, Alt+Y replaced the file).
 

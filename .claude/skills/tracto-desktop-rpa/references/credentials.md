@@ -1,6 +1,6 @@
 # Secrets and variables in a desktop script
 
-Created: 2026-11-27 | Last updated: 2026-12-07
+Created: 2026-11-27 | Last updated: 2026-12-16
 
 **A password never belongs in a script.** A script is published to the Orchestrator and read by
 anyone who can see the job. When a step has to type or send a password, it names an environment
@@ -112,7 +112,7 @@ only the ones still missing.
 
 **Many items:** a repeat over many sites or accounts is a main job and a child job; the child uses
 `${env:GP100_${param.site}_PASSWORD}` (see the browser skill, recipe 15, and
-`tracto/demo/many-sites/`).
+`templates/many-sites-main.json`, `templates/desktop-credential-check.json`).
 
 The validator in this skill checks that a name starts with `GP<digits>_`, follows the name rule and is built from parameters only. It
 rejects the old `${credential:...}` and `${setting:...}` forms.

@@ -4,9 +4,9 @@
   "version": "1.0.0",
   "params": {
     "title": "Two segment source",
-    "sourcePath": "C:\\Users\\TNT\\Documents\\tracto-skill-test\\two-source.txt",
+    "sourcePath": "C:\\data\\tracto-skill-test\\two-source.txt",
     "sourceName": "two-source.txt",
-    "summaryPath": "C:\\Users\\TNT\\Documents\\tracto-skill-test\\two-summary.txt",
+    "summaryPath": "C:\\data\\tracto-skill-test\\two-summary.txt",
     "summaryName": "two-summary.txt"
   },
   "segments": [

@@ -1,0 +1,110 @@
+{
+  "id": "inline-step-loop-rows",
+  "name": "Inline Step Loop Rows",
+  "version": "1.0.0",
+  "params": {
+    "sheetApi": "http://localhost:5090",
+    "excelPath": "C:\\data\\rows.xlsx",
+    "sheet": "Rows",
+    "outFolder": "C:\\data\\out"
+  },
+  "segments": [
+    {
+      "name": "One folder per row",
+      "runtime": "terminal",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "http.post",
+          "description": "Hand out rows a stopped run left Working again",
+          "parameters": {
+            "url": "${param.sheetApi}/row/reset",
+            "body": "{\"source\":{\"path\":\"${param.excelPath}\",\"sheet\":\"${param.sheet}\"}}"
+          }
+        },
+        {
+          "stepNumber": 2,
+          "action": "while",
+          "description": "One pass per row",
+          "parameters": {
+            "maxIterations": "5000",
+            "onError": "continue"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "action": "http.post",
+          "description": "Take the next row that is not Done or Failed",
+          "parameters": {
+            "url": "${param.sheetApi}/row/next",
+            "body": "{\"source\":{\"path\":\"${param.excelPath}\",\"sheet\":\"${param.sheet}\"}}",
+            "storeAs": "next"
+          }
+        },
+        {
+          "stepNumber": 4,
+          "action": "break",
+          "description": "Leave the loop when no row is left",
+          "parameters": {
+            "left": "${next.done}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 5,
+          "action": "shell.run",
+          "description": "Create a folder for this row",
+          "parameters": {
+            "shell": "powershell",
+            "command": "New-Item -ItemType Directory -Force -Path '${param.outFolder}\\${next.Id}' | Select-Object -ExpandProperty FullName",
+            "storeAs": "folder"
+          }
+        },
+        {
+          "stepNumber": 6,
+          "action": "http.post",
+          "description": "Mark the row Done",
+          "parameters": {
+            "url": "${param.sheetApi}/update",
+            "body": "{\"source\":{\"path\":\"${param.excelPath}\",\"sheet\":\"${param.sheet}\"},\"rows\":[{\"row\":${next.row},\"values\":{\"Status\":\"Done\",\"Message\":\"${folder.value}\"}}]}"
+          }
+        },
+        {
+          "stepNumber": 7,
+          "action": "finally",
+          "description": "After every pass"
+        },
+        {
+          "stepNumber": 8,
+          "action": "if",
+          "description": "Only when a step of this pass failed",
+          "parameters": {
+            "left": "${loop.failed}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 9,
+          "action": "http.post",
+          "description": "Mark the row Failed with the reason",
+          "parameters": {
+            "url": "${param.sheetApi}/update",
+            "body": "{\"source\":{\"path\":\"${param.excelPath}\",\"sheet\":\"${param.sheet}\"},\"rows\":[{\"row\":${next.row},\"values\":{\"Status\":\"Failed\",\"Message\":\"${loop.error}\"}}]}"
+          }
+        },
+        {
+          "stepNumber": 10,
+          "action": "endif",
+          "description": "End of the failure branch"
+        },
+        {
+          "stepNumber": 11,
+          "action": "endwhile",
+          "description": "Back to the while for the next row"
+        }
+      ]
+    }
+  ]
+}

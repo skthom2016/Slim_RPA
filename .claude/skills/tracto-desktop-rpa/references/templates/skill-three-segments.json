@@ -4,11 +4,11 @@
   "version": "1.0.0",
   "params": {
     "label": "Three segment label",
-    "path1": "C:\\Users\\TNT\\Documents\\tracto-skill-test\\three-1.txt",
+    "path1": "C:\\data\\tracto-skill-test\\three-1.txt",
     "name1": "three-1.txt",
-    "path2": "C:\\Users\\TNT\\Documents\\tracto-skill-test\\three-2.txt",
+    "path2": "C:\\data\\tracto-skill-test\\three-2.txt",
     "name2": "three-2.txt",
-    "path3": "C:\\Users\\TNT\\Documents\\tracto-skill-test\\three-3.txt",
+    "path3": "C:\\data\\tracto-skill-test\\three-3.txt",
     "name3": "three-3.txt"
   },
   "segments": [
