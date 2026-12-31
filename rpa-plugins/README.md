@@ -134,7 +134,7 @@ not followed. Passwords and keys are not copied; the report says where they stan
 | Sheets | `.xlsx` run. Google Sheets and SharePoint with real accounts not run |
 | `claude plugin validate --strict` for the marketplace and the plugin | Passed |
 | Install into an empty Claude Code configuration, with `rpa-v-core` as dependency, and a validator run from the installed folder | Passed |
-| A conversion with the installed plugin, outside the repository: which skill starts for which wording, script and run | Not tested |
+| Both sample bots from project zip to script and run, with the plugins loaded outside the repository; four wordings start the export skill, three unrelated requests start none | Tested: both bots gave the expected results with both data sets |
 
 The NeeliRPA script skills each mark what they have verified by a run and what not.
 

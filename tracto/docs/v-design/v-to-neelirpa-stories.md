@@ -88,7 +88,7 @@ missing ability of the platform itself is a story of its own (VN5) and not part 
 | 2. Scripts by hand | VN5, VN3, VN4 | Completed | |
 | 3. The parts the skill needs | VN6, VN7, VN8, VN15 | Completed | |
 | 4. The skill | VN9, VN10, VN11, VN12 | Completed | |
-| 5. The plugin | VN13, VN14 | Partial | VN14 is not done |
+| 5. The plugin | VN13, VN14 | Completed | |
 
 ## Sprint board
 
@@ -108,7 +108,7 @@ missing ability of the platform itself is a story of its own (VN5) and not part 
 | VN11 | Test on EmployeeOnboarding | 4 | VN10 | Done |
 | VN12 | Test open questions, agreed changes and what cannot be built | 4 | VN10 | Done |
 | VN13 | Plugin | 5 | VN11, VN12 | Done |
-| VN14 | Test the installed plugins from zip to run | 5 | VN13 | To do |
+| VN14 | Test the installed plugins from zip to run | 5 | VN13 | Done |
 
 ### What can run in parallel
 
@@ -517,7 +517,7 @@ the installed plugin (VN14).
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | VN13 |
 
 **User story.** As a developer, I want the whole way tested as a colleague would use it, so that a UiPath
@@ -533,3 +533,5 @@ project really becomes a running NeeliRPA script.
 **Acceptance**
 - The right skill starts for every wording tried, and none for the unrelated ones.
 - Both bots give the expected result from zip to run, with no file read from the repository.
+
+**Result.** Run in empty folders outside the repository, with a copy of the three plugins loaded and the cleaned project zips without a `.nupkg`. One request per bot, from zip to script, started the import and then the export skill; no file of the repository was read. Both scripts, run as written, gave the expected results with both data sets, first and second run. Four wordings for "make a script from this V document" started the export skill, and three unrelated requests started no skill. The install itself was checked in VN13.
