@@ -1,6 +1,6 @@
 # What the runtime cannot do (and what to do about it)
 
-Created: 2026-11-02 | Last updated: 2026-12-16
+Created: 2026-11-02 | Last updated: 2026-12-31
 
 Tell the developer plainly when a request hits one of these. Do not invent an action name; an unknown action fails the whole run with `UnknownAction:<name>`.
 
@@ -11,7 +11,7 @@ Tell the developer plainly when a request hits one of these. Do not invent an ac
 | Conditions / branches | **Inline flow:** `if` / `elseif` / `else` / `endif` in a segment, `when` on a segment, and a Go API answer branched on (`loops-and-conditions.md`, "Inline flow"). **Main-child architecture:** a main job passes the values to a Go API, which queues the appropriate child; that branch API is **not built yet**: say so and create it first. |
 | Running at a time, or repeating | Not in the script. An Orchestrator schedule (`POST /admin/schedules`) starts a published script on a cron pattern in a named time zone; see `scheduling.md`. Starting a run from an event is not built. |
 | Error handling, retry, timeout per step | No retry or per-step timeout. Inside a loop, `onError` `continue` ends only the failed pass and `finally` handles it; elsewhere the first failure stops the run. Check for every screen (`window.wait` or a check loop) and use specific window titles to avoid failures. |
-| Setting or computing a variable | Only `storeAs` outputs and `${now.*}` exist. No string functions, no arithmetic. |
+| Setting or computing a variable | No desktop action does it: `${...}` only joins texts. A terminal segment works the value out and a later segment reads it (`../tracto-terminal-rpa/references/recipes.md`). |
 | Sub-flows, includes | None. Copy steps. A segmented script chains scripts in a fixed order but does not call one from another. |
 | Jumping back to an earlier segment, retrying a segment | None. Segments only run forward; a `when` can skip one. The first failed or cancelled segment ends the run and later segments never start. |
 
@@ -33,7 +33,8 @@ Tell the developer plainly when a request hits one of these. Do not invent an ac
 | Run a command and capture its output/exit code | A terminal segment with `shell.run` (`tracto-terminal-rpa` skill); a desktop Run dialog loses the output | |
 | Double-click, drag, hold, mouse move | Only single left/right click | `click` variants |
 | Type special keys inside text | Separate `key` steps | richer `type` |
-| Excel / Word / Outlook / PowerPoint automation | Sheets via sheet-service; others by keystrokes only | Office actions, email read/send/attachments |
+| Excel / Word / Outlook / PowerPoint automation | Sheets via sheet-service; mail through `integration-service` with `http.post` (`/mail/send`, `/mail/fetch`, `/mail/save`); others by keystrokes only | Office actions |
+| An HTTP request with headers | None with `http.get` / `http.post` (the `tracto-solution-design` skill) | a `headers` parameter |
 | Dialog/popup handling (appears sometimes) | `window.exists` then `if` / `else` / `endif` (`loops-and-conditions.md`) | |
 | Browser automation | A browser segment in a segmented script (recipe 15). Its actions come from the browser runtime, not this skill. | |
 | Terminal commands | A `terminal` segment, run by the Terminal Runtime on its own worker (`tracto-terminal-rpa` skill). Commands run on that worker only; SSH and remote servers are not supported. | SSH / remote commands |
@@ -49,7 +50,7 @@ Tell the developer plainly when a request hits one of these. Do not invent an ac
 - **Foreground rules.** Windows may refuse to bring a window forward in some situations. If a `navigate` seems ignored, the next keystroke goes elsewhere.
 - **Per-machine differences.** Default apps, installed software, browser policies and Explorer's delete-confirmation setting differ between machines. Examples seen: no `.pdf` handler installed; browsers that would not put PDF text on the clipboard; Delete confirmation on. Write scripts that survive these, and state assumptions in the hand-over.
 - **Arguments with spaces** in `app.launch` `args` cannot be passed (split on spaces). Use the Run dialog with quotes.
-- **No documented secrets mechanism for desktop steps.** Never put passwords in a script or in `params`. The browser runtime reads `${secret:NAME}` from the environment variable `TRACTO_SECRET_NAME` on its own machine; the desktop runtime has no such reference.
+- **Secrets.** Never put passwords in a script or in `params`. Desktop steps use group variables, `${env:GP<number>_<name>}` (`credentials.md`).
 - **Flat bare scripts are rejected by the Desktop Host.** A flat script uploaded without the `{"schemaVersion":"1","script":{...}}` envelope fails when run (verified). Segmented scripts must also be uploaded inside the envelope.
 
 ## Adding something to the runtime (for the core team)

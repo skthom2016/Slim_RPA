@@ -5,7 +5,7 @@ description: Use when asked to automate SAP with Tracto (SAP GUI for Windows, SA
 
 # Tracto and SAP
 
-Created: 2026-12-14 | Last updated: 2026-12-16
+Created: 2026-12-14 | Last updated: 2026-12-31
 
 This skill is a reference. Every client has its own SAP system, its own users and its own way of
 working: other T-codes, other tables, other fields, other values. The examples here (SAP Logon,
@@ -17,7 +17,11 @@ A Tracto SAP script is an ordinary Tracto script. Write its desktop segments wit
 `tracto-desktop-rpa` skill (format, `stepNumber`, all values as strings, `${param.x}`, `storeAs`,
 the validator). This skill adds what is particular to SAP.
 
-Everything needed is in this skill: the client questions and robot PC setup in
+Values worked out from exported data, looking a row up in a sheet, report rows (`/append`) and mail
+(`integration-service`) follow `../tracto-terminal-rpa/references/recipes.md`; choosing the design, and anything no action or
+service does, follow the `tracto-solution-design` skill.
+
+Everything about SAP is in this skill: the client questions and robot PC setup in
 `references/client-questions.md`, and the worked example in `templates/`.
 
 ## 1. Choose the method first
@@ -200,7 +204,7 @@ example builds the name from `${now.stamp}` (date and time, `20261214-104416`), 
 step), then a step loop in a desktop segment: `while`, `http.post` sheet-service `/row/next` with
 `storeAs: "next"`, `break` on `${next.done}`, the SAP steps for `${next.<column>}` (`/n<T-code>`
 first, so every pass starts from a known screen), `/update` the row, and a `finally` that marks a
-failed row. SAP stays logged on between rows. See the `tracto-desktop-rpa` skill,
+failed row. SAP stays logged on between rows. Results can also go to a separate report with `/append`. See the `tracto-desktop-rpa` skill,
 `references/loops-and-conditions.md`, "Step loop". **Not run on SAP yet.**
 
 **Main-child architecture:** export the list to a fixed path, then let sheet-service run a child job per row (main job:

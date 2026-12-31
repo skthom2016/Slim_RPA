@@ -1,6 +1,6 @@
 # Actions
 
-Created: 2026-11-02 | Last updated: 2026-12-16
+Created: 2026-11-02 | Last updated: 2026-12-31
 
 Seventeen desktop actions exist, plus the block markers `if`, `elseif`, `else`, `endif` and the loop markers `while`, `break`, `continue`, `finally`, `endwhile`. Anything else fails with `UnknownAction:<name>`. (A browser segment of a segmented script uses the browser runtime's own actions, which are not listed here.) All parameter values are strings. Every action also accepts `storeAs` (a name) to expose its outputs as `${name.output}`; without `storeAs` the outputs go to bare names such as `${statusCode}`, which collide between steps, so always set `storeAs` when you will use an output.
 
@@ -227,8 +227,8 @@ Outputs: `statusCode`, `body`, `json` (when the body is valid JSON). Any non-2xx
 | Parameter | Required | Notes |
 |---|---|---|
 | `url` | yes | Full URL |
-| `body` | no | Sent as is. A JSON body is a string inside the JSON file, so inner quotes are `\"`. |
+| `body` | no | A JSON body is a string inside the JSON file, so inner quotes are `\"`. With a JSON content type, a `${...}` inside a JSON string is escaped, so quotes and line breaks in a value cannot break the body; a body that is not valid JSON once filled in fails the step. |
 | `contentType` | no | Default `application/json` |
 | `timeoutMs` | no | Default `"30000"` |
 
-Outputs: `statusCode`, `body`, `json`, and each top-level string/number/boolean field of a JSON object reply as its own output (`${api.updated}`, `${api.text}`). A non-2xx reply fails the step, and the failure message contains the reply body, which usually explains the problem. Only `http://`/`https://` URLs work (no `file://`).
+Outputs: `statusCode`, `body`, `json`, and each top-level string/number/boolean field of a JSON object reply as its own output (`${api.updated}`, `${api.text}`). A non-2xx reply fails the step, and the failure message contains the reply body, which usually explains the problem. Only `http://`/`https://` URLs work (no `file://`). **No request headers can be set** on `http.get` or `http.post`, so an API that needs an `Authorization` or API-key header cannot be called with them (the `tracto-solution-design` skill).

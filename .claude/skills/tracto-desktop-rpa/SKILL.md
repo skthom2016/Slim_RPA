@@ -5,7 +5,7 @@ description: Use when asked to create, edit, clean, review or validate a Tracto 
 
 # Tracto desktop RPA scripts
 
-Created: 2026-11-02 | Last updated: 2026-12-16
+Created: 2026-11-02 | Last updated: 2026-12-31
 
 A script is one JSON file. It holds an ordered list of **segments**, and each segment holds an
 ordered list of **steps**. The Desktop Runtime (Windows) runs a desktop segment's steps top to
@@ -60,8 +60,10 @@ Which loop, in an inline flow:
 | Items with sub-items (invoices and lines) | **Segment loop** for the items, **step loop** inside one segment for the sub-items. An inner loop stays in one runtime |
 
 Every loop needs a way out: a `break` (or a condition on `while`) in a step loop, a `breakWhen`
-in a segment loop. For a sheet, each pass asks sheet-service `/row/next` for one row and leaves
-when it answers `done`. Details, examples and rules: `references/loops-and-conditions.md`.
+in a segment loop. For a sheet with a status column, each pass asks sheet-service `/row/next` for one
+row and leaves when it answers `done`; for a sheet without one, see `references/loops-and-conditions.md`,
+"A sheet without a status column". Details, examples and rules: `references/loops-and-conditions.md`.
+Choosing the design, or a task that needs something no action or service does: the `tracto-solution-design` skill.
 
 ## How to work
 
@@ -443,7 +445,9 @@ with the files checked on disk afterwards. Templates for each are in `references
 | Save the open Notepad document to a path | `file.saveAs` |
 | Create / copy / move / delete files and folders | A terminal segment (`tracto-terminal-rpa`), or the Run dialog with `cmd /c ...` (**verified**) or File Explorer keystrokes (**verified**) |
 | Run a command and use its output or exit code | A terminal segment with `shell.run` (`tracto-terminal-rpa` skill) |
-| Call a REST API or sheet-service | `http.get` / `http.post` |
+| Call a REST API or sheet-service | `http.get` / `http.post` (no request headers) |
+| Work out a value (change a text, format a number, choose between values) | A terminal segment (`../tracto-terminal-rpa/references/recipes.md`) |
+| Look a row up by value, add a report row (`/append`), send a mail (`integration-service` `/mail/send`) | `../tracto-terminal-rpa/references/recipes.md` |
 | Do some steps only when something is true (inline flow) | `if` / `elseif` / `else` / `endif`, with a probe or an earlier output |
 | Check whether a window, file or folder is there, without failing | `window.exists`, `file.exists` |
 | Run or skip a whole stage (inline flow) | `when` on the segment |

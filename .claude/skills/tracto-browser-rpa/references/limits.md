@@ -1,6 +1,6 @@
 # What the browser runtime cannot do
 
-Created: 2026-11-06 | Last updated: 2026-12-16
+Created: 2026-11-06 | Last updated: 2026-12-31
 
 Tell the developer plainly when one of these blocks the request. Do not invent an action.
 
@@ -36,7 +36,18 @@ a named time zone. Starting a run from an event is not built. See `scheduling.md
 
 A read publishes a single `value`. A table cannot be read into rows and columns; `getTexts`
 joins the matches into one string with a separator, and anything beyond that has to be split by
-whatever consumes it. There is no JSON path, no regular expression and no arithmetic.
+whatever consumes it. There is no JSON path, no regular expression and no arithmetic in a browser
+segment; a terminal segment works such values out (`../tracto-terminal-rpa/references/recipes.md`).
+
+## No empty value in a field
+
+`fill`, `type` and `select` refuse an empty value and the run ends. Guard a value that may be empty
+with `if` … `notEmpty` (`actions.md`).
+
+## No request headers
+
+`http.get` and `http.post` send no headers of their own, so an API that needs an `Authorization` or
+API-key header cannot be called with them (the `tracto-solution-design` skill).
 
 ## No CAPTCHA, and no bypassing one
 

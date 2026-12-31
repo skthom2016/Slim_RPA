@@ -22,6 +22,7 @@ An inline flow has four tools; pick the smallest one that does the job:
 
 - **The developer says "inline flow":** build one script with the tools above, and a Go API call where the script needs an answer or the next item (see "Inline flow"). **Never** start a batch, queue a child or write a child script.
 - **The developer says "main-child" or "main-child architecture":** build the main job, the child and the Go call as in "Main-child architecture".
+- **Choosing the design, or a task that needs something no action or service does:** the `tracto-solution-design` skill.
 - **Neither is named:** use an inline flow. Choose main-child only when the developer asks for it, or when each item must be its own run (its own retry, its own audit line in the Orchestrator, items started by Go one by one). Say which you chose and why, so the developer can correct it.
 
 Which loop inside an inline flow:
@@ -169,7 +170,7 @@ The main job does not hold a job id. It names the child by **artifact id and ver
 
 ### Any other source of items: build the API that calls the child
 
-`/process/start` reads the items from a sheet. The pattern is not tied to sheets: the items could be the invoice numbers in a PDF, the files in a folder, the records an API returns, or a list in a database. **Whenever a task has to do something once per item, build it as a main job and a child job, with a Go API in between.** Never loop inside the script, and never copy steps.
+`/process/start` reads the items from a sheet. The pattern is not tied to sheets: the items could be the invoice numbers in a PDF, the files in a folder, the records an API returns, or a list in a database. **In main-child, whatever is done once per item is a main job and a child job, with a Go API in between.** The script of a main job or a child holds no loop over the items. (An inline flow loops inside the script instead.) Never copy steps.
 
 1. **Is there an API that already reads this kind of source?** Today only sheets are covered (`/process/start`: `.xlsx`, Google Sheets, SharePoint/OneDrive). If the items are in a sheet, use it.
 2. **If not, a matching API has to be created before the flow can be written.** Tell the developer this plainly, name the source, and add the API as a piece of work of its own (a Go endpoint, in sheet-service or another Go service). Do not work around it with a script. A PDF with many invoices needs an endpoint that extracts the invoice ids and then runs the child once per id.
@@ -341,6 +342,7 @@ When the rule is more than `if` can say (many conditions together, arithmetic, d
 - **A reply that is not 2xx fails the step**, and with it the run. A rule the API cannot decide should answer 200 with an `action` such as `unknown`, so the script's `else` handles it.
 - **Always write the `else`.** It catches an answer the script does not know, so a new value in the API is seen instead of silently doing nothing.
 - **The API answers at once.** It decides and replies; it does not queue a job or wait for one. (A Go API that queues a child is main-child, below.)
+- **A value one command can work out** (a text, a number format, a date, a lookup in a sheet) can also come from a terminal step (terminal skill, `references/recipes.md`).
 - **No decision API exists yet.** sheet-service answers questions about sheets (`/cell`, which `templates/inline-when-segments.json` uses to read the role and then branch on it), not business rules. When a task needs a rule API, say so and design the endpoint (route, request fields, reply fields, what it answers when no rule matches) before writing the script against it. Do not invent a request shape for an endpoint that does not exist.
 - **Values sent are plain text in the request.** Never send a `${env:...}` secret to a decision API.
 
@@ -463,11 +465,78 @@ A loop does not read a sheet or a folder itself. Each pass asks a Go API for the
 | `POST /append` | `{"source":{…},"rows":[{"Id":"1","Result":"Sent"}]}` | `{"rows":1,"row":12,"lastRow":12}`; adds rows after the data, for a report sheet. An unknown column is a `400` and nothing is written. Run on `.xlsx` only |
 | `POST /row/next` | the same, optionally `"status": {"column":"Status","doneValues":["Done","Failed"],"working":"Working"}` | `{"done":false,"row":5,"Id":"494559",…}`, one field per column, and the row is marked `Working`; `{"done":true}` when no row is left |
 | `POST /update` | `{"source":{…},"rows":[{"row":${next.row},"values":{"Status":"Done",…}}]}` | writes the cells |
+| `POST /cell` | `{"source":{…},"row":2,"column":"Id"}` | `{"row":2,"column":"Id","value":"494559","found":true}`; one cell, as displayed and trimmed |
+| `POST /batch` | `{"source":{…},"startRow":2,"endRow":5001}` | `header`, `rows` (`row`, `values`), `endOfData`, `nextStartRow`; `rows` is `null` when there is none |
 
 - A row handed out is never handed out again until its `Status` changes, so a failed row is not retried in the same run. Rows already `Done` or `Failed` are skipped, so running the loop again does only what is left; to redo everything, clear `Status`.
 - Read a column as `${next.<Column>}` in the step loop's segment, `${param.next.<Column>}` in a segment loop's later segments.
 - Keep the workbook closed in Excel while the loop runs.
 - For any other source of items (files in a folder, records of an API, pages of a PDF), the same shape needs a Go API that hands out one item per call and answers `done` at the end. If none exists, say so and design it first (route, request, flat reply with `done`), as for the main-child "Any other source of items".
+
+#### A sheet without a status column
+
+`/row/next` needs a status column. Without one, work the row number out from the pass, read the
+row's cells with `/cell`, and stop after the last row. **Verified** with `.xlsx` files, as a step
+loop in a terminal segment and as a segment loop. The row number needs a `shell.run` step, so a
+step loop of this kind is in a terminal segment; for a browser or desktop step loop use
+`/row/next`, or make it a segment loop.
+
+1. Before the loop, one terminal step prints the last row number and stores it as `last`:
+
+   ```powershell
+   $root = @'
+   ${param.workFolder}
+   '@
+   $w = New-Object Net.WebClient; $w.Encoding = [Text.Encoding]::UTF8
+   $rows = @(); $from = 2
+   do {
+     $w.Headers['Content-Type'] = 'application/json'
+     $q = @{ source = @{ path = "$root/Data/Items.xlsx"; sheet = 'Sheet1' }; startRow = $from; endRow = $from + 4999 } | ConvertTo-Json
+     $b = $w.UploadString('${param.sheetService}/batch', $q) | ConvertFrom-Json
+     $rows += @($b.rows | Where-Object { $_ })
+     $from = $b.nextStartRow
+   } until ($b.endOfData)
+   if ($rows.Count) { $rows[-1].row } else { 1 }
+   ```
+
+   On a terminal worker built before 2026-12-31, also refuse cell text that would end a
+   here-string, before the last line:
+
+   ```powershell
+   $bad = @($rows | Where-Object { $_.values.PSObject.Properties | Where-Object { [string]$_.Value -match "(^|[\r\n])\s*['\u2018-\u201B]@" } })
+   if ($bad.Count) { throw "row $($bad[0].row) holds a text that would end a here-string" }
+   ```
+
+2. In a **step loop**:
+
+   ```json
+   { "action": "while", "parameters": { "maxIterations": "100000", "onError": "stop" } },
+   { "action": "shell.run", "parameters": { "shell": "cmd", "command": "set /a ${loop.index}+1", "storeAs": "row" } },
+   { "action": "break", "parameters": { "left": "${row.value}", "op": "gt", "right": "${last.value}" } },
+   { "action": "http.post", "parameters": { "url": "${param.sheetService}/cell",
+       "body": "{\"source\":{\"path\":\"${param.workFolder}/Data/Items.xlsx\",\"sheet\":\"Sheet1\"},\"row\":${row.value},\"column\":\"Id\"}",
+       "storeAs": "id" } },
+   { "action": "...the work for one row, reading ${id.value}..." },
+   { "action": "endwhile" }
+   ```
+
+3. In a **segment loop**, the first segment of the loop takes the next row, and says when none is
+   left:
+
+   ```json
+   { "action": "shell.run", "parameters": { "shell": "cmd", "command": "set /a ${param.loop.index}+1", "storeAs": "row" } },
+   { "action": "if", "parameters": { "left": "${row.value}", "op": "lte", "right": "${param.last.value}" } },
+   { "action": "...the /cell calls, then a step that stores state..." },
+   { "action": "else" },
+   { "action": "shell.run", "parameters": { "shell": "cmd", "command": "echo none", "storeAs": "state" } },
+   { "action": "endif" }
+   ```
+
+   with `"breakWhen": { "left": "${param.state.value}", "op": "equals", "right": "none" }`, and a
+   `when` on the other segments of the loop for the items they handle.
+
+Nothing marks a finished row. To skip finished items on a rerun, look them up in the report
+(terminal skill, `references/recipes.md`).
 
 ## Main-child architecture: Go picks the child
 
@@ -530,6 +599,7 @@ Copying a block of steps N times looks like a loop but is not one. The number of
 
 - **Inline flow, run live:** step branches in desktop, browser and terminal segments, `elseif` chains, `match` `all`/`any`, and segment `when` (`templates/inline-branch-every-runtime.json`, `templates/inline-when-segments.json`); values read through a Go API (sheet-service `/cell`) and branched on. **Not run:** a Go decision API for business rules, because none exists yet.
 - **Inline loops, run live** on Windows 11 with a real Orchestrator and workers: a step loop in one browser segment over an ACME sheet (`templates/inline-step-loop-sheet.json`: 3 invoices `Done`, the unknown one `Failed` by `finally`, `break` on `done`); a segment loop over browser, terminal and desktop segments (`templates/inline-segment-loop.json`: 5 passes, 1 failed, 83 s for 18 segment runs, segments named in `loops`, `item` shown per pass); a step loop inside a segment loop (`templates/inline-nested-loop.json`); a segment `when` inside a loop, including on the loop's last segment, and an Orchestrator restart in the middle of a loop, where the loop carried on from the same pass and no segment ran twice (`templates/inline-loop-restart-when.json`). Step loops in desktop and terminal segments are covered by automated tests and the nested-loop run (terminal).
+- **Inline loops without a status column** ("A sheet without a status column"), and adding report rows with `/append`: run on a test bench with `.xlsx` files.
 - **Inline loops, automated tests only:** `LOOP_LIMIT`, `onError` `stop`, two segment loops in one script with segments between them.
 - **A restart of the Orchestrator:** a worker that finishes while the Orchestrator is down keeps its result and sends it again (every 1 to 15 seconds, for up to 10 minutes), so the run is not queued and done a second time.
 - **Inline loops, not run and not tested:** `timeoutMinutes` (`LOOP_TIMEOUT`), and a browser file download inside a loop.

@@ -389,7 +389,7 @@
         {
           "stepNumber": 42,
           "action": "http.post",
-          "description": "main-51, main-52, appendreport-2 to appendreport-5: add the claim to the report",
+          "description": "main-51, main-52, appendreport-2, appendreport-3, appendreport-4, appendreport-5: add the claim to the report",
           "parameters": {
             "url": "${param.sheetService}/append",
             "body": "{\"source\":{\"path\":\"${param.workFolder}/Reports/ExpenseReport.xlsx\",\"sheet\":\"Sheet1\"},\"rows\":[{\"Claim ID\":\"${claimId.value}\",\"Employee Name\":\"${empName.value}\",\"Amount\":\"${amountText.value}\",\"Category\":\"${category.value}\",\"Status\":\"${status.value}\",\"Decision By\":\"${decisionBy.value}\",\"Reason\":\"${reason.value}\"}]}"

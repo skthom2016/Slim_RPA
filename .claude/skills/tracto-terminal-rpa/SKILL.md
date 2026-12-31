@@ -36,8 +36,10 @@ Which loop, in an inline flow:
 | Items with sub-items (invoices and lines) | **Segment loop** for the items, **step loop** inside one segment for the sub-items. An inner loop stays in one runtime |
 
 Every loop needs a way out: a `break` (or a condition on `while`) in a step loop, a `breakWhen`
-in a segment loop. For a sheet, each pass asks sheet-service `/row/next` for one row and leaves
-when it answers `done`. Details, examples and rules: `references/loops-and-conditions.md`.
+in a segment loop. For a sheet with a status column, each pass asks sheet-service `/row/next` for one
+row and leaves when it answers `done`; for a sheet without one, see `references/loops-and-conditions.md`,
+"A sheet without a status column". Details, examples and rules: `references/loops-and-conditions.md`.
+Choosing the design, or a task that needs something no action or service does: the `tracto-solution-design` skill.
 
 ## How to work
 
@@ -47,7 +49,8 @@ when it answers `done`. Details, examples and rules: `references/loops-and-condi
    per-installation value, read `references/credentials.md` first. When the group does not exist
    yet, give the user its setup checklist and wait for the group number.
 2. Write the file with a file-writing tool, not a shell `echo`: shells mangle quotes and backslashes.
-   Start from a template in `references/templates/` when one fits.
+   Start from a template in `references/templates/` when one fits. For working out a value, looking
+   a row up in a sheet, adding a report row or sending a mail, start from `references/recipes.md`.
 3. Validate: `node .claude/skills/tracto-terminal-rpa/scripts/validate.js <file>.json`. It checks
    terminal and desktop steps in full and browser steps structurally. Fix every `ERROR` and read
    every `warn`.
@@ -89,7 +92,7 @@ Outputs of `storeAs: "x"`: `${x}` (= `${x.value}`, the output trimmed), `${x.exi
 ### Calling an API: `http.get`, `http.post`
 
 Call an API from the terminal segment itself: sheet-service, a Go decision service, any REST
-endpoint. No page is involved.
+endpoint. No page is involved. **No request headers can be set**, so an API that needs an `Authorization` or API-key header cannot be called with `http.get` / `http.post` (the `tracto-solution-design` skill).
 
 | Parameter | Meaning |
 |---|---|
@@ -242,6 +245,7 @@ When the worker sets `RegisteredOnly`, a step runs only commands an administrato
 ## Limits
 
 - Runs on the worker machine only. SSH, SFTP and remote servers are not supported.
+- A PowerShell command longer than about 11,000 characters after filling in does not start.
 - One step at a time. Do not start background processes that keep the step's output open: the
   step waits for them and they are stopped at its time limit.
 - `wsl` needs WSL installed and allowed on the worker; registered commands do not run in `wsl`.
@@ -254,6 +258,8 @@ When the worker sets `RegisteredOnly`, a step runs only commands an administrato
   segment branches (`when`), a Go decision call, step loops, segment loops and a loop inside a
   loop, in one script. **Main-child architecture**: a
   main job calls a Go API, the API loops or picks the child and runs it.
+- `references/recipes.md`: work out a value and hand it on, look a row up in a sheet, add a report
+  row, send a mail through `integration-service`.
 - `scripts/validate.js`: offline validator (needs only Node). It runs the desktop skill's
   validator, which holds the terminal checks.
 - `references/templates/inline-step-loop-rows.json`: the inline flow's step loop in a terminal

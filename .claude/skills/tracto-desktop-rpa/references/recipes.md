@@ -1,6 +1,6 @@
 # Recipes
 
-Created: 2026-11-02 | Last updated: 2026-12-16
+Created: 2026-11-02 | Last updated: 2026-12-31
 
 Each recipe says whether it was **verified** (run on a Windows 11 machine with the real runtime) or only follows from how the runtime works. Step JSON is shown compactly; every value is a string in the real file.
 
@@ -199,6 +199,8 @@ Outputs: `${apply.updated}`, `${apply.text}`. `limit` and `set` are required and
 
 Write specific rows and columns in one call: `POST /update` with `{"source":{...},"rows":[{"row":5,"values":{"Bot_Status":"SUCCESS"}},{"row":6,"values":{"Bot_Status":"FAILED"}}]}`. Outputs `${upd.rows}`, `${upd.cells}`. Nothing is written if any row or column name is invalid.
 
+Add rows below the data, for a report: `POST /append` with `{"source":{...},"rows":[{"Id":"1","Result":"Sent"}]}`, values by column name (**verified** with `.xlsx` from terminal segments; from a desktop segment **not run**). Looking a row up by value, and sending a mail: `../tracto-terminal-rpa/references/recipes.md`.
+
 `source.path` forms: local `C:/data/book.xlsx`; Google `https://docs.google.com/spreadsheets/d/<id>/edit` (a real Google Sheet, not an uploaded `.xlsx`, shared with the service account as Editor); SharePoint/OneDrive `https://<tenant>.sharepoint.com/...`. Use forward slashes in paths. A column name that does not match row 1 exactly fails with `column "X" not found in header`. A SharePoint 401 means the saved sign-in expired: a person must run `sheet-service login`; the script cannot fix it.
 
 Read ONE cell into a variable. Use this, not `/batch`, when a later step needs a single value such as an ID: `/batch` returns a table with a header line, not a bare value.
@@ -213,7 +215,7 @@ Outputs: `${invoice.value}`, `${invoice.row}`, `${invoice.column}`, `${invoice.f
 Show a result on screen: add `app.launch notepad.exe`, `delay`, then `notepad.type` with `${read.text}`.
 
 ## 12. Repeat something N times
-Use a step loop: `while` with `maxIterations` N, the steps, `endwhile`. `${loop.index}` is the pass number from 1; `break` with a condition leaves early. For one pass per sheet row, ask sheet-service `/row/next` in each pass and `break` on `${next.done}` (`loops-and-conditions.md`, "Step loop"). A set-based call (recipe 11) is better when one call can change every row.
+Use a step loop: `while` with `maxIterations` N, the steps, `endwhile`. `${loop.index}` is the pass number from 1; `break` with a condition leaves early. For one pass per sheet row, ask sheet-service `/row/next` in each pass and `break` on `${next.done}` (`loops-and-conditions.md`, "Step loop"; without a status column, "A sheet without a status column"). A set-based call (recipe 11) is better when one call can change every row.
 
 ## 13. Paste a table into Excel
 **Not run.** Excel splits tab-separated text across cells when it is pasted. The `text` from `/batch` is tab-separated, so: open Excel with the workbook (recipe 6), `delay` 5000, `notepad.type` with `windowTitle` `"Excel"` and the text (`notepad.type` pastes into any window it can match by title), or set the clipboard through a `notepad.type` into Notepad and copy it. Position the cursor first with `key Ctrl+Home` or `Ctrl+G` and a cell address. Verify on the target machine before relying on it.

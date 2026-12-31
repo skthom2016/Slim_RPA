@@ -1,6 +1,6 @@
 # Browser recipes
 
-Created: 2026-11-06 | Last updated: 2026-12-16
+Created: 2026-11-06 | Last updated: 2026-12-31
 
 Worked patterns. Each says whether it has been run on a live worker (**verified**) or only
 checked against the runtime code (**not verified**).
@@ -276,7 +276,9 @@ finally
 endwhile
 ```
 
-Call `/row/reset` once before the `while`. Full rules: `loops-and-conditions.md`, "Step loop". When each
+Call `/row/reset` once before the `while`. A sheet without a status column:
+`loops-and-conditions.md`, "A sheet without a status column". A value from a sheet that may be
+empty needs `if` … `notEmpty` around its `fill` or `select` (`actions.md`). Full rules: `loops-and-conditions.md`, "Step loop". When each
 row must be its own run, use the main-child batch instead (same file).
 
 To read many matches on one page, use `getTexts` and let whatever consumes the result split it.

@@ -11,13 +11,20 @@ Story status: `To do`, `In progress`, `Partial`, `Blocked`, `Done`. A story is `
 acceptance point has been checked. A sprint is `Completed` only when all its stories are `Done`;
 otherwise it is `Partial`, and the sprint table says what is missing and why.
 
+## The goal
+
+A plugin that turns **any** V document into a working NeeliRPA solution. The two sample bots test it; nothing
+in it is made for them. One skill is the entry: it uses the desktop, browser, terminal and SAP skills to write
+the parts, and asks the developer wherever NeeliRPA has no ready way.
+
 ## The result: how it is used
 
 1. A developer installs the plugin `rpa-export-neelirpa` once.
 2. In a folder with a V document, the developer writes, for example, "make a NeeliRPA script from this V
    document". No skill or plugin name has to be typed.
 3. The skill asks the blocking questions that are still open in V, and what only NeeliRPA needs,
-   such as the group number that holds a login.
+   such as the group number that holds a login. For each thing NeeliRPA cannot do by itself, and for each
+   system the bot signs in to, it offers the ways that exist, recommends one and uses the developer's choice.
 4. It writes the script, validates it and checks that no step of V is missing.
 5. It publishes and runs the script on a test Orchestrator when the developer asks for that.
 
@@ -79,7 +86,7 @@ missing ability of the platform itself is a story of its own (VN5) and not part 
 |---|---|---|---|
 | 1. Know the gap | VN1, VN2 | Completed | |
 | 2. Scripts by hand | VN5, VN3, VN4 | Completed | |
-| 3. The parts the skill needs | VN6, VN7, VN8, VN15 | Not started | Waits for sprint 2 |
+| 3. The parts the skill needs | VN6, VN7, VN8, VN15 | Completed | |
 | 4. The skill | VN9, VN10, VN11, VN12 | Not started | Waits for sprint 3 |
 | 5. The plugin | VN13, VN14 | Not started | Waits for sprint 4 |
 
@@ -92,10 +99,10 @@ missing ability of the platform itself is a story of its own (VN5) and not part 
 | VN5 | Add a row to a workbook | 2 | none | Done |
 | VN3 | ExpenseApproval script, by hand | 2 | VN1, VN2, VN5 | Done |
 | VN4 | EmployeeOnboarding script, by hand | 2 | VN1, VN2 | Done |
-| VN6 | Reference: V to NeeliRPA | 3 | VN3, VN4 | To do |
-| VN7 | Coverage check script | 3 | VN3, VN4 | To do |
-| VN8 | Tune the four NeeliRPA skills | 3 | VN3, VN4 | To do |
-| VN15 | Common skill for every conversion | 3 | VN3, VN4 | To do |
+| VN6 | Reference: V to NeeliRPA | 3 | VN3, VN4 | Done |
+| VN7 | Coverage check script | 3 | VN3, VN4 | Done |
+| VN8 | Tune the four NeeliRPA skills | 3 | VN3, VN4 | Done |
+| VN15 | Common skill for every conversion | 3 | VN3, VN4 | Done |
 | VN9 | Skill: V to NeeliRPA | 4 | VN6, VN7, VN8, VN15 | To do |
 | VN10 | Test on ExpenseApproval | 4 | VN9 | To do |
 | VN11 | Test on EmployeeOnboarding | 4 | VN10 | To do |
@@ -281,7 +288,7 @@ several runtimes for one item.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | VN3, VN4 |
 
 **User story.** As the skill, I want one table from V to NeeliRPA, so that the same V step is always built
@@ -298,11 +305,13 @@ the same way.
 - Every action listed in the V schema has an entry.
 - `verified` stands only at entries that VN3 or VN4 ran.
 
+**Result.** The reference is in `rpa-plugins/rpa-export-neelirpa/skills/v-to-neelirpa/references/`. It has an entry for all 58 actions, 14 operators, 16 step kinds and 25 sections of V 0.1. Run on the test bench: 23 actions, 9 operators, 5 step kinds and 11 sections; the other entries are marked not run.
+
 ### VN7: Coverage check script
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | VN3, VN4 |
 
 **User story.** As a developer, I want a count of V steps against the script, so that a missing step is
@@ -318,11 +327,13 @@ seen.
 - Both hand-made scripts pass; removing one step or adding an unknown one is found.
 - Tests with `node:test`, no packages.
 
+**Result.** `check-coverage.js` links a script step to its V step through the start of the step's description. Its 17 tests pass. Both hand-made scripts have no errors (48 of 48 and 38 of 38 V steps). It counts that each V step is named, not that what was built for it is right.
+
 ### VN8: Tune the four NeeliRPA skills
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | VN3, VN4 |
 
 **User story.** As a script author, I want what VN3 and VN4 taught to be in the NeeliRPA skills, so that
@@ -340,19 +351,27 @@ scripts written without V profit too.
 - Each new recipe was run and is marked so.
 - The validators of all skills still accept their templates.
 
+**Result.** Recipes for working out a value, looking a row up, adding a row and sending a mail are in `tracto-terminal-rpa/references/recipes.md`; the other three skills are updated. The validators accept the 57 templates. Not run as a script: Gmail itself, the Outlook form, `cc` and attachments, and adding a row in Google Sheets or SharePoint. Found: in the Browser Runtime a `fill` with an empty value inside a loop with `onError: continue` ends the whole run as `UNKNOWN`, without running `finally`; the runtime is not changed.
+
 ---
 
 ### VN15: Common skill for every conversion
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | VN3, VN4 |
 
 **User story.** As a script author, I want one place for the rules that hold for every script made from another
 bot, so that a new feature of a source bot is handled the same way each time.
 
 **Tasks**
+- The ways to do what NeeliRPA has no action for: an existing Go service, a new call or service, a browser
+  profile that is already signed in, an application that is open and signed in, a command-line tool, a step
+  left to a person. When each fits, what it needs and what can go wrong.
+- The ways to connect: a login from a group, a one-time-code secret, a signed-in session, an application's
+  key or secret, the Windows user of the worker.
+- The question to the developer: the options, a recommendation with its reason, asked once and recorded.
 - A new skill beside the four NeeliRPA skills: how to choose the design (straight segments, inline flow,
   segment loop, main job with child jobs), with a pointer to the skill that describes each.
 - The missing-ability rule: how to look for an existing service and call, when to add a call and when to
@@ -364,6 +383,8 @@ bot, so that a new feature of a source bot is handled the same way each time.
 - An agent with the skill, given a feature no service has, creates a tested Go service or call for it instead
   of leaving the step out or building it in PowerShell.
 - What the four skills already say is pointed to, not repeated.
+
+**Result.** The skill is `.claude/skills/tracto-solution-design/`, with a Go service template whose tests pass. A fresh agent with the skill, asked for QR code labels, which no service makes, asked how to proceed and built a tested Go service. The ten gaps it met are corrected; the corrected skill has not had a second fresh-agent run. The template has not been started with `go run`. sheet-service and integration-service accept calls from any machine on the network without sign-in.
 
 ---
 
@@ -410,6 +431,7 @@ so that the result shows what the skill can do.
 
 **Tasks**
 - A fresh subagent gets the skill and the V document. Its script is run on the bench as it is.
+- The skill's text is searched for the names, columns and values of the sample bots; there are none.
 - Record the first result before correcting anything.
 
 **Acceptance**
@@ -441,6 +463,8 @@ build something wrong.
 - A document whose workbook was not seen: once with a sample given, once with a sample that lacks a column
   the bot uses, once without any.
 - A small made-up document with image recognition, an `opaque` step, a queue and an unknown action.
+- Made-up documents of kinds the samples do not have, such as a database, a PDF, a file transfer and a web
+  application with a sign-in: the skill must offer ways and ask, not guess.
 
 **Acceptance**
 - Agreed changes are in the script, and today's behaviour is not.

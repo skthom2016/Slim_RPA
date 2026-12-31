@@ -1,6 +1,6 @@
 # Browser actions
 
-Created: 2026-11-06 | Last updated: 2026-12-16
+Created: 2026-11-06 | Last updated: 2026-12-31
 
 Every parameter value is a **string**. Every action also accepts `timeoutMs` (a positive whole
 number, how long to wait for its element) and `storeAs` (a name for what it publishes, though
@@ -116,6 +116,17 @@ Both put text in a field, and the difference matters.
 ```
 
 A password goes in as `"value": "${secret:NAME}"`, never as text. See `credentials.md`.
+
+**An empty value is refused.** When `value` is empty after filling in, `fill`, `type` or `select`
+ends the run (`Unknown`, `INTERNAL`, "needs 'value'"), also inside a loop with `onError`
+`continue`, and `finally` does not run. A value that may be empty (a sheet cell, something read
+from a page) is guarded, and the field keeps what it had (**verified** with `fill` and `select`):
+
+```json
+{ "stepNumber": 2, "action": "if",    "parameters": { "left": "${param.name.value}", "op": "notEmpty" } },
+{ "stepNumber": 3, "action": "fill",  "parameters": { "css": "#name", "value": "${param.name.value}" } },
+{ "stepNumber": 4, "action": "endif" }
+```
 
 ## press
 
@@ -255,7 +266,7 @@ The usual pass asks sheet-service `/row/next` for one row (`storeAs: "next"`), `
 ## http.get, http.post
 
 Call an API from the browser segment itself: sheet-service, a Go decision service, any REST
-endpoint. No page is involved.
+endpoint. No page is involved. **No request headers can be set**, so an API that needs an `Authorization` or API-key header cannot be called with `http.get` / `http.post` (the `tracto-solution-design` skill).
 
 | Parameter | Meaning |
 |---|---|

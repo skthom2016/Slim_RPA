@@ -5,7 +5,7 @@ description: Use when asked to create, edit, clean, review or validate a Tracto 
 
 # Tracto browser RPA scripts
 
-Created: 2026-11-06 | Last updated: 2026-12-16
+Created: 2026-11-06 | Last updated: 2026-12-31
 
 A script is one JSON file holding an ordered list of **segments**, each with an ordered list of
 **steps**. The Browser Runtime runs a browser segment's steps top to bottom in Playwright
@@ -50,8 +50,10 @@ Which loop, in an inline flow:
 | Items with sub-items (invoices and lines) | **Segment loop** for the items, **step loop** inside one segment for the sub-items. An inner loop stays in one runtime |
 
 Every loop needs a way out: a `break` (or a condition on `while`) in a step loop, a `breakWhen`
-in a segment loop. For a sheet, each pass asks sheet-service `/row/next` for one row and leaves
-when it answers `done`. Details, examples and rules: `references/loops-and-conditions.md`.
+in a segment loop. For a sheet with a status column, each pass asks sheet-service `/row/next` for one
+row and leaves when it answers `done`; for a sheet without one, see `references/loops-and-conditions.md`,
+"A sheet without a status column". Details, examples and rules: `references/loops-and-conditions.md`.
+Choosing the design, or a task that needs something no action or service does: the `tracto-solution-design` skill.
 
 ## How to work
 
@@ -251,6 +253,8 @@ choice for a search or any public page and lets several runs go at once.
    as an autocomplete or a recipient box; `fill` sets the value in one go and may open no
    suggestion list at all.
 6. **A browser `delay` caps at 60000 ms**, where a desktop one caps at 30000.
+   **`fill`, `type` and `select` refuse an empty value**, which ends the run even inside a loop. A
+   value that may be empty is filled inside `if` … `notEmpty` (`references/actions.md`).
 7. **Only flat text comes back.** A read publishes a single `value`. There is no way to read a
    whole table into structured data; `getTexts` joins several elements into one string with a
    separator.
@@ -285,6 +289,8 @@ choice for a search or any public page and lets several runs go at once.
 | Put a file into an upload or import field | `upload` (the field or its button, `path`), then `click` the page's submit |
 | Sign in with a stored user id and password | `${env:GP100_NAME_USERNAME}`, `${env:GP100_NAME_PASSWORD}` in `fill` (100 = the group's number) |
 | Use a value in a later desktop or terminal segment | `storeAs`, then `${param.name.value}` there |
+| Call an API | `http.get` / `http.post` (no request headers) |
+| Work out a value, look a row up, add a report row, send a mail | `../tracto-terminal-rpa/references/recipes.md` |
 
 ## Files in this skill
 
