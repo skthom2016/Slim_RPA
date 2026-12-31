@@ -244,7 +244,8 @@ When the worker sets `RegisteredOnly`, a step runs only commands an administrato
 
 ## Limits
 
-- Runs on the worker machine only. SSH, SFTP and remote servers are not supported.
+- Runs on the worker machine only. No action connects to a remote server: SSH, SFTP and the like need a tool on
+  the worker or a Go service (`tracto-solution-design` skill).
 - A PowerShell command longer than about 11,000 characters after filling in does not start.
 - One step at a time. Do not start background processes that keep the step's output open: the
   step waits for them and they are stopped at its time limit.

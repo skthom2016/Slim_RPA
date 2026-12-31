@@ -22,7 +22,7 @@ Name one step per V expression unless only one later step reads the parts.
 | Rule | Status |
 |---|---|
 | Text from a sheet, page, file or mail enters a command only inside a single-quoted here-string (`@'` ends its line, `'@` starts its own). Not in `'...'`, `"..."`, bare, or in `cmd` or bash | verified |
-| A value with a line that starts with `'@` (or a curly quote and `@`) ends the here-string and runs as code. The terminal runtime refuses it; also check the input before a loop and fail with the row | verified |
+| A value with a line that starts with `'@` (or a curly quote and `@`) ends the here-string and runs as code. The terminal runtime refuses it. Only for a worker built before 2026-12-31, or of unknown age, also check the input before a loop and fail with the row | verified |
 | Never put workbook rows into a command: the command fetches them | verified |
 
 ```powershell
@@ -132,7 +132,7 @@ do {
 
 `Where-Object { $_ }` is needed because an empty sheet answers `"rows": null`. A row has `row` and `values.<column>`;
 `$b.header` lists the columns, so a missing one can be refused with `throw`. A path from a `param` is put in by a
-here-string. The check for unsafe text and the last row:
+here-string. The check for unsafe text (only where "Text from data" asks for it) and the last row:
 
 ```powershell
 $bad = @($rows | Where-Object { $_.values.PSObject.Properties | Where-Object { [string]$_.Value -match "(^|[\r\n])\s*['\u2018-\u201B]@" } })

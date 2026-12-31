@@ -42,7 +42,7 @@ desktop, browser and terminal segments.
 
 | Field | Effect | Status |
 |---|---|---|
-| `id`, `intent` | Start and text of the step description | verified |
+| `id`, `intent` | Start and text of the step description. Where an agreed change makes `intent` wrong, describe the agreed form | verified |
 | `note` | Read it: the developer's warning or reason. No step | not run |
 | `trace` | See document.md | verified |
 | `agreed` | See document.md | not run |

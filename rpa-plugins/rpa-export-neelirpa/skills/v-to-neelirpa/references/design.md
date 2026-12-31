@@ -16,12 +16,16 @@ matching files of the browser and terminal skills. This file says which one to t
 | Files, folders, programs, calculations, text work | terminal |
 | `excel`, `http`, `email`, `queue` | `http.post` or `shell.run`, in whichever segment needs the result |
 
+`shell.run` runs only in a terminal segment. A desktop or browser segment that needs a command (a log line,
+`throw`, ending a program, a queue claim) is split there, and a loop around it becomes a segment loop.
+
 ## 2. Cut into segments
 
 - A new segment starts where the runtime has to change. `http.get` and `http.post` run in all three, so a call
   alone never needs a new segment.
-- Only `storeAs` outputs cross, forward, as `${param.<name>.<field>}`. An open page, a window or the clipboard do
-  not cross: a segment opens what it needs. Never make a secret an output.
+- Only `storeAs` outputs cross, forward, as `${param.<name>.<field>}`. A browser page does not cross: a segment
+  opens what it needs. A desktop window stays open, but the next desktop segment waits for it and addresses it
+  again. Do not rely on the clipboard. Never make a secret an output.
 - Each browser segment starts a browser of its own; keep the steps on one page session in one segment. A
   sign-in that must last is a `profile`.
 
@@ -39,6 +43,10 @@ Default: one script that decides and repeats itself. Take child jobs when the de
 run per item (a queue with retries per item, items that must be retried alone); say which was chosen and why.
 A main job never waits for a child; only a Go service does.
 
+An entry of `loops` has `name`, `from`, `to` (segment names) and `breakWhen`; `checkAfter`, `finallyFrom`,
+`onError`, `item`, `maxIterations` and `timeoutMinutes` are optional (`tracto-desktop-rpa`,
+`references/loops-and-conditions.md`, "Segment loop").
+
 Cost: a segment loop takes about a second or more per segment and pass, and a browser segment opens its
 browser again each pass. A step loop keeps it open.
 
@@ -51,6 +59,11 @@ browser again each pass. A step loop keeps it open.
 | Files of a folder | A command before the loop counts them, a command per pass gives the one with index `${loop.index}`, sorted the same way every time. When the loop moves or deletes files, list the names once into a file and read from that | not run |
 | Queue, mailbox, API list | A call that hands out one item and says when none is left, else see the `tracto-solution-design` skill | not run |
 | A list typed into the script | One `params` text, split by a command per pass | not run |
+
+In a segment loop without a status column, the first segment of the loop stores a word on every path: none left
+(`breakWhen` reads it), skip (finished before, or a row V skips) or handle. The other segments of the loop have a
+`when` for handle. The steps are in the `tracto-terminal-rpa` skill, `references/loops-and-conditions.md`,
+"A sheet without a status column".
 
 The row number needs `shell.run`, so a step loop of this kind is in a terminal segment; in a browser or desktop segment use
 `/row/next` or a segment loop. The full recipe is in the `tracto-terminal-rpa` skill, `references/loops-and-conditions.md`,
@@ -85,7 +98,7 @@ The command for a row number:
 | Command length | Keep it under about 11,000 characters after filling in; a command fetches sheet rows itself |
 | Output of a step | 100,000 characters per stream; the rest is cut. Fail when a list kept for later passes gets near it |
 | Run log of a step loop | The first 20 passes and every failed pass step by step, later passes one line each. Write a log file when the log matters |
-| `while` | `maxIterations` above the largest expected count; reaching it fails the run |
+| `while`, `loops` | `maxIterations` above the largest expected count; reaching it fails the run. Without `run.volume`: `100000` for a loop over items that ends by `break` or `breakWhen`; a check loop takes timeout / pause, a retry its `count` |
 
 ## 7. More than one script
 

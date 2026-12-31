@@ -152,7 +152,7 @@ name is known, or a template has to be filled in and its fields are not known.
 
 1. Add it to `sources`: `id` `sample-1`, `sample-2`, `kind: "sample"`, and the `file` name.
 2. Read the sheet names, the row with the headings, the type and format of each column, and lists of
-   allowed values. Complete the `files` entry with them, add the sample to its `trace`, and take out the
+   allowed values. Never print a value of a column that is sensitive or looks like a password, key or token. Complete the `files` entry with them, add the sample to its `trace`, and take out the
    note that the file was not seen. An entry with `sensitive` columns keeps the mark.
 3. Copy no rows, also not made-up ones. If the sample seems to hold real data of people, say so to the
    user and go on without quoting it.

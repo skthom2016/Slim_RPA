@@ -31,10 +31,14 @@ window titles first, pixel `offset` clicks last.
 | `ui.key` | Browser `press` (`Enter`, `Tab`, `Control+a`); desktop `key` (`{ENTER}`, `^a`). Translate the source's key codes; a hold or a key sequence becomes several steps | not run |
 | `ui.readText` | Browser `wait`, then `getText`, `getValue` or `getAttr` with `storeAs` (`getText` verified). Desktop: copy with keys, then `clipboard.get`; text that cannot be copied: see solution design | verified |
 | `ui.select` | Browser `select` with the option's value; desktop keys. An empty item ends the run: `if ... notEmpty` | verified |
-| `ui.check` | Browser `check` or `uncheck` (sets the state; a source that only clicks would toggle). Desktop: `{SPACE}` toggles and the state cannot be read; make sure of the start state or see solution design. `uncheck` and desktop not run | verified |
+| `ui.check` | Browser `check` or `uncheck` (sets the state; a source that only clicks would toggle). Also for a `ui.click` on a checkbox whose intent is that it ends ticked or not ticked; `click` only where the source means to toggle. Desktop: `{SPACE}` toggles and the state cannot be read; make sure of the start state or see solution design. `uncheck` and desktop not run | verified |
 | `ui.waitFor` | `state` `present`: browser `wait` (verified), desktop `window.wait` for a window. `gone`: check loop with `exists` or `window.exists` until `false`. `attribute`: check loop with `getAttr` | verified |
 | `ui.exists` | Browser `exists`; desktop `window.exists` (windows only; an element inside a window cannot be probed). Then `if` | not run |
 | `ui.extractTable` | Browser `getTexts` over cells or rows, split by a command; paging is a step loop. A table is not held as rows: write each row where it belongs. Desktop: the application's export, else see solution design | not run |
+
+An empty value in `ui.type` or `ui.select`: build what V says the source does. When V does not say, ask.
+Unanswered: skip the step with `if` ... `notEmpty`, which leaves the field as the page or window shows it, and
+report that.
 
 ## web
 
@@ -57,6 +61,7 @@ window titles first, pixel `offset` clicks last.
 ## file and folder
 
 Terminal `shell.run` unless named. Text from data goes into a here-string (formulas.md). Paths take `-LiteralPath`.
+Reading the text of a PDF has no action: see solution design.
 
 | Action | NeeliRPA | Status |
 |---|---|---|
@@ -82,10 +87,34 @@ A cell comes back as displayed, not as stored: check number and date formats of 
 |---|---|---|
 | `excel.readRange` | No table variable. Rows are used where they are read: per pass `/cell` (verified) or `/row/next`; for work over all rows, a command that pages through `/batch` (formulas.md, "Rows of a sheet") (verified) | verified |
 | `excel.writeRange` | `/update` with row numbers and column names, for rows below an existing header. Creating a workbook, replacing a sheet or writing headers: see solution design | not run |
-| `excel.appendRange` | `/append`: rows by column name; an unknown column is refused. Run on `.xlsx` | verified |
+| `excel.appendRange` | `/append`: rows by column name; an unknown column is refused, so compare the columns first: a source bot may instead drop such a value. Run on `.xlsx` | verified |
 | `excel.readCell` | `/cell` with `row` and `column`; `required` `true` to fail on an empty cell. A cell address is turned into row and header name. The call is verified; the reply is trimmed | verified |
 | `excel.writeCell` | `/update` with one row and column | not run |
 | `excel.runMacro` | No action. See solution design (rebuild the macro's work, or Excel automation from a command where Excel is installed) | not run |
+
+When V's source writes only the columns the report has (an extra value is dropped), one command reads the header
+and posts the known columns (not run):
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$w = New-Object Net.WebClient; $w.Encoding = [Text.Encoding]::UTF8
+$file = @'
+${param.workFolder}
+'@ + '/<report>.xlsx'
+$source = @{ path = $file; sheet = '<sheet>' }
+$w.Headers['Content-Type'] = 'application/json'
+$query = @{ source = $source; startRow = 2; endRow = 2 } | ConvertTo-Json
+$header = ($w.UploadString('${param.sheetService}/batch', $query) | ConvertFrom-Json).header
+$row = @{}
+$v = @'
+${name.value}
+'@
+if ($header -ccontains '<column>') { $row['<column>'] = $v }
+# the same three lines for each further column
+if (-not $row.Count) { throw 'the report has none of the columns' }
+$w.Headers['Content-Type'] = 'application/json'
+$w.UploadString('${param.sheetService}/append', (@{ source = $source; rows = @($row) } | ConvertTo-Json -Depth 4))
+```
 
 ## table, text and var
 
@@ -108,16 +137,18 @@ group variable. A lost reply does not mean the mail was not sent: a rerun can se
 | `email.read` | `/mail/fetch` with `account`, `folder`, `max`, `subjectContains`, `sinceDays`. The reply is a list: call it from a PowerShell step (`Invoke-RestMethod`), not `http.post`. Messages already marked with `/mail/processed` are left out; nothing is marked read; other filters, unread only included, are applied in the command | not run |
 | `email.saveAttachments` | `/mail/save` with `account`, `id`, `what` (`attachments` or `eml`), `folder` (under the data folder) | not run |
 
-`email.send` is verified with the IMAP/SMTP account form against a local test mail server. The Outlook (`graph-app`)
+`email.send` is verified with the IMAP/SMTP account form against a local test mail server, with a login and
+`smtpTls` `none`, which the service accepts for this machine only. The Outlook (`graph-app`)
 form and real mail accounts are not run.
 
 ```json
 { "action": "http.post", "description": "<V id>: send the message",
-  "parameters": { "url": "${param.mailService}/mail/send", "timeoutMs": "150000",
-    "body": "{\"account\":{\"name\":\"gmail\",\"kind\":\"imap\",\"imap\":{\"smtpHost\":\"${param.smtpHost}\",\"smtpPort\":${param.smtpPort},\"smtpTls\":\"${param.smtpTls}\",\"user\":\"${env:GP<number>_MAIL_USER}\",\"password\":\"${env:GP<number>_MAIL_PASSWORD}\"}},\"to\":[\"${recipient.value}\"],\"subject\":\"<subject>\",\"body\":\"<text>\"}" } }
+  "parameters": { "url": "http://127.0.0.1:5110/mail/send", "timeoutMs": "150000",
+    "body": "{\"account\":{\"name\":\"gmail\",\"kind\":\"imap\",\"imap\":{\"smtpHost\":\"smtp.gmail.com\",\"smtpPort\":465,\"smtpTls\":\"tls\",\"user\":\"${env:GP<number>_MAIL_USER}\",\"password\":\"${env:GP<number>_MAIL_PASSWORD}\"}},\"to\":[\"${recipient.value}\"],\"subject\":\"<subject>\",\"body\":\"<text>\"}" } }
 ```
 
-Gmail takes `smtp.gmail.com`, port `465`, `tls` and an app password; Outlook takes `"kind":"graph-app"` with `tenantId`,
+The service address and the mail server are written in the step, not taken from `params`: a job can override a
+parameter and so send the password elsewhere. Gmail takes `smtp.gmail.com`, port `465`, `tls` and an app password; Outlook takes `"kind":"graph-app"` with `tenantId`,
 `clientId`, `clientSecret`, `mailbox`. Ask which account the bot sends from.
 
 ## http, db and command
@@ -125,7 +156,7 @@ Gmail takes `smtp.gmail.com`, port `465`, `tls` and an app password; Outlook tak
 | Action | NeeliRPA | Status |
 |---|---|---|
 | `http.call` | `http.get` / `http.post` (flat fields of a JSON reply become values; a non-2xx reply fails the step). Headers, other methods, nested replies: a PowerShell step with `Invoke-RestMethod`, the key as `$env:` from a group variable | not run |
-| `db.query` | No action. See solution design (a Go service that runs the query; a command-line client is the other way) | not run |
+| `db.query` | No action. See solution design (a Go service that runs the query; a command-line client is the other way). Values go as query parameters, never joined into the SQL; the service holds the query text, and a request carries values only | not run |
 | `command.run` | `shell.run`: `command`, `workingDir` inside the worker's roots, `okExitCodes`, `storeAs`. No input can be typed into it | not run |
 
 ## queue, asset and credential
@@ -141,11 +172,24 @@ the source tool that other processes fill or read stays with them: see solution 
 | `asset.get` | No step: a `param`, or a group variable `${env:GP<number>_<name>}` when it differs per installation or is secret | not run |
 | `credential.get` | No step: group variables written where used (user plain, password a secret) | verified |
 
+Building a queue loop (not run):
+
+- `/workitems/claim` moves an item from `Pending` to `Running`, and each call takes another one. Claim once per
+  item, in a terminal segment, and print the item as one line of JSON, or a word when `items` is empty:
+  `$r = Invoke-RestMethod ...; if (@($r.items).Count) { $r.items[0] | ConvertTo-Json -Compress -Depth 10 } else { 'none' }`.
+  Each field (`id`, `attempts`, `payload.<name>`) is a further step that parses that line from a here-string.
+  Steps of another runtime then make it a segment loop.
+- `maxRetries`: a claim does not count an attempt. On a failure, when `attempts` is below `maxRetries`, set
+  `Pending` with `attemptsDelta` 1, otherwise `Failed`. A requeued item keeps its age and is claimed again first.
+- A stopped run leaves its item `Running`, which `claim` does not take. Ask what is to happen to such items:
+  `/workitems/list` with `status` `Running` finds them, `/workitems/update` sets them back, when no other run works
+  on the queue.
+
 ## run
 
 | Action | NeeliRPA | Status |
 |---|---|---|
-| `run.log` | No log action. A terminal step prints the line and adds it to a log file; data goes into a here-string. In a browser segment there is none: log in a following terminal segment | verified |
+| `run.log` | No log action. A terminal step prints the line and adds it to a log file; data goes into a here-string. In a browser or desktop segment there is none: log in a following terminal segment. A line that the source writes before a step which then fails is lost when the failure ends the run or skips the pass: put the log segment before, or in `finallyFrom`, or report it | verified |
 | `run.delay` | `delay` (desktop at most 30000, browser 60000); a terminal segment has none, use `Start-Sleep -Milliseconds` in a `shell.run` step. A wait for something becomes a check | not run |
 | `run.screenshot` | No action. The browser worker saves one on a failed step by itself. Otherwise see solution design | not run |
 | `run.checkStop` | No step: a run is stopped by cancelling the job | not run |
@@ -158,9 +202,11 @@ the source tool that other processes fill or read stays with them: see solution 
 | `image.exists` | `needs redesign`: propose `exists`, `window.exists`, `file.exists` on what the picture stands for | not run |
 | `ocr.readText` | `needs redesign` for text read off the screen: propose copy and `clipboard.get`, the application's export, or its API. Text of a file (scan, PDF) can be read by a service: see solution design | not run |
 
-The terminal and browser log line:
+### The log line
+
+The log file is the one V names; without one it is `<bot-id>.log` in the bot's base folder.
 
 ```json
 { "action": "shell.run", "description": "<V id>: log the outcome",
-  "parameters": { "command": "$l = @'\n<text with ${values}>\n'@\nAdd-Content -LiteralPath '${param.logFile}' -Encoding UTF8 -Value (\"{0:yyyy-MM-dd HH:mm:ss}  {1}\" -f (Get-Date), $l)\n$l" } }
+  "parameters": { "command": "$l = @'\n<text with ${values}>\n'@\nAdd-Content -LiteralPath (Join-Path @'\n${param.workFolder}\n'@ '<bot-id>.log') -Encoding UTF8 -Value (\"{0:yyyy-MM-dd HH:mm:ss}  {1}\" -f (Get-Date), $l)\n$l" } }
 ```

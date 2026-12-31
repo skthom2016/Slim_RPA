@@ -99,6 +99,8 @@ A step whose trace is only a document is not in the bot yet: build it only when 
 | `agreed.steps` on a step or a flow | They are the whole new list; the enclosed steps keep their ids | not run |
 | `agreed` outside the flows (setting, rule, trigger) | The fields given replace today's | not run |
 
-A step added by `agreed` may have no `id`: use `agreed.id` when it is there, otherwise the id of the holding step.
+A step added by `agreed` may have no `id`: use `agreed.id` when it is there. Otherwise give it a new unique `id` in V, as the
+coverage check has no other way to name it.
+A step description follows the agreed form, never an `intent` or a rule text that an agreed change contradicts.
 Answers about the bot go into V. Answers about NeeliRPA (group numbers, service addresses, folders on the
 worker) go into the export report only.

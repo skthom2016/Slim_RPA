@@ -87,7 +87,7 @@ missing ability of the platform itself is a story of its own (VN5) and not part 
 | 1. Know the gap | VN1, VN2 | Completed | |
 | 2. Scripts by hand | VN5, VN3, VN4 | Completed | |
 | 3. The parts the skill needs | VN6, VN7, VN8, VN15 | Completed | |
-| 4. The skill | VN9, VN10, VN11, VN12 | Not started | Waits for sprint 3 |
+| 4. The skill | VN9, VN10, VN11, VN12 | Completed | |
 | 5. The plugin | VN13, VN14 | Not started | Waits for sprint 4 |
 
 ## Sprint board
@@ -103,10 +103,10 @@ missing ability of the platform itself is a story of its own (VN5) and not part 
 | VN7 | Coverage check script | 3 | VN3, VN4 | Done |
 | VN8 | Tune the four NeeliRPA skills | 3 | VN3, VN4 | Done |
 | VN15 | Common skill for every conversion | 3 | VN3, VN4 | Done |
-| VN9 | Skill: V to NeeliRPA | 4 | VN6, VN7, VN8, VN15 | To do |
-| VN10 | Test on ExpenseApproval | 4 | VN9 | To do |
-| VN11 | Test on EmployeeOnboarding | 4 | VN10 | To do |
-| VN12 | Test open questions, agreed changes and what cannot be built | 4 | VN10 | To do |
+| VN9 | Skill: V to NeeliRPA | 4 | VN6, VN7, VN8, VN15 | Done |
+| VN10 | Test on ExpenseApproval | 4 | VN9 | Done |
+| VN11 | Test on EmployeeOnboarding | 4 | VN10 | Done |
+| VN12 | Test open questions, agreed changes and what cannot be built | 4 | VN10 | Done |
 | VN13 | Plugin | 5 | VN11, VN12 | To do |
 | VN14 | Test the installed plugins from zip to run | 5 | VN13 | To do |
 
@@ -394,7 +394,7 @@ bot, so that a new feature of a source bot is handled the same way each time.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | VN6, VN7, VN8 |
 
 **User story.** As a developer, I want to give a V document and get a script, so that I do not write it by
@@ -419,11 +419,13 @@ hand.
 - It starts nothing and publishes nothing without being asked.
 - It asks for no file that V already describes and the developer already gave.
 
+**Result.** The skill is `rpa-plugins/rpa-export-neelirpa/skills/v-to-neelirpa/SKILL.md`, with a template for the export report. Its text names nothing of the two sample bots.
+
 ### VN10: Test on ExpenseApproval
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | VN9 |
 
 **User story.** As a developer, I want the skill tested by an agent that has not seen the hand-made script,
@@ -438,20 +440,24 @@ so that the result shows what the skill can do.
 - Coverage and validators pass, and the run gives the expected result with both data sets.
 - What had to be corrected is written down.
 
+**Result.** A fresh agent with the skill and the V document made a script of one terminal segment with a step loop. Validator: 0 errors; coverage: 48 of 48. Run as written, it gave the expected result with both data sets, first and second run. No correction to the script was needed. Gaps it met in the skill and references are corrected: where worker folders and accounts are recorded, the log file, mail to a local catcher, columns a report does not have, expected validator warnings, and what is listed as not run.
+
 ### VN11: Test on EmployeeOnboarding
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | VN10 |
 
 **User story, tasks and acceptance** as VN10, with the EmployeeOnboarding V document.
+
+**Result.** A fresh agent with the skill and the V document made a script with a segment loop: terminal, browser and terminal segments. Validators: 0 errors; coverage: 38 of 38. Run as written, it gave the expected result with both data sets, first and second run. No correction to the script was needed.
 
 ### VN12: Test open questions, agreed changes and what cannot be built
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | VN10 |
 
 **User story.** As a developer, I want the difficult documents tested, so that the skill does not quietly
@@ -473,6 +479,8 @@ build something wrong.
 - Everything that cannot be built is in the report, with a proposal.
 - Without a sample the script is still made from the columns in V, and the report says which file was not
   seen; the missing column is asked about before anything is built on it.
+
+**Result.** Tested with changed copies of a sample document and made-up documents: agreed changes (the new form is in the script, today's is not), open blocking questions (no script), a sample that lacks a column (asked as a blocking question), no sample (script from the columns in V, the files named as not seen), image recognition, an opaque step, a queue, an unknown action, and a database, PDF, SFTP and web sign-in bot (ways offered, nothing guessed). The weak points found, mainly for queues and differing samples, are corrected and two cases were run again. These scripts were checked by the validators and the coverage check and were not run.
 
 ---
 

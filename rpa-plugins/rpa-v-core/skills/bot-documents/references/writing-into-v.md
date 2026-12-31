@@ -108,6 +108,8 @@ A changed limit:
 }
 ```
 
+- When the change makes the `intent` of a step wrong, `agreed` holds the new `intent`. A rule that states the old
+  value gets `agreed` with the new `text`, and a rule that no longer holds gets `agreed` with `remove`.
 - A step has one `agreed`. When two answers change it, `questions` names both and the fields hold the
   joint result.
 - A field in `agreed` replaces the whole field of the step. Write lists and objects such as `args` or
@@ -132,6 +134,14 @@ A changed limit:
   stays `open`, and the remark goes into `found` with the reply as its `source`.
 - A value that was confirmed but may still change, by the same reply, gets its `agreed` and a new
   question for the open part. It blocks when an item could go the wrong way.
+
+### A secret written in V
+
+A password or a secret part of one that stands in clear is taken out at once, with or without a question: add an
+entry to `credentials` (name, kind, use; no value), write `{ "ref": "<name>" }` or the name where the value stood,
+in expressions, texts and answers as well, declare the variable where a flow uses it and mark it `sensitive`. Add an
+observation that says where it stood, validate, and generate the summary again. Earlier copies still hold the
+value: advise changing it.
 
 ## 4. Documents only
 
