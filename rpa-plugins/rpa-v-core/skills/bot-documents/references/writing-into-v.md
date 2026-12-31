@@ -178,4 +178,6 @@ A changed limit:
    bot becomes `agreed`.
 8. When the documents or the package are not at hand, work from what V quotes. Say in the closing
    message which new questions they might answer.
-9. Finish as in `SKILL.md`: validate, summary, question list.
+9. **A sample file arrives:** follow section 6 of [asking.md](asking.md). The question about sample files
+   is `answered` when all files were given; when some were, it stays `open` for the others.
+10. Finish as in `SKILL.md`: validate, summary, question list.

@@ -42,7 +42,7 @@ All files go into the user's folder next to the inputs, never into the plugin:
 | A bot export and documents | First make V from the export with the importer skill for that tool, without its closing questions. Then A |
 | A V document made from a bot, and documents | A |
 | Documents only | B |
-| A V document with open questions, and answers or a new document | C |
+| A V document with open questions, and answers, sample files or a new document | C |
 | A bot export that holds a readme or a process description | As an export and documents |
 | A bot export only | The importer makes V. Then only the asking part of this skill, A steps 4 to 7, for what the export leaves open |
 
@@ -71,6 +71,8 @@ and list the export in `sources` with `notRead`.
    [references/writing-into-v.md](references/writing-into-v.md).
 3. Go through the gaps in [references/comparing.md](references/comparing.md), and compare the
    documents with each other and each document with itself: text, tables, diagrams, comments.
+   For each file the bot will read, fill in or add to and that was not given, ask for a sample: section 6
+   of [references/asking.md](references/asking.md).
 4. Go on with A, step 4.
 
 ### C. Continue later

@@ -4,8 +4,8 @@ Created: 2026-12-31 | Last updated: 2026-12-31
 
 Scope: read a UiPath package (`.nupkg`), documents about the bot such as a PDD, or both, and write a
 V document from them, first by hand, then with a skill, then as a plugin. The design is in [v-design.md](v-design.md) and the UiPath study in
-[uipath-study.md](uipath-study.md). Building a Tracto script from a V document is a separate epic
-that starts after this one.
+[uipath-study.md](uipath-study.md). Building a NeeliRPA (Tracto) script from a V document is a separate epic,
+[v-to-neelirpa-stories.md](v-to-neelirpa-stories.md).
 
 Story status: `To do`, `In progress`, `Partial`, `Blocked`, `Done`. A story is `Done` only when every
 acceptance point has been checked. A sprint is `Completed` only when all its stories are `Done`;

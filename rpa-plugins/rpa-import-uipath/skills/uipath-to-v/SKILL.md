@@ -106,6 +106,11 @@ Before writing steps, follow the calls from the main workflow and be able to say
 for, what one item of work is, where its data comes from and goes to, how it decides, what happens
 when something fails, and what it remembers between runs.
 
+Also list every file the bot reads, fills in or adds to, such as a workbook, CSV, text file, template
+or existing report, and mark which of them the package holds. A file the bot itself creates from nothing
+is not on this list. Each one that is not in the package goes into the `files` section with a `note` that
+it was not seen, and with only the sheet and columns the workflows name. Step 7 asks for a sample.
+
 ### 4. Write the V document
 
 Start with `sources`: the package as `pkg`, and each document inside it that describes the bot (a
@@ -154,7 +159,10 @@ Look for what the package leaves open:
   or decision;
 - an item that is left unfinished, handled twice, or reported as done although it failed;
 - an address, a limit, a path or an account that is fixed in the bot;
-- items kept in Orchestrator: assets, queues, triggers, credentials.
+- items kept in Orchestrator: assets, queues, triggers, credentials;
+- files from the list of step 3 that are not in the package: one question for all of them, as
+  "Sample files" in `references/asking.md` of `bot-documents` describes. It comes in the first round,
+  because a sample settles other questions and raises new ones.
 
 A point where the bot's behaviour is clear and harmless is an observation and not a question; so is
 a fixed address, limit or path that nothing contradicts. A point one source answers clearly is

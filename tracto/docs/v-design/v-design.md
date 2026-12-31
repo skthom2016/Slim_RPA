@@ -129,7 +129,7 @@ Each part is a Claude Code plugin in one private marketplace repository.
 |---|---|---|
 | `rpa-v-core` | The V specification, schema, validator, example documents; the skill that reads PDDs and other documents, which every importer uses and which works alone when there is no package | 1 |
 | `rpa-import-uipath` | Skill and references to read a UiPath package and write V | 1 |
-| `rpa-export-tracto` | Skill to write a Tracto script from V; relies on the Tracto skills | 1 |
+| `rpa-export-neelirpa` | Skill to write a Tracto script from V; relies on the Tracto skills | 1 |
 | `rpa-export-power-automate` | Skill to write a Power Automate flow from V | 2 |
 | `rpa-import-power-automate` | Skill to read a Power Automate flow and write V | 2 |
 
@@ -145,7 +145,7 @@ V is defined only in `rpa-v-core`.
 2. **Write the V documents for those bots by hand.** Adjust V until they fit.
 3. **`rpa-v-core`**: schema, validator, the hand-written examples.
 4. **`rpa-import-uipath`**, checked against the hand-written examples.
-5. **`rpa-export-tracto`**, run end to end on those bots.
+5. **`rpa-export-neelirpa`**, run end to end on those bots.
 6. **Study Power Automate**, extend V, then build its exporter and importer.
 
 ## Open points

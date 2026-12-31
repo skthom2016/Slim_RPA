@@ -41,6 +41,13 @@ The sum differs from the number of activities. A Sequence that only holds a bran
 
 {{Assets, queues, triggers, credentials, connections and files that are not in the package. Names only.}}
 
+## Files the bot uses
+
+{{Each file the bot reads, fills in or adds to. "In the package", "sample given" or "not seen: columns taken from the workflows".}}
+
+| File | Used for | Seen |
+|---|---|---|
+
 ## Open questions
 
 {{Blocking first. The id and the question; the details are in the summary.}}

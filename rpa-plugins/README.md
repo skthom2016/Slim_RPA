@@ -49,6 +49,10 @@ words:
 - "We have only the PDD, no export. Make the V document."
 - "Here are the customer's answers." (with the V document in the folder)
 
+If a workbook, CSV or template the bot uses is not in the package, put a sample beside it: the headings
+and 2 or 3 made-up rows are enough. Claude asks for what is missing, goes on without it, and can take
+it in later.
+
 The results are written into that folder:
 
 | File | Content |
