@@ -1,0 +1,6 @@
+{
+  "Name": "EmployeeOnboarding",
+  "ProjectType": "Process",
+  "Description": "UI-based employee onboarding: fills a local HR portal in Edge, creates IT folders, generates credentials, writes onboarding report",
+  "MainFile": "Main.xaml"
+}

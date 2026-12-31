@@ -1,0 +1,25 @@
+{
+  "version": "2.0",
+  "resources": [
+    {
+      "activityDisplayName": "Send Mail - Gmail connection",
+      "activityId": "SendEmailConnections_1",
+      "resource": "Connection",
+      "key": "00000000-0000-0000-0000-000000000001",
+      "id": "Connection00000000-0000-0000-0000-00000000000100000000-0000-0000-0000-000000000001False",
+      "value": {
+        "ConnectionId": {
+          "defaultValue": "00000000-0000-0000-0000-000000000001",
+          "isExpression": false,
+          "displayName": "Connection",
+          "description": "The connection to be used"
+        }
+      },
+      "metadata": {
+        "BindingsVersion": "2.2",
+        "Connector": "uipath-google-gmail",
+        "UseConnectionService": "True"
+      }
+    }
+  ]
+}

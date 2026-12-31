@@ -1,0 +1,143 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="OnboardEmployee" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:Members>
+    <x:Property sap2010:Annotation.AnnotationText="Employee full name." Name="in_Name" Type="InArgument(x:String)" />
+    <x:Property Name="in_EmployeeId" Type="InArgument(x:String)" />
+    <x:Property Name="in_Department" Type="InArgument(x:String)" />
+    <x:Property sap2010:Annotation.AnnotationText="Generated company email." Name="in_Email" Type="InArgument(x:String)" />
+    <x:Property sap2010:Annotation.AnnotationText="Generated temporary password." Name="in_Password" Type="InArgument(x:String)" />
+    <x:Property sap2010:Annotation.AnnotationText="file:/// URL of the local HR portal page." Name="in_PortalUrl" Type="InArgument(x:String)" />
+    <x:Property sap2010:Annotation.AnnotationText="Confirmation message shown by the portal after submit." Name="out_Confirmation" Type="OutArgument(x:String)" />
+  </x:Members>
+  <VisualBasic.Settings>
+    <x:Null />
+  </VisualBasic.Settings>
+  <sap2010:WorkflowViewState.IdRef>OnboardEmployee_1</sap2010:WorkflowViewState.IdRef>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String">
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>System.Activities.Validation</x:String>
+      <x:String>System.Activities.XamlIntegration</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>Microsoft.VisualBasic.Activities</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Collections</x:String>
+      <x:String>System.Collections.Generic</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>System.Data</x:String>
+      <x:String>System.Diagnostics</x:String>
+      <x:String>System.Drawing</x:String>
+      <x:String>System.IO</x:String>
+      <x:String>System.Linq</x:String>
+      <x:String>System.Net.Mail</x:String>
+      <x:String>System.Xml</x:String>
+      <x:String>System.Xml.Linq</x:String>
+      <x:String>System.Windows.Markup</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+      <x:String>System.Reflection</x:String>
+      <x:String>GlobalVariablesNamespace</x:String>
+      <x:String>GlobalConstantsNamespace</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference">
+      <AssemblyReference>GlobalVariablesT1PNoYwrqg</AssemblyReference>
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>mscorlib</AssemblyReference>
+      <AssemblyReference>System</AssemblyReference>
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>System.Collections</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.TypeConverter</AssemblyReference>
+      <AssemblyReference>System.Core</AssemblyReference>
+      <AssemblyReference>System.Data</AssemblyReference>
+      <AssemblyReference>System.Linq</AssemblyReference>
+      <AssemblyReference>System.Memory</AssemblyReference>
+      <AssemblyReference>System.ObjectModel</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>System.Xaml</AssemblyReference>
+      <AssemblyReference>System.Xml</AssemblyReference>
+      <AssemblyReference>System.Xml.Linq</AssemblyReference>
+      <AssemblyReference>UiPath.Studio.Constants</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.UiAutomation.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.UIAutomation.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Workflow</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence sap2010:Annotation.AnnotationText="Opens the local HR Onboarding Portal in Edge and fills the onboarding form via UI automation." DisplayName="OnboardEmployee - fill HR portal in Edge" sap:VirtualizedContainerService.HintSize="562.4,2044.8" sap2010:WorkflowViewState.IdRef="Sequence_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:String" Name="confirmationText" />
+    </Sequence.Variables>
+    <sap:WorkflowViewStateService.ViewState>
+      <scg:Dictionary x:TypeArguments="x:String, x:Object">
+        <x:Boolean x:Key="IsExpanded">True</x:Boolean>
+        <x:Boolean x:Key="IsAnnotationDocked">True</x:Boolean>
+      </scg:Dictionary>
+    </sap:WorkflowViewStateService.ViewState>
+    <ui:OpenBrowser BrowserType="Edge" DisplayName="Open Browser - HR Onboarding Portal" sap:VirtualizedContainerService.HintSize="524.8,105.6" sap2010:WorkflowViewState.IdRef="OpenBrowser_1" UiBrowser="{x:Null}" Url="[in_PortalUrl]" />
+    <ui:TypeInto DisplayName="Type Into - Employee Full Name" EmptyField="True" sap:VirtualizedContainerService.HintSize="524.8,137.6" sap2010:WorkflowViewState.IdRef="TypeInto_1" Text="[in_Name]">
+      <ui:TypeInto.Target>
+        <ui:Target ClippingRegion="{x:Null}" Element="{x:Null}" Selector="&lt;html app='msedge.exe' title='HR Onboarding Portal' /&gt;&lt;webctrl id='empName' tag='INPUT' /&gt;" TimeoutMS="30000" WaitForReady="INTERACTIVE" />
+      </ui:TypeInto.Target>
+    </ui:TypeInto>
+    <ui:TypeInto DisplayName="Type Into - Employee ID" EmptyField="True" sap:VirtualizedContainerService.HintSize="524.8,137.6" sap2010:WorkflowViewState.IdRef="TypeInto_2" Text="[in_EmployeeId]">
+      <ui:TypeInto.Target>
+        <ui:Target ClippingRegion="{x:Null}" Element="{x:Null}" Selector="&lt;html app='msedge.exe' title='HR Onboarding Portal' /&gt;&lt;webctrl id='empId' tag='INPUT' /&gt;" TimeoutMS="30000" WaitForReady="INTERACTIVE" />
+      </ui:TypeInto.Target>
+    </ui:TypeInto>
+    <ui:SelectItem DisplayName="Select Item - Department" sap:VirtualizedContainerService.HintSize="524.8,137.6" sap2010:WorkflowViewState.IdRef="SelectItem_1" Item="[in_Department]">
+      <ui:SelectItem.Target>
+        <ui:Target ClippingRegion="{x:Null}" Element="{x:Null}" Selector="&lt;html app='msedge.exe' title='HR Onboarding Portal' /&gt;&lt;webctrl id='dept' tag='SELECT' /&gt;" TimeoutMS="30000" WaitForReady="INTERACTIVE" />
+      </ui:SelectItem.Target>
+    </ui:SelectItem>
+    <ui:TypeInto DisplayName="Type Into - Company Email" EmptyField="True" sap:VirtualizedContainerService.HintSize="524.8,137.6" sap2010:WorkflowViewState.IdRef="TypeInto_3" Text="[in_Email]">
+      <ui:TypeInto.Target>
+        <ui:Target ClippingRegion="{x:Null}" Element="{x:Null}" Selector="&lt;html app='msedge.exe' title='HR Onboarding Portal' /&gt;&lt;webctrl id='empEmail' tag='INPUT' /&gt;" TimeoutMS="30000" WaitForReady="INTERACTIVE" />
+      </ui:TypeInto.Target>
+    </ui:TypeInto>
+    <ui:TypeInto DisplayName="Type Into - Temporary Password" EmptyField="True" sap:VirtualizedContainerService.HintSize="524.8,137.6" sap2010:WorkflowViewState.IdRef="TypeInto_4" Text="[in_Password]">
+      <ui:TypeInto.Target>
+        <ui:Target ClippingRegion="{x:Null}" Element="{x:Null}" Selector="&lt;html app='msedge.exe' title='HR Onboarding Portal' /&gt;&lt;webctrl id='empPassword' tag='INPUT' /&gt;" TimeoutMS="30000" WaitForReady="INTERACTIVE" />
+      </ui:TypeInto.Target>
+    </ui:TypeInto>
+    <ui:Click DelayBefore="1500" DisplayName="Click - Laptop checkbox" sap:VirtualizedContainerService.HintSize="524.8,105.6" sap2010:WorkflowViewState.IdRef="Click_1">
+      <ui:Click.Target>
+        <ui:Target ClippingRegion="{x:Null}" Element="{x:Null}" Selector="&lt;html app='msedge.exe' title='HR Onboarding Portal' /&gt;&lt;webctrl id='chkLaptop' tag='INPUT' /&gt;" TimeoutMS="30000" WaitForReady="INTERACTIVE" />
+      </ui:Click.Target>
+    </ui:Click>
+    <ui:Click DelayBefore="1500" DisplayName="Click - Access Card checkbox" sap:VirtualizedContainerService.HintSize="524.8,105.6" sap2010:WorkflowViewState.IdRef="Click_2">
+      <ui:Click.Target>
+        <ui:Target ClippingRegion="{x:Null}" Element="{x:Null}" Selector="&lt;html app='msedge.exe' title='HR Onboarding Portal' /&gt;&lt;webctrl id='chkCard' tag='INPUT' /&gt;" TimeoutMS="30000" WaitForReady="INTERACTIVE" />
+      </ui:Click.Target>
+    </ui:Click>
+    <ui:Click DelayBefore="1000" DisplayName="Click - Submit Onboarding button" sap:VirtualizedContainerService.HintSize="524.8,105.6" sap2010:WorkflowViewState.IdRef="Click_3">
+      <ui:Click.Target>
+        <ui:Target ClippingRegion="{x:Null}" Element="{x:Null}" Selector="&lt;html app='msedge.exe' title='HR Onboarding Portal' /&gt;&lt;webctrl id='btnSubmit' tag='BUTTON' /&gt;" TimeoutMS="30000" WaitForReady="INTERACTIVE" />
+      </ui:Click.Target>
+    </ui:Click>
+    <ui:GetFullText DisplayName="Get Text - portal confirmation" sap:VirtualizedContainerService.HintSize="524.8,105.6" sap2010:WorkflowViewState.IdRef="GetText_1">
+      <ui:GetFullText.Target>
+        <ui:Target ClippingRegion="{x:Null}" Element="{x:Null}" Selector="&lt;html app='msedge.exe' title='HR Onboarding Portal' /&gt;&lt;webctrl id='confirmPanel' tag='DIV' /&gt;" TimeoutMS="30000" WaitForReady="INTERACTIVE" />
+      </ui:GetFullText.Target>
+      <ui:GetFullText.Text>
+        <OutArgument x:TypeArguments="x:String">[confirmationText]</OutArgument>
+      </ui:GetFullText.Text>
+    </ui:GetFullText>
+    <ui:LogMessage DisplayName="Log Message - portal confirmation" sap:VirtualizedContainerService.HintSize="524.8,104.8" sap2010:WorkflowViewState.IdRef="LogMessage_1" Message="[&quot;Portal confirmation: &quot; + confirmationText]" />
+    <Assign DisplayName="Assign - return confirmation" sap:VirtualizedContainerService.HintSize="524.8,104.8" sap2010:WorkflowViewState.IdRef="Assign_1">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:String">[out_Confirmation]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:String">[confirmationText]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <ui:CloseApplication DisplayName="Close Application - HR portal (auto-close browser)" sap:VirtualizedContainerService.HintSize="524.8,105.6" sap2010:WorkflowViewState.IdRef="CloseApplication_1">
+      <ui:CloseApplication.Target>
+        <ui:Target ClippingRegion="{x:Null}" Element="{x:Null}" Selector="&lt;html app='msedge.exe' title='HR Onboarding Portal' /&gt;" TimeoutMS="30000" WaitForReady="INTERACTIVE" />
+      </ui:CloseApplication.Target>
+    </ui:CloseApplication>
+  </Sequence>
+</Activity>

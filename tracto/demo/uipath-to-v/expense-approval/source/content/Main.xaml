@@ -1,0 +1,398 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="Main" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:uga="clr-namespace:UiPath.GSuite.Activities;assembly=UiPath.GSuite.Activities" xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sd="clr-namespace:System.Data;assembly=System.Data.Common" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <VisualBasic.Settings>
+    <x:Null />
+  </VisualBasic.Settings>
+  <sap2010:WorkflowViewState.IdRef>Main_1</sap2010:WorkflowViewState.IdRef>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib">
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>Microsoft.VisualBasic.Activities</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Collections</x:String>
+      <x:String>System.Collections.Generic</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>System.Data</x:String>
+      <x:String>System.Data.DataSetExtensions</x:String>
+      <x:String>System.IO</x:String>
+      <x:String>System.Linq</x:String>
+      <x:String>System.Windows.Markup</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+      <x:String>System.Reflection</x:String>
+      <x:String>GlobalVariablesNamespace</x:String>
+      <x:String>GlobalConstantsNamespace</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib">
+      <AssemblyReference>GlobalVariablesT1PNoYwrqg</AssemblyReference>
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>mscorlib</AssemblyReference>
+      <AssemblyReference>System</AssemblyReference>
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>System.Collections</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.TypeConverter</AssemblyReference>
+      <AssemblyReference>System.Core</AssemblyReference>
+      <AssemblyReference>System.Data</AssemblyReference>
+      <AssemblyReference>System.Data.Common</AssemblyReference>
+      <AssemblyReference>System.Data.DataSetExtensions</AssemblyReference>
+      <AssemblyReference>System.Linq</AssemblyReference>
+      <AssemblyReference>System.Memory</AssemblyReference>
+      <AssemblyReference>System.ObjectModel</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>System.Xaml</AssemblyReference>
+      <AssemblyReference>System.Xml</AssemblyReference>
+      <AssemblyReference>System.Xml.Linq</AssemblyReference>
+      <AssemblyReference>UiPath.Excel</AssemblyReference>
+      <AssemblyReference>UiPath.Excel.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Excel.Activities.Design</AssemblyReference>
+      <AssemblyReference>UiPath.GSuite.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Studio.Constants</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Workflow</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence DisplayName="Main - Expense Approval (conditional routing + Gmail)" sap:VirtualizedContainerService.HintSize="562.4,2400" sap2010:WorkflowViewState.IdRef="Sequence_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:String" Name="FullPath" />
+      <Variable x:TypeArguments="sd:DataTable" Name="expDT" />
+      <Variable x:TypeArguments="sd:DataTable" Name="repDT" />
+      <Variable x:TypeArguments="sd:DataTable" Name="decDT" />
+      <Variable x:TypeArguments="x:Boolean" Name="claimAlready" />
+      <Variable x:TypeArguments="x:String" Name="claimId" />
+      <Variable x:TypeArguments="x:String" Name="empName" />
+      <Variable x:TypeArguments="x:String" Name="empEmail" />
+      <Variable x:TypeArguments="x:String" Name="mgrEmail" />
+      <Variable x:TypeArguments="x:Double" Name="amount" />
+      <Variable x:TypeArguments="x:String" Name="category" />
+      <Variable x:TypeArguments="x:String" Name="costCenter" />
+      <Variable x:TypeArguments="x:String" Name="status" />
+      <Variable x:TypeArguments="x:String" Name="decisionBy" />
+      <Variable x:TypeArguments="x:String" Name="reason" />
+      <Variable x:TypeArguments="x:Boolean" Name="needsMgr" />
+      <Variable x:TypeArguments="x:String" Name="decisionVal" />
+      <Variable x:TypeArguments="scg:Dictionary(x:String, x:String)" Name="resultsDict" />
+    </Sequence.Variables>
+    <Assign DisplayName="Assign - project root path" sap:VirtualizedContainerService.HintSize="524.8,104.8" sap2010:WorkflowViewState.IdRef="Assign_0">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:String">[FullPath]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:String">[Directory.GetCurrentDirectory()+"/"]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <ui:LogMessage DisplayName="Log Message - start" sap:VirtualizedContainerService.HintSize="524.8,104.8" sap2010:WorkflowViewState.IdRef="LogMessage_1" Message="[&quot;ExpenseApproval started. Reading claims...&quot;]" />
+    <ui:ReadRange AddHeaders="True" DataTable="[expDT]" DisplayName="Read Range - Expenses.xlsx" sap:VirtualizedContainerService.HintSize="524.8,142.4" sap2010:WorkflowViewState.IdRef="ReadRange_1" Password="{x:Null}" SheetName="Sheet1" WorkbookPath="[FullPath+&quot;Data/Expenses.xlsx&quot;]" WorkbookPathResource="{x:Null}">
+      <ui:ReadRange.Range>
+        <InArgument x:TypeArguments="x:String">
+          <Literal x:TypeArguments="x:String" Value="" />
+        </InArgument>
+      </ui:ReadRange.Range>
+    </ui:ReadRange>
+    <If Condition="[File.Exists(FullPath+&quot;Reports/ExpenseReport.xlsx&quot;)]" DisplayName="If report exists - read already processed claims" sap:VirtualizedContainerService.HintSize="524.8,300" sap2010:WorkflowViewState.IdRef="If_0">
+      <If.Then>
+        <ui:ReadRange AddHeaders="True" DataTable="[repDT]" DisplayName="Read Range - already processed claims" sap:VirtualizedContainerService.HintSize="451.2,142.4" sap2010:WorkflowViewState.IdRef="ReadRange_2" Password="{x:Null}" SheetName="Sheet1" WorkbookPath="[FullPath+&quot;Reports/ExpenseReport.xlsx&quot;]" WorkbookPathResource="{x:Null}" />
+      </If.Then>
+      <If.Else>
+        <Assign DisplayName="Assign - empty processed table" sap:VirtualizedContainerService.HintSize="200,52.8" sap2010:WorkflowViewState.IdRef="Assign_23">
+          <Assign.To>
+            <OutArgument x:TypeArguments="sd:DataTable">[repDT]</OutArgument>
+          </Assign.To>
+          <Assign.Value>
+            <InArgument x:TypeArguments="sd:DataTable">[New DataTable()]</InArgument>
+          </Assign.Value>
+        </Assign>
+      </If.Else>
+    </If>
+    <ForEach x:TypeArguments="sd:DataRow" DisplayName="For Each expense claim" sap:VirtualizedContainerService.HintSize="524.8,1400" sap2010:WorkflowViewState.IdRef="ForEach_1" Values="[expDT.AsEnumerable().Cast(Of DataRow)()]">
+      <ActivityAction x:TypeArguments="sd:DataRow">
+        <ActivityAction.Argument>
+          <DelegateInArgument x:TypeArguments="sd:DataRow" Name="row" />
+        </ActivityAction.Argument>
+        <Sequence DisplayName="Process claim" sap:VirtualizedContainerService.HintSize="476.8,1300" sap2010:WorkflowViewState.IdRef="Sequence_2">
+          <Assign DisplayName="Assign - claim ID" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Assign_1">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[claimId]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[row(&quot;Claim ID&quot;).ToString.Trim]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Assign - claim already processed?" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Assign_1b">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:Boolean">[claimAlready]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:Boolean">[repDT.AsEnumerable().Any(Function(r) r(&quot;Claim ID&quot;).ToString.Trim = claimId)]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <If Condition="[Not claimAlready]" DisplayName="If claim NOT already processed (no duplicate mails)" sap:VirtualizedContainerService.HintSize="438.4,900" sap2010:WorkflowViewState.IdRef="If_7">
+            <If.Then>
+              <Sequence DisplayName="Then - route, request and notify" sap:VirtualizedContainerService.HintSize="438.4,800" sap2010:WorkflowViewState.IdRef="Sequence_3">
+                <Assign DisplayName="Assign - employee name" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Assign_2">
+                  <Assign.To>
+                    <OutArgument x:TypeArguments="x:String">[empName]</OutArgument>
+                  </Assign.To>
+                  <Assign.Value>
+                    <InArgument x:TypeArguments="x:String">[row(&quot;Employee Name&quot;).ToString.Trim]</InArgument>
+                  </Assign.Value>
+                </Assign>
+                <Assign DisplayName="Assign - employee email" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Assign_3">
+                  <Assign.To>
+                    <OutArgument x:TypeArguments="x:String">[empEmail]</OutArgument>
+                  </Assign.To>
+                  <Assign.Value>
+                    <InArgument x:TypeArguments="x:String">[row(&quot;Employee Email&quot;).ToString.Trim]</InArgument>
+                  </Assign.Value>
+                </Assign>
+                <Assign DisplayName="Assign - manager email" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Assign_4">
+                  <Assign.To>
+                    <OutArgument x:TypeArguments="x:String">[mgrEmail]</OutArgument>
+                  </Assign.To>
+                  <Assign.Value>
+                    <InArgument x:TypeArguments="x:String">[row(&quot;Manager Email&quot;).ToString.Trim]</InArgument>
+                  </Assign.Value>
+                </Assign>
+                <Assign DisplayName="Assign - amount" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Assign_5">
+                  <Assign.To>
+                    <OutArgument x:TypeArguments="x:Double">[amount]</OutArgument>
+                  </Assign.To>
+                  <Assign.Value>
+                    <InArgument x:TypeArguments="x:Double">[CDbl(row(&quot;Amount&quot;).ToString)]</InArgument>
+                  </Assign.Value>
+                </Assign>
+                <Assign DisplayName="Assign - category" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Assign_6">
+                  <Assign.To>
+                    <OutArgument x:TypeArguments="x:String">[category]</OutArgument>
+                  </Assign.To>
+                  <Assign.Value>
+                    <InArgument x:TypeArguments="x:String">[row(&quot;Category&quot;).ToString.Trim]</InArgument>
+                  </Assign.Value>
+                </Assign>
+                <Assign DisplayName="Assign - cost center by category" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Assign_7">
+                  <Assign.To>
+                    <OutArgument x:TypeArguments="x:String">[costCenter]</OutArgument>
+                  </Assign.To>
+                  <Assign.Value>
+                    <InArgument x:TypeArguments="x:String">[If(category=&quot;Travel&quot;,&quot;CC-100&quot;,If(category=&quot;Meals&quot;,&quot;CC-200&quot;,If(category=&quot;Equipment&quot;,&quot;CC-300&quot;,&quot;CC-000&quot;)))]</InArgument>
+                  </Assign.Value>
+                </Assign>
+                <Assign DisplayName="Assign - init status" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Assign_8">
+                  <Assign.To>
+                    <OutArgument x:TypeArguments="x:String">[status]</OutArgument>
+                  </Assign.To>
+                  <Assign.Value>
+                    <InArgument x:TypeArguments="x:String">Pending</InArgument>
+                  </Assign.Value>
+                </Assign>
+                <Assign DisplayName="Assign - init decisionBy" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Assign_9">
+                  <Assign.To>
+                    <OutArgument x:TypeArguments="x:String">[decisionBy]</OutArgument>
+                  </Assign.To>
+                  <Assign.Value>
+                    <InArgument x:TypeArguments="x:String">Policy</InArgument>
+                  </Assign.Value>
+                </Assign>
+                <Assign DisplayName="Assign - init needsMgr" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Assign_10">
+                  <Assign.To>
+                    <OutArgument x:TypeArguments="x:Boolean">[needsMgr]</OutArgument>
+                  </Assign.To>
+                  <Assign.Value>
+                    <InArgument x:TypeArguments="x:Boolean">[False]</InArgument>
+                  </Assign.Value>
+                </Assign>
+                <Assign DisplayName="Assign - reason" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Assign_11">
+                  <Assign.To>
+                    <OutArgument x:TypeArguments="x:String">[reason]</OutArgument>
+                  </Assign.To>
+                  <Assign.Value>
+                    <InArgument x:TypeArguments="x:String">[&quot;Category: &quot; + category + &quot; | Cost center: &quot; + costCenter]</InArgument>
+                  </Assign.Value>
+                </Assign>
+                <If Condition="[amount &lt;= 1000]" DisplayName="If amount &lt;= 1000 (auto-approve)" sap:VirtualizedContainerService.HintSize="438.4,200" sap2010:WorkflowViewState.IdRef="If_1">
+                  <If.Then>
+                    <Assign DisplayName="Assign - auto approve" sap:VirtualizedContainerService.HintSize="200,52.8" sap2010:WorkflowViewState.IdRef="Assign_12">
+                      <Assign.To>
+                        <OutArgument x:TypeArguments="x:String">[status]</OutArgument>
+                      </Assign.To>
+                      <Assign.Value>
+                        <InArgument x:TypeArguments="x:String">Approved</InArgument>
+                      </Assign.Value>
+                    </Assign>
+                  </If.Then>
+                  <If.Else>
+                    <If Condition="[amount &lt;= 5000]" DisplayName="Else If amount &lt;= 5000 (manager)" sap:VirtualizedContainerService.HintSize="200,52.8" sap2010:WorkflowViewState.IdRef="If_2">
+                      <If.Then>
+                        <Sequence DisplayName="Manager approval route" sap:VirtualizedContainerService.HintSize="200,52.8" sap2010:WorkflowViewState.IdRef="Sequence_4">
+                          <Assign DisplayName="Assign - manager routing" sap:VirtualizedContainerService.HintSize="200,52.8" sap2010:WorkflowViewState.IdRef="Assign_13">
+                            <Assign.To>
+                              <OutArgument x:TypeArguments="x:String">[decisionBy]</OutArgument>
+                            </Assign.To>
+                            <Assign.Value>
+                              <InArgument x:TypeArguments="x:String">Manager</InArgument>
+                            </Assign.Value>
+                          </Assign>
+                          <Assign DisplayName="Assign - needs manager" sap:VirtualizedContainerService.HintSize="200,52.8" sap2010:WorkflowViewState.IdRef="Assign_14">
+                            <Assign.To>
+                              <OutArgument x:TypeArguments="x:Boolean">[needsMgr]</OutArgument>
+                            </Assign.To>
+                            <Assign.Value>
+                              <InArgument x:TypeArguments="x:Boolean">[True]</InArgument>
+                            </Assign.Value>
+                          </Assign>
+                        </Sequence>
+                      </If.Then>
+                      <If.Else>
+                        <Sequence DisplayName="Director review route" sap:VirtualizedContainerService.HintSize="200,52.8" sap2010:WorkflowViewState.IdRef="Sequence_5">
+                          <Assign DisplayName="Assign - director routing" sap:VirtualizedContainerService.HintSize="200,52.8" sap2010:WorkflowViewState.IdRef="Assign_15">
+                            <Assign.To>
+                              <OutArgument x:TypeArguments="x:String">[decisionBy]</OutArgument>
+                            </Assign.To>
+                            <Assign.Value>
+                              <InArgument x:TypeArguments="x:String">Director</InArgument>
+                            </Assign.Value>
+                          </Assign>
+                          <Assign DisplayName="Assign - needs director" sap:VirtualizedContainerService.HintSize="200,52.8" sap2010:WorkflowViewState.IdRef="Assign_16">
+                            <Assign.To>
+                              <OutArgument x:TypeArguments="x:Boolean">[needsMgr]</OutArgument>
+                            </Assign.To>
+                            <Assign.Value>
+                              <InArgument x:TypeArguments="x:Boolean">[True]</InArgument>
+                            </Assign.Value>
+                          </Assign>
+                        </Sequence>
+                      </If.Else>
+                    </If>
+                  </If.Else>
+                </If>
+                <If Condition="[needsMgr]" DisplayName="If manager/director approval needed" sap:VirtualizedContainerService.HintSize="438.4,400" sap2010:WorkflowViewState.IdRef="If_3">
+                  <If.Then>
+                    <Sequence DisplayName="Request approval and read decision" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Sequence_6">
+                      <ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" DisplayName="SendMail (approval request) - Invoke Workflow File" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_2" UnSafe="False" WorkflowFileName="SendMail.xaml">
+                        <ui:InvokeWorkflowFile.Arguments>
+                          <InArgument x:TypeArguments="x:String" x:Key="in_To">[mgrEmail]</InArgument>
+                          <InArgument x:TypeArguments="x:String" x:Key="in_Subject">[&quot;Approval request: &quot; + decisionBy + &quot; - Claim &quot; + claimId + &quot; (&quot; + amount.ToString(&quot;N2&quot;) + &quot;)&quot;]</InArgument>
+                          <InArgument x:TypeArguments="x:String" x:Key="in_Body">[&quot;Approval needed for claim &quot; + claimId + &quot; - &quot; + empName + &quot; - Amount: &quot; + amount.ToString(&quot;N2&quot;) + &quot; - Category: &quot; + category + &quot;.&quot;]</InArgument>
+                        </ui:InvokeWorkflowFile.Arguments>
+                      </ui:InvokeWorkflowFile>
+                      <ui:ReadRange AddHeaders="True" DataTable="[decDT]" DisplayName="Read Range - Decisions.xlsx" sap:VirtualizedContainerService.HintSize="438.4,142.4" sap2010:WorkflowViewState.IdRef="ReadRange_3" Password="{x:Null}" SheetName="Sheet1" WorkbookPath="[FullPath+&quot;Data/Decisions.xlsx&quot;]" WorkbookPathResource="{x:Null}">
+                        <ui:ReadRange.Range>
+                          <InArgument x:TypeArguments="x:String">
+                            <Literal x:TypeArguments="x:String" Value="" />
+                          </InArgument>
+                        </ui:ReadRange.Range>
+                      </ui:ReadRange>
+                      <Assign DisplayName="Assign - lookup decision" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Assign_17">
+                        <Assign.To>
+                          <OutArgument x:TypeArguments="x:String">[decisionVal]</OutArgument>
+                        </Assign.To>
+                        <Assign.Value>
+                          <InArgument x:TypeArguments="x:String">[If(decDT.AsEnumerable().Any(Function(r) r(&quot;Claim ID&quot;).ToString.Trim = claimId), decDT.AsEnumerable().First(Function(r) r(&quot;Claim ID&quot;).ToString.Trim = claimId)(&quot;Decision&quot;).ToString.Trim.ToUpper, &quot;NO_DECISION&quot;)]</InArgument>
+                        </Assign.Value>
+                      </Assign>
+                      <If Condition="[decisionVal = &quot;APPROVED&quot;]" DisplayName="If decision APPROVED" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="If_4">
+                        <If.Then>
+                          <Sequence DisplayName="Approve" sap:VirtualizedContainerService.HintSize="200,52.8" sap2010:WorkflowViewState.IdRef="Sequence_7">
+                            <Assign DisplayName="Assign - approved status" sap:VirtualizedContainerService.HintSize="200,52.8" sap2010:WorkflowViewState.IdRef="Assign_18">
+                              <Assign.To>
+                                <OutArgument x:TypeArguments="x:String">[status]</OutArgument>
+                              </Assign.To>
+                              <Assign.Value>
+                                <InArgument x:TypeArguments="x:String">Approved</InArgument>
+                              </Assign.Value>
+                            </Assign>
+                            <Assign DisplayName="Assign - approval reason" sap:VirtualizedContainerService.HintSize="200,52.8" sap2010:WorkflowViewState.IdRef="Assign_19">
+                              <Assign.To>
+                                <OutArgument x:TypeArguments="x:String">[reason]</OutArgument>
+                              </Assign.To>
+                              <Assign.Value>
+                                <InArgument x:TypeArguments="x:String">[decisionBy + &quot; approved the claim&quot;]</InArgument>
+                              </Assign.Value>
+                            </Assign>
+                          </Sequence>
+                        </If.Then>
+                        <If.Else>
+                          <If Condition="[decisionVal = &quot;REJECTED&quot;]" DisplayName="Else If decision REJECTED" sap:VirtualizedContainerService.HintSize="200,52.8" sap2010:WorkflowViewState.IdRef="If_5">
+                            <If.Then>
+                              <Sequence DisplayName="Reject" sap:VirtualizedContainerService.HintSize="200,52.8" sap2010:WorkflowViewState.IdRef="Sequence_8">
+                                <Assign DisplayName="Assign - rejected status" sap:VirtualizedContainerService.HintSize="200,52.8" sap2010:WorkflowViewState.IdRef="Assign_20">
+                                  <Assign.To>
+                                    <OutArgument x:TypeArguments="x:String">[status]</OutArgument>
+                                  </Assign.To>
+                                  <Assign.Value>
+                                    <InArgument x:TypeArguments="x:String">Rejected</InArgument>
+                                  </Assign.Value>
+                                </Assign>
+                                <Assign DisplayName="Assign - rejection reason" sap:VirtualizedContainerService.HintSize="200,52.8" sap2010:WorkflowViewState.IdRef="Assign_21">
+                                  <Assign.To>
+                                    <OutArgument x:TypeArguments="x:String">[reason]</OutArgument>
+                                  </Assign.To>
+                                  <Assign.Value>
+                                    <InArgument x:TypeArguments="x:String">[decisionBy + &quot; rejected the claim&quot;]</InArgument>
+                                  </Assign.Value>
+                                </Assign>
+                              </Sequence>
+                            </If.Then>
+                            <If.Else>
+                              <Sequence DisplayName="Await decision" sap:VirtualizedContainerService.HintSize="200,52.8" sap2010:WorkflowViewState.IdRef="Sequence_9">
+                                <Assign DisplayName="Assign - pending status" sap:VirtualizedContainerService.HintSize="200,52.8" sap2010:WorkflowViewState.IdRef="Assign_24">
+                                  <Assign.To>
+                                    <OutArgument x:TypeArguments="x:String">[status]</OutArgument>
+                                  </Assign.To>
+                                  <Assign.Value>
+                                    <InArgument x:TypeArguments="x:String">[&quot;Pending &quot; + decisionBy + &quot; approval&quot;]</InArgument>
+                                  </Assign.Value>
+                                </Assign>
+                              </Sequence>
+                            </If.Else>
+                          </If>
+                        </If.Else>
+                      </If>
+                    </Sequence>
+                  </If.Then>
+                </If>
+                <If Condition="[status = &quot;Approved&quot; OrElse status = &quot;Rejected&quot;]" DisplayName="If final decision reached (notify employee)" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="If_6">
+                  <If.Then>
+                    <Sequence DisplayName="Notify employee and update report" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Sequence_11">
+                      <ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" DisplayName="SendMail (decision notification) - Invoke Workflow File" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_2" UnSafe="False" WorkflowFileName="SendMail.xaml">
+                        <ui:InvokeWorkflowFile.Arguments>
+                          <InArgument x:TypeArguments="x:String" x:Key="in_To">[empEmail]</InArgument>
+                          <InArgument x:TypeArguments="x:String" x:Key="in_Subject">[&quot;Claim &quot; + claimId + &quot; - &quot; + status]</InArgument>
+                          <InArgument x:TypeArguments="x:String" x:Key="in_Body">[&quot;Your expense claim &quot; + claimId + &quot; (&quot; + amount.ToString(&quot;N2&quot;) + &quot;) status: &quot; + status + &quot;. Reason: &quot; + reason]</InArgument>
+                        </ui:InvokeWorkflowFile.Arguments>
+                      </ui:InvokeWorkflowFile>
+                      <Assign DisplayName="Assign - build report row" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Assign_23">
+                        <Assign.To>
+                          <OutArgument x:TypeArguments="scg:Dictionary(x:String, x:String)">[resultsDict]</OutArgument>
+                        </Assign.To>
+                        <Assign.Value>
+                          <InArgument x:TypeArguments="scg:Dictionary(x:String, x:String)">[New Dictionary(Of String, String) From { {&quot;Claim ID&quot;, claimId}, {&quot;Employee Name&quot;, empName}, {&quot;Amount&quot;, amount.ToString(&quot;N2&quot;)}, {&quot;Category&quot;, category}, {&quot;Status&quot;, status}, {&quot;Decision By&quot;, decisionBy}, {&quot;Reason&quot;, reason} }]</InArgument>
+                        </Assign.Value>
+                      </Assign>
+                      <ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" DisplayName="AppendReport - Invoke Workflow File" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_3" UnSafe="False" WorkflowFileName="AppendReport.xaml">
+                        <ui:InvokeWorkflowFile.Arguments>
+                          <InArgument x:TypeArguments="scg:Dictionary(x:String, x:String)" x:Key="in_ExtractedResultsDict">[resultsDict]</InArgument>
+                          <InArgument x:TypeArguments="x:String" x:Key="in_ExcelFilePath">[FullPath+&quot;Reports/ExpenseReport.xlsx&quot;]</InArgument>
+                          <InArgument x:TypeArguments="x:String" x:Key="in_SheetName">Sheet1</InArgument>
+                        </ui:InvokeWorkflowFile.Arguments>
+                      </ui:InvokeWorkflowFile>
+                    </Sequence>
+                  </If.Then>
+                </If>
+                <ui:LogMessage DisplayName="Log Message - claim processed" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="LogMessage_2" Message="[&quot;Claim &quot; + claimId + &quot; [&quot; + empName + &quot;] Status: &quot; + status + &quot; | By: &quot; + decisionBy]" />
+              </Sequence>
+            </If.Then>
+            <If.Else>
+              <Sequence DisplayName="Else - already processed" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Sequence_10">
+                <ui:LogMessage DisplayName="Log Message - claim already processed" sap:VirtualizedContainerService.HintSize="200,52.8" sap2010:WorkflowViewState.IdRef="LogMessage_3" Message="[&quot;Claim &quot; + claimId + &quot; already processed earlier - mails NOT resent.&quot;]" />
+              </Sequence>
+            </If.Else>
+          </If>
+        </Sequence>
+      </ActivityAction>
+    </ForEach>
+    <ui:LogMessage DisplayName="Log Message - finish" sap:VirtualizedContainerService.HintSize="524.8,104.8" sap2010:WorkflowViewState.IdRef="LogMessage_4" Message="[&quot;ExpenseApproval finished. Report: &quot; + FullPath + &quot;Reports/ExpenseReport.xlsx&quot;]" />
+  </Sequence>
+</Activity>

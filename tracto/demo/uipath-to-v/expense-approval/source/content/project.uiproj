@@ -1,0 +1,6 @@
+{
+  "Name": "ExpenseApproval",
+  "ProjectType": "Process",
+  "Description": "Expense approval workflow with conditional routing (auto/manager/director) and Microsoft 365 mail communication",
+  "MainFile": "Main.xaml"
+}

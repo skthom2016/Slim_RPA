@@ -1,0 +1,19 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd">
+  <metadata>
+    <id>ExpenseApproval</id>
+    <version>1.0.10</version>
+    <title>ExpenseApproval</title>
+    <authors>Sample</authors>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <description>Expense approval workflow with conditional routing (auto/manager/director) and Microsoft 365 mail communication</description>
+    <tags>VisualBasic VB UiPathStudioProcess</tags>
+    <dependencies>
+      <group targetFramework="net8.0-windows7.0">
+        <dependency id="UiPath.Excel.Activities" version="3.4.1" />
+        <dependency id="UiPath.GSuite.Activities" version="[3.8.0-preview]" />
+        <dependency id="UiPath.System.Activities.Runtime" version="25.12.2" />
+      </group>
+    </dependencies>
+  </metadata>
+</package>

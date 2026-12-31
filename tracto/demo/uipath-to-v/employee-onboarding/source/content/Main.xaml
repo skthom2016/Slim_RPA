@@ -1,0 +1,204 @@
+<Activity mc:Ignorable="sap sap2010" x:Class="Main" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:s="clr-namespace:System;assembly=System.Private.CoreLib" xmlns:sap="http://schemas.microsoft.com/netfx/2009/xaml/activities/presentation" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sd="clr-namespace:System.Data;assembly=System.Data.Common" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <VisualBasic.Settings>
+    <x:Null />
+  </VisualBasic.Settings>
+  <sap:VirtualizedContainerService.HintSize>1024,1456.8</sap:VirtualizedContainerService.HintSize>
+  <sap2010:WorkflowViewState.IdRef>Main_1</sap2010:WorkflowViewState.IdRef>
+  <TextExpression.NamespacesForImplementation>
+    <sco:Collection x:TypeArguments="x:String" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib">
+      <x:String>System.Activities</x:String>
+      <x:String>System.Activities.Statements</x:String>
+      <x:String>System.Activities.Expressions</x:String>
+      <x:String>System.Activities.Validation</x:String>
+      <x:String>System.Activities.XamlIntegration</x:String>
+      <x:String>Microsoft.VisualBasic</x:String>
+      <x:String>Microsoft.VisualBasic.Activities</x:String>
+      <x:String>System</x:String>
+      <x:String>System.Collections</x:String>
+      <x:String>System.Collections.Generic</x:String>
+      <x:String>System.Collections.ObjectModel</x:String>
+      <x:String>System.Data</x:String>
+      <x:String>System.Data.DataSetExtensions</x:String>
+      <x:String>System.Diagnostics</x:String>
+      <x:String>System.Drawing</x:String>
+      <x:String>System.IO</x:String>
+      <x:String>System.Linq</x:String>
+      <x:String>System.Net.Mail</x:String>
+      <x:String>System.Xml</x:String>
+      <x:String>System.Xml.Linq</x:String>
+      <x:String>System.Windows.Markup</x:String>
+      <x:String>UiPath.Core</x:String>
+      <x:String>UiPath.Core.Activities</x:String>
+      <x:String>System.Reflection</x:String>
+      <x:String>GlobalVariablesNamespace</x:String>
+      <x:String>GlobalConstantsNamespace</x:String>
+    </sco:Collection>
+  </TextExpression.NamespacesForImplementation>
+  <TextExpression.ReferencesForImplementation>
+    <sco:Collection x:TypeArguments="AssemblyReference" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib">
+      <AssemblyReference>GlobalVariablesT1PNoYwrqg</AssemblyReference>
+      <AssemblyReference>Microsoft.VisualBasic</AssemblyReference>
+      <AssemblyReference>mscorlib</AssemblyReference>
+      <AssemblyReference>System</AssemblyReference>
+      <AssemblyReference>System.Activities</AssemblyReference>
+      <AssemblyReference>System.Collections</AssemblyReference>
+      <AssemblyReference>System.ComponentModel.TypeConverter</AssemblyReference>
+      <AssemblyReference>System.Core</AssemblyReference>
+      <AssemblyReference>System.Data</AssemblyReference>
+      <AssemblyReference>System.Data.Common</AssemblyReference>
+      <AssemblyReference>System.Data.DataSetExtensions</AssemblyReference>
+      <AssemblyReference>System.Linq</AssemblyReference>
+      <AssemblyReference>System.Memory</AssemblyReference>
+      <AssemblyReference>System.ObjectModel</AssemblyReference>
+      <AssemblyReference>System.Private.CoreLib</AssemblyReference>
+      <AssemblyReference>System.Xaml</AssemblyReference>
+      <AssemblyReference>System.Xml</AssemblyReference>
+      <AssemblyReference>System.Xml.Linq</AssemblyReference>
+      <AssemblyReference>UiPath.Excel</AssemblyReference>
+      <AssemblyReference>UiPath.Excel.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Excel.Activities.Design</AssemblyReference>
+      <AssemblyReference>UiPath.Studio.Constants</AssemblyReference>
+      <AssemblyReference>UiPath.System.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.UiAutomation.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.UIAutomation.Activities</AssemblyReference>
+      <AssemblyReference>UiPath.Workflow</AssemblyReference>
+    </sco:Collection>
+  </TextExpression.ReferencesForImplementation>
+  <Sequence DisplayName="Main - Employee Onboarding (UI-based, local HR portal)" sap:VirtualizedContainerService.HintSize="562.4,1392" sap2010:WorkflowViewState.IdRef="Sequence_1">
+    <Sequence.Variables>
+      <Variable x:TypeArguments="x:String" Name="FullPath" />
+      <Variable x:TypeArguments="sd:DataTable" Name="empDT" />
+      <Variable x:TypeArguments="x:String" Name="empName" />
+      <Variable x:TypeArguments="x:String" Name="empId" />
+      <Variable x:TypeArguments="x:String" Name="dept" />
+      <Variable x:TypeArguments="x:String" Name="empEmail" />
+      <Variable x:TypeArguments="x:String" Name="empPassword" />
+      <Variable x:TypeArguments="x:String" Name="confirmationText" />
+      <Variable x:TypeArguments="scg:Dictionary(x:String, x:String)" Name="resultsDict" />
+    </Sequence.Variables>
+    <sap:WorkflowViewStateService.ViewState>
+      <scg:Dictionary x:TypeArguments="x:String, x:Object">
+        <x:Boolean x:Key="IsExpanded">True</x:Boolean>
+      </scg:Dictionary>
+    </sap:WorkflowViewStateService.ViewState>
+    <Assign DisplayName="Assign - project root path" sap:VirtualizedContainerService.HintSize="524.8,104.8" sap2010:WorkflowViewState.IdRef="Assign_1">
+      <Assign.To>
+        <OutArgument x:TypeArguments="x:String">[FullPath]</OutArgument>
+      </Assign.To>
+      <Assign.Value>
+        <InArgument x:TypeArguments="x:String">[Directory.GetCurrentDirectory()+"/"]</InArgument>
+      </Assign.Value>
+    </Assign>
+    <ui:LogMessage DisplayName="Log Message - start" sap:VirtualizedContainerService.HintSize="524.8,104.8" sap2010:WorkflowViewState.IdRef="LogMessage_1" Message="[&quot;EmployeeOnboarding started. Reading employee list...&quot;]" />
+    <ui:KillProcess ContinueOnError="True" DisplayName="Kill Process - close any running Edge" sap:VirtualizedContainerService.HintSize="524.8,104.8" sap2010:WorkflowViewState.IdRef="KillProcess_1" ProcessName="msedge" />
+    <ui:ReadRange AddHeaders="True" DataTable="[empDT]" DisplayName="Read Range - Employees.xlsx" sap:VirtualizedContainerService.HintSize="524.8,142.4" sap2010:WorkflowViewState.IdRef="ReadRange_1" SheetName="Sheet1" WorkbookPath="[FullPath+&quot;Data/Employees.xlsx&quot;]">
+      <ui:ReadRange.Range>
+        <InArgument x:TypeArguments="x:String">
+          <Literal x:TypeArguments="x:String" Value="" />
+        </InArgument>
+      </ui:ReadRange.Range>
+    </ui:ReadRange>
+    <ForEach x:TypeArguments="sd:DataRow" DisplayName="For Each employee" sap:VirtualizedContainerService.HintSize="524.8,685.6" sap2010:WorkflowViewState.IdRef="ForEach_1" Values="[empDT.AsEnumerable().Cast(Of DataRow)()]">
+      <ActivityAction x:TypeArguments="sd:DataRow">
+        <ActivityAction.Argument>
+          <DelegateInArgument x:TypeArguments="sd:DataRow" Name="row" />
+        </ActivityAction.Argument>
+        <Sequence DisplayName="Onboard employee" sap:VirtualizedContainerService.HintSize="476.8,522.4" sap2010:WorkflowViewState.IdRef="Sequence_2">
+          <sap:WorkflowViewStateService.ViewState>
+            <scg:Dictionary x:TypeArguments="x:String, x:Object">
+              <x:Boolean x:Key="IsExpanded">True</x:Boolean>
+            </scg:Dictionary>
+          </sap:WorkflowViewStateService.ViewState>
+          <Assign DisplayName="Assign - employee details" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Assign_2">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[empName]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[row(&quot;Employee Name&quot;).ToString.Trim]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Assign - employee id" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Assign_4">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[empId]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[row(&quot;Employee ID&quot;).ToString.Trim]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Assign - department" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Assign_5">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[dept]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[row(&quot;Department&quot;).ToString.Trim]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Assign - company email" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Assign_6">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[empEmail]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[empName.Replace(" ", ".").ToLower + "@globalcorp.com"]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <Assign DisplayName="Assign - temp password" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Assign_7">
+            <Assign.To>
+              <OutArgument x:TypeArguments="x:String">[empPassword]</OutArgument>
+            </Assign.To>
+            <Assign.Value>
+              <InArgument x:TypeArguments="x:String">[&quot;Wel@&quot; + empId]</InArgument>
+            </Assign.Value>
+          </Assign>
+          <ui:LogMessage DisplayName="Log Message - onboarding employee" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="LogMessage_2" Message="[&quot;Onboarding: &quot; + empName + &quot; (&quot; + empId + &quot;) - &quot; + dept]" />
+          <If Condition="[Not Directory.Exists(FullPath+&quot;Data/Onboarded/&quot;+empId+&quot;_&quot;+empName.Replace(&quot; &quot;,&quot;_&quot;))]" DisplayName="If employee not already onboarded" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="If_1">
+            <If.Then>
+              <Sequence DisplayName="Then - onboard new employee" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Sequence_3">
+                <sap:WorkflowViewStateService.ViewState>
+                  <scg:Dictionary x:TypeArguments="x:String, x:Object">
+                    <x:Boolean x:Key="IsExpanded">True</x:Boolean>
+                  </scg:Dictionary>
+                </sap:WorkflowViewStateService.ViewState>
+            <ui:CreateDirectory ContinueOnError="{x:Null}" Output="{x:Null}" DisplayName="Create Folder - employee home" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="CreateDirectory_1" Path="[FullPath+&quot;Data/Onboarded/&quot;+empId+&quot;_&quot;+empName.Replace(&quot; &quot;,&quot;_&quot;)]" />
+            <ui:CreateDirectory ContinueOnError="{x:Null}" Output="{x:Null}" DisplayName="Create Folder - Documents" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="CreateDirectory_2" Path="[FullPath+&quot;Data/Onboarded/&quot;+empId+&quot;_&quot;+empName.Replace(&quot; &quot;,&quot;_&quot;)+&quot;/Documents&quot;]" />
+            <ui:CreateDirectory ContinueOnError="{x:Null}" Output="{x:Null}" DisplayName="Create Folder - Payroll" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="CreateDirectory_3" Path="[FullPath+&quot;Data/Onboarded/&quot;+empId+&quot;_&quot;+empName.Replace(&quot; &quot;,&quot;_&quot;)+&quot;/Payroll&quot;]" />
+            <ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" DisplayName="OnboardEmployee - Invoke Workflow File (fill HR portal)" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_1" UnSafe="False" WorkflowFileName="OnboardEmployee.xaml">
+              <ui:InvokeWorkflowFile.Arguments>
+                <InArgument x:TypeArguments="x:String" x:Key="in_Name">[empName]</InArgument>
+                <InArgument x:TypeArguments="x:String" x:Key="in_EmployeeId">[empId]</InArgument>
+                <InArgument x:TypeArguments="x:String" x:Key="in_Department">[dept]</InArgument>
+                <InArgument x:TypeArguments="x:String" x:Key="in_Email">[empEmail]</InArgument>
+                <InArgument x:TypeArguments="x:String" x:Key="in_Password">[empPassword]</InArgument>
+                <InArgument x:TypeArguments="x:String" x:Key="in_PortalUrl">[&quot;file:///&quot; + FullPath.Replace(&quot;\&quot;,&quot;/&quot;) + &quot;portal/HRPortal.html&quot;]</InArgument>
+                <OutArgument x:TypeArguments="x:String" x:Key="out_Confirmation">[confirmationText]</OutArgument>
+              </ui:InvokeWorkflowFile.Arguments>
+            </ui:InvokeWorkflowFile>
+            <Assign DisplayName="Assign - build report row dictionary" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Assign_8">
+              <Assign.To>
+                <OutArgument x:TypeArguments="scg:Dictionary(x:String, x:String)">[resultsDict]</OutArgument>
+              </Assign.To>
+              <Assign.Value>
+                <InArgument x:TypeArguments="scg:Dictionary(x:String, x:String)">[New Dictionary(Of String, String) From { {&quot;Employee Name&quot;, empName}, {&quot;Employee ID&quot;, empId}, {&quot;Department&quot;, dept}, {&quot;Company Email&quot;, empEmail}, {&quot;Temp Password&quot;, empPassword}, {&quot;Portal Confirmation&quot;, confirmationText}, {&quot;Status&quot;, &quot;Onboarded&quot;} }]</InArgument>
+              </Assign.Value>
+            </Assign>
+            <ui:InvokeWorkflowFile ArgumentsVariable="{x:Null}" DisplayName="AppendChecklist - Invoke Workflow File" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="InvokeWorkflowFile_2" UnSafe="False" WorkflowFileName="AppendChecklist.xaml">
+              <ui:InvokeWorkflowFile.Arguments>
+                <InArgument x:TypeArguments="scg:Dictionary(x:String, x:String)" x:Key="in_ExtractedResultsDict">[resultsDict]</InArgument>
+                <InArgument x:TypeArguments="x:String" x:Key="in_ExcelFilePath">[FullPath+&quot;Reports/OnboardingReport.xlsx&quot;]</InArgument>
+                <InArgument x:TypeArguments="x:String" x:Key="in_SheetName">Sheet1</InArgument>
+              </ui:InvokeWorkflowFile.Arguments>
+            </ui:InvokeWorkflowFile>
+            <ui:LogMessage DisplayName="Log Message - onboarding done" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="LogMessage_3" Message="[&quot;Onboarded &quot; + empName + &quot; - portal says: &quot; + confirmationText]" />
+              </Sequence>
+            </If.Then>
+            <If.Else>
+              <Sequence DisplayName="Else - already onboarded" sap:VirtualizedContainerService.HintSize="438.4,104.8" sap2010:WorkflowViewState.IdRef="Sequence_4">
+                <ui:LogMessage DisplayName="Log Message - skip already onboarded" sap:VirtualizedContainerService.HintSize="200,52.8" sap2010:WorkflowViewState.IdRef="LogMessage_5" Message="[empName + &quot; (&quot; + empId + &quot;) is already onboarded - skipping.&quot;]" />
+              </Sequence>
+            </If.Else>
+          </If>
+        </Sequence>
+      </ActivityAction>
+    </ForEach>
+    <ui:LogMessage DisplayName="Log Message - finish" sap:VirtualizedContainerService.HintSize="524.8,104.8" sap2010:WorkflowViewState.IdRef="LogMessage_4" Message="[&quot;EmployeeOnboarding finished. Report: &quot; + FullPath + &quot;Reports/OnboardingReport.xlsx&quot;]" />
+  </Sequence>
+</Activity>

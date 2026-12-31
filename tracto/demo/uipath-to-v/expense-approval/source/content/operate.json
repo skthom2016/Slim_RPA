@@ -1,0 +1,21 @@
+{
+  "$schema": "https://cloud.uipath.com/draft/2024-12/operate",
+  "contentType": "Process",
+  "projectId": "9b7c4d2e-5f18-46a3-8e2b-7c1d9f0a6e54",
+  "main": "Main.xaml",
+  "dependencies": {
+    "UiPath.Excel.Activities": "3.4.1",
+    "UiPath.GSuite.Activities": "[3.8.0-preview]",
+    "UiPath.System.Activities.Runtime": "25.12.2"
+  },
+  "targetFramework": "Windows",
+  "runtimeOptions": {
+    "isAttended": true,
+    "requiresUserInteraction": false,
+    "robotVersion": "26.10.0"
+  },
+  "designOptions": {
+    "projectProfile": "Development",
+    "fileInfoCollection": []
+  }
+}
