@@ -1,0 +1,53 @@
+{
+  "uniqueName": "EmployeeOnboarding",
+  "displayName": "EmployeeOnboarding",
+  "version": "1.0.0.1",
+  "publisher": {
+    "uniqueName": "VExport",
+    "displayName": "V Export",
+    "prefix": "vexp",
+    "optionValuePrefix": 72100
+  },
+  "flows": [
+    {
+      "key": "desk",
+      "type": "desktop",
+      "name": "EmployeeOnboarding",
+      "id": "7d0ab58f-239c-48cf-887d-e378e1e68560",
+      "file": "flows/desk.robin",
+      "elements": "flows/desk.elements.json",
+      "description": "Registers new employees in the HR portal, makes their folders and adds them to the onboarding report. Started by hand.",
+      "inputs": [
+        {
+          "name": "RootFolder",
+          "type": "text",
+          "description": "Folder that holds Data, Reports and portal",
+          "default": "",
+          "optional": false,
+          "sensitive": false
+        },
+        {
+          "name": "PasswordPrefix",
+          "type": "text",
+          "description": "Fixed text in front of the employee id in the temporary password",
+          "optional": false,
+          "sensitive": true
+        }
+      ],
+      "outputs": [
+        {
+          "name": "Result",
+          "type": "text",
+          "description": "OK with the number of employees, or ERROR with the reason",
+          "sensitive": false
+        }
+      ],
+      "sensitiveVariables": [
+        "empPassword",
+        "CellValue"
+      ]
+    }
+  ],
+  "connectionReferences": [],
+  "environmentVariables": []
+}

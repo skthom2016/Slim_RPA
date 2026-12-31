@@ -1,0 +1,13 @@
+<environmentvariabledefinition schemaname="vexp_ExpenseApproval_RootFolder">
+  <description default="Folder in the library that holds the folders Data and Reports, without a slash at the start or end">
+    <label description="Folder in the library that holds the folders Data and Reports, without a slash at the start or end" languagecode="1033" />
+  </description>
+  <displayname default="Expense Approval root folder">
+    <label description="Expense Approval root folder" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

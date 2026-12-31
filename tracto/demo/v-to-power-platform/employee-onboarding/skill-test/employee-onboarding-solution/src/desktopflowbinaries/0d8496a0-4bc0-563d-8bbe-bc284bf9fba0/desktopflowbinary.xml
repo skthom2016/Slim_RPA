@@ -1,0 +1,14 @@
+<desktopflowbinary desktopflowbinaryid="0d8496a0-4bc0-563d-8bbe-bc284bf9fba0">
+  <data mimetype="application/json">ControlRepository_24e8faa1-e08d-51ff-96f9-059057593da7.json</data>
+  <iscustomizable>1</iscustomizable>
+  <metadata>{}</metadata>
+  <mimetype>application/json</mimetype>
+  <name>Desktop flow ui elements</name>
+  <process>
+    <workflowid>7d0ab58f-239c-48cf-887d-e378e1e68560</workflowid>
+  </process>
+  <reference>controlRepo.appmask</reference>
+  <statecode>0</statecode>
+  <statuscode>1</statuscode>
+  <type>ControlRepository</type>
+</desktopflowbinary>

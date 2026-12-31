@@ -39,25 +39,26 @@ One JSON file per bot, named `<bot-id>.v.json`. JSON lets steps nest, a validato
 | `rules` | Business rules in plain words | `id`, `text`, `steps`, `trace` |
 | `exceptions` | What can go wrong with an item or the run, and what is done then | `case`, `kind` (`business`, `system`), `action`, `steps`, `trace` |
 | `scope` | What belongs to the bot, what does not, and what a person does before or after it | `in`, `out`, `manual` |
-| `run` | How the bot runs | `volume`, `deadline`, `attended`, `background` (as declared), `needsDesktop` (`true` when a step works on a visible screen: a desktop application or a browser window; `false` when none does), `longRunning` |
+| `run` | How the bot runs | `volume`, `deadline`, `attended`, `background` (as declared), `needsDesktop` (`true` when a step works on a visible screen: a desktop application or a browser window; `false` when none does), `longRunning`; `usualItems`, `maxItems` (items of a run), `overlap` (may a run start while another is running), `onItemError` (`stop`, `continue`), `culture` of numbers and dates, `timeZone` |
 | `requirements` | What the machine needs: programs, extensions, settings, closed programs | `text`, `kind` |
-| `triggers` | How the bot is started | `kind` (`schedule`, `queue`, `manual`, `api`, `mail`, `file`), `days`, `time`, `queue`, `note` |
+| `triggers` | How the bot is started | `kind` (`schedule`, `queue`, `manual`, `api`, `mail`, `file`), `days`, `time`, `every`, `timeZone`, `queue`, `note`; `connection`, `folder`, `filter` for `mail`; `file`, `filter` for `file` |
 | `inputs`, `outputs` | Arguments of the bot | name, `type`, `default`, `note`, `sensitive` |
 | `settings` | Configuration the bot reads | `name`, `usedFor`, `value` or `from`; `values` with an `environment` each when they differ |
 | `defaults` | Project-wide values that apply where a step has none | `for` (an action group, an action or a step kind), `values` |
 | `credentials` | Name, `kind`, `usedFor`, `from`. Never a value | |
-| `connections` | Signed-in accounts for a connector | `id`, `connector`, `usedFor`, `from` |
+| `connections` | Signed-in accounts for a connector | `id`, `connector`, `account` (its kind, such as `person`, `shared mailbox`, `service`; never a name), `usedFor`, `from` |
 | `queues` | Work-item lists | `name`, `itemFields`, `maxRetries` |
-| `applications` | What the bot works on | `id`, `kind`, `title`, `url`, `path`, `version`, `language`, `environment` |
-| `files` | Files and folders | `id`, `role`, `path`, `base`, `sheet`, `columns`, `headers` |
+| `applications` | What the bot works on | `id`, `kind`, `title`, `url`, `path`, `version`, `language`, `environment`, `signIn` (typed by the bot, already signed in, single sign-on) |
+| `files` | Files and folders | `id`, `role`, `path`, `base`, `location`, `sheet`, `table`, `columns`, `headers`, `encoding` |
 | `dependencies` | Packages of the source bot | `name`, `version` |
 | `framework` | The template the bot is built on | `name`, `businessFlows`, `frameworkFlows` |
 | `flows` | The workflows | see below |
-| `logging` | What is written to the log | `fields` (custom log fields), `excluded` (name patterns kept out) |
+| `logging` | What is written to the log | `fields` (custom log fields), `excluded` (name patterns kept out), `readBy`, `keepDays` |
 
 - **Origin:** any entry of any section may carry a `trace`, not only steps. An entry whose only trace is a document is not in the bot yet. `process.source` is left out when there was no package.
 - **Types:** `text`, `number`, `boolean`, `date`, `list`, `table`, `row`, `dictionary`, `object`. `sourceType` keeps the source's own type where it matters.
 - **`base` of a path:** `workingDirectory`, `project` (the folder of the package) or `absolute`.
+- **`location` of a file:** `pc` (the machine the bot runs on), `share` (a network folder) or `library` (a document library or cloud drive). `table` is the name of a named table in the workbook; without it the data is a plain range.
 - **Columns and keys:** a file or a table variable may list its `columns`, a dictionary its `keys`; each is a name, or an object with `name` and any of `type`, `format`, `note`, `sensitive`.
 - **`defaults`:** `for` is a group (`ui`), an action (`web.open`) or a step kind (`retry`). Only those that concern a step kind or action the bot uses and that change what it does: timeouts, delays, retries, input method, continue on error. The names in `values` are those of a step where V has one (`timeoutMs`, `continueOnError`), otherwise the source's own.
 - **`features`** are free words for a reader; an exporter does not depend on them.
@@ -194,7 +195,7 @@ A flow has an `id` and, where it has them, `entry` (true for the flow the bot st
 | `try` | Error handling | `steps`, `catch` (a list with `errorKind`, `intent`, `steps`), `finally` |
 | `retry` | Repeat a block until it succeeds | `steps`, `count` (attempts in total), `waitMs`, `until` |
 | `call` | Run another flow | `flow`, `args`, `results` (output name to variable) |
-| `manual` | Work a person does between two steps of the bot | |
+| `manual` | Work a person does between two steps of the bot, such as an approval | `by` (role), `options` (the possible answers), `timeoutMs`, `onTimeout` (what happens when nobody answers) |
 | `throw` | Raise an error | `errorKind` (`business`, `system`), `message` |
 | `code` | Source-language code run as a step | `language`, `text` |
 | `opaque` | A step that could not be expressed | `sourceText`, `reason` |
@@ -269,7 +270,7 @@ Names of the arguments:
 | `var.set` | `value` |
 | `run.log`, `run.delay` | `message`, `level`; `ms` |
 | `email.send` | `connection`, `to`, `cc`, `bcc`, `subject`, `body`, `html`, `attachments`, `saveAsDraft` |
-| `file.*`, `folder.*` | `file`, `path`; `to` for copy and move; `text` for write |
+| `file.*`, `folder.*` | `file`, `path`; `to` for copy and move; `text`, `append`, `encoding` for write; `parents` for a folder whose parent folders are made too |
 | `app.open`, `app.close`, `app.kill` | `app`, `path`, `arguments`, `process` |
 | `web.open`, `web.navigate` | `app`, `browser`, `url` |
 | `ui.type`, `ui.select`, `ui.key`, `ui.check` | `text`, `clear`; `item`; `keys`; `checked` |
@@ -304,6 +305,7 @@ An action has one `result`. When the source fills several variables, the main on
 | `describe` | The element in plain words: label, role, place on the screen |
 | `role`, `label` | The kind of element (`checkbox`, `textbox`, `button`) and its visible label, when known. Left out when the element has none |
 | `uipath` | The source's own targeting, as far as the source has one: `selector`, `anchor`, `fuzzySelector`, `image`, `objectRepository`, `inputMethod`, `waitForReady` |
+| `attributes` | Identifying attributes of the element in neutral names, such as `id`, `name`, `class`, `css`, when the source or the application shows them |
 | `keys` | A keyboard route to the element, if the source had one or the importer can state one |
 
 Selectors do not transfer between tools as written. The exporter builds its target's way of reaching the element from `describe`, the attributes in the source selector and the live application.

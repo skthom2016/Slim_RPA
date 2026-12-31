@@ -121,6 +121,12 @@
         "background": { "type": "boolean" },
         "needsDesktop": { "type": "boolean" },
         "longRunning": { "type": "boolean" },
+        "usualItems": { "type": "integer" },
+        "maxItems": { "type": "integer" },
+        "overlap": { "type": "boolean", "description": "may a run start while another is running" },
+        "onItemError": { "enum": [ "stop", "continue" ], "description": "whether the first item that fails ends the run" },
+        "culture": { "type": "string", "description": "of numbers and dates, such as en-IN" },
+        "timeZone": { "type": "string" },
         "trace": { "$ref": "#/$defs/trace" }
       }
     },
@@ -141,6 +147,12 @@
           "days": { "description": "text, or a list of texts", "anyOf": [ { "type": "string" }, { "type": "array", "items": { "type": "string" } } ] },
           "time": { "type": "string" },
           "queue": { "type": "string" },
+          "every": { "type": "string", "description": "interval in words, such as 15 minutes" },
+          "timeZone": { "type": "string" },
+          "file": { "type": "string", "description": "id of an entry in files, for kind file" },
+          "connection": { "type": "string", "description": "id of an entry in connections, for kind mail" },
+          "folder": { "type": "string" },
+          "filter": { "type": "string" },
           "note": { "type": "string" },
           "trace": { "$ref": "#/$defs/trace" }
         }
@@ -197,6 +209,7 @@
         "properties": {
           "id": { "type": "string" },
           "connector": { "type": "string" },
+          "account": { "type": "string", "description": "kind of account, such as person, shared mailbox or service. Never a name" },
           "usedFor": { "type": "string" },
           "from": { "type": "string" },
           "trace": { "$ref": "#/$defs/trace" }
@@ -230,6 +243,7 @@
           "version": { "type": "string" },
           "language": { "type": "string" },
           "environment": { "type": "string" },
+          "signIn": { "type": "string", "description": "how the bot gets in: typed by the bot, already signed in, single sign-on" },
           "trace": { "$ref": "#/$defs/trace" }
         }
       }
@@ -243,6 +257,9 @@
           "role": { "type": "array", "items": { "enum": [ "input", "output", "state", "shipped" ] } },
           "path": { "$ref": "#/$defs/value" },
           "base": { "enum": [ "workingDirectory", "project", "absolute" ] },
+          "location": { "enum": [ "pc", "share", "library" ], "description": "where the file lives" },
+          "encoding": { "type": "string" },
+          "table": { "type": "string", "description": "name of a named table that holds the data" },
           "sheet": { "type": "string" },
           "columns": { "type": "array", "items": { "$ref": "#/$defs/field" } },
           "headers": { "type": "boolean" },
@@ -289,6 +306,8 @@
       "properties": {
         "fields": { "type": "array", "items": { "type": "string" } },
         "excluded": { "type": "array", "items": { "type": "string" } },
+        "readBy": { "type": "string" },
+        "keepDays": { "type": "integer" },
         "trace": { "$ref": "#/$defs/trace" }
       }
     }
@@ -484,6 +503,7 @@
         "role": { "type": "string" },
         "label": { "type": "string" },
         "keys": { "description": "keys as text, or a list of them", "anyOf": [ { "type": "string" }, { "type": "array", "items": { "type": "string" } } ] },
+        "attributes": { "type": "object", "description": "identifying attributes of the element in neutral names, such as id, name, class, css", "additionalProperties": { "type": [ "string", "number", "boolean" ] } },
         "uipath": { "type": "object" }
       }
     },
@@ -642,7 +662,7 @@
         "language": { "type": "string" },
         "text": { "type": "string" },
         "sourceText": { "type": "string" },
-        "reason": { "type": "string" }
+        "by": { "type": "string" }, "options": { "type": "array", "items": { "type": "string" } }, "onTimeout": { "type": "string" }, "reason": { "type": "string" }
       }
     },
     "agreed": {
@@ -707,7 +727,7 @@
         "language": { "type": "string" },
         "text": { "type": "string" },
         "sourceText": { "type": "string" },
-        "reason": { "type": "string" }
+        "by": { "type": "string" }, "options": { "type": "array", "items": { "type": "string" } }, "onTimeout": { "type": "string" }, "reason": { "type": "string" }
       }
     },
     "proposed": {
@@ -772,7 +792,7 @@
         "language": { "type": "string" },
         "text": { "type": "string" },
         "sourceText": { "type": "string" },
-        "reason": { "type": "string" }
+        "by": { "type": "string" }, "options": { "type": "array", "items": { "type": "string" } }, "onTimeout": { "type": "string" }, "reason": { "type": "string" }
       }
     },
     "node": {
@@ -835,7 +855,7 @@
         "language": { "type": "string" },
         "text": { "type": "string" },
         "sourceText": { "type": "string" },
-        "reason": { "type": "string" },
+        "by": { "type": "string" }, "options": { "type": "array", "items": { "type": "string" } }, "onTimeout": { "type": "string" }, "reason": { "type": "string" },
         "transitions": { "type": "array", "items": { "$ref": "#/$defs/transition" } }
       }
     },

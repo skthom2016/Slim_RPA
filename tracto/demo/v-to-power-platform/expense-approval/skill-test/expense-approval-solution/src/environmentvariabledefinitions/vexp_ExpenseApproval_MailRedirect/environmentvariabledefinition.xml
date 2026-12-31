@@ -1,0 +1,13 @@
+<environmentvariabledefinition schemaname="vexp_ExpenseApproval_MailRedirect">
+  <description default="Test mailbox that gets every mail in place of approver and employee. The word off sends to the real receivers. Without a value the flow stops before it reads anything">
+    <label description="Test mailbox that gets every mail in place of approver and employee. The word off sends to the real receivers. Without a value the flow stops before it reads anything" languagecode="1033" />
+  </description>
+  <displayname default="Expense Approval mail redirect">
+    <label description="Expense Approval mail redirect" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

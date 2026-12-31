@@ -186,7 +186,7 @@ function summarize(doc) {
       const number = numbering && `${numbering.prefix}${++numbering.next}`;
       if (number && typeof s.id === 'string') numbers.set(s.id, `step ${number}${title ? ` of ${title}` : ''}`);
       const marks = [];
-      if (s.kind === 'manual') marks.push('(done by a person)');
+      if (s.kind === 'manual') marks.push(`(done by ${s.by ? esc(s.by) : 'a person'}${list(s.options).length ? `: ${s.options.map(esc).join(', ')}` : ''})`);
       if (s.kind === 'opaque') marks.push(`(not converted${s.reason ? `: ${noDot(esc(s.reason))}` : ''})`);
       if (s.agreed?.add) marks.push(`**${by(s.agreed)}: new step, not in the bot today.**`);
       if (s.agreed?.remove) marks.push(`**${by(s.agreed)}: left out of the new bot.**`);
@@ -257,11 +257,15 @@ function summarize(doc) {
   const run = isObject(doc.run) ? doc.run : {};
   const TRIGGERS = { schedule: 'on a schedule', queue: 'when an item arrives in a queue', manual: 'by a person', api: 'by another program', mail: 'when a mail arrives', file: 'when a file arrives' };
   section('How it runs', [
-    ...objects(doc.triggers).map(([t]) => `- Started ${join([TRIGGERS[t.kind], t.days && texts(t.days), t.time && `at ${esc(t.time)}`, t.queue && `queue ${esc(t.queue)}`])}${t.note ? `. ${esc(t.note)}` : ''}`),
+    ...objects(doc.triggers).map(([t]) => `- Started ${join([TRIGGERS[t.kind], t.days && texts(t.days), t.time && `at ${esc(t.time)}`, t.every && `every ${esc(t.every)}`, t.timeZone && `time zone ${esc(t.timeZone)}`, t.queue && `queue ${esc(t.queue)}`])}${t.note ? `. ${esc(t.note)}` : ''}`),
     run.volume !== undefined && `- Volume: ${esc(run.volume)}`, run.deadline && `- To be finished: ${esc(run.deadline)}`,
     run.attended !== undefined && `- ${run.attended ? 'Runs with a person at the computer' : 'Runs without a person at the computer'}`,
     run.needsDesktop !== undefined && `- ${run.needsDesktop ? 'Needs a signed-in, unlocked desktop' : 'Needs no desktop'}`,
     run.background !== undefined && `- ${run.background ? 'Declared as a background process' : 'Not declared as a background process'}`, run.longRunning === true && '- Can pause and go on later',
+    (run.usualItems !== undefined || run.maxItems !== undefined) && `- Items in a run: ${join([run.usualItems !== undefined && `usually ${esc(run.usualItems)}`, run.maxItems !== undefined && `at most ${esc(run.maxItems)}`])}`,
+    run.onItemError && `- ${run.onItemError === 'stop' ? 'The first item that fails ends the run' : 'An item that fails does not end the run'}`,
+    run.overlap !== undefined && `- ${run.overlap ? 'Runs may overlap' : 'Only one run at a time'}`,
+    run.culture && `- Numbers and dates: ${esc(run.culture)}`, run.timeZone && `- Time zone: ${esc(run.timeZone)}`,
     ...['inputs', 'outputs'].flatMap((key) => objects(doc[key]).map(([d]) => `- ${key === 'inputs' ? 'Input' : 'Output'} ${code(d.name || '?')}${d.note ? `: ${esc(d.note)}` : ''}`)),
     ...objects(doc.requirements).map(([r]) => `- Needs: ${esc(r.text || r.kind || '')}`)]);
 
@@ -269,7 +273,7 @@ function summarize(doc) {
     ...objects(doc.connections).map(([c]) => `- ${detail(`Connection ${esc(c.id || '')}${c.connector ? ` (${esc(c.connector)})` : ''}`, c.usedFor && noDot(esc(c.usedFor)), c.from && esc(c.from))}`)]);
   section('Files', objects(doc.files).map(([f]) => {
     const columns = list(f.columns).map((c) => (typeof c === 'string' ? esc(c) : `${esc(c?.name || '')}${c?.sensitive === true ? ' (sensitive)' : ''}`));
-    return `- ${detail(join([`**${esc(f.id || 'file')}**`, f.path !== undefined && (typeof f.path === 'string' ? code(f.path) : valueWords(f.path)), list(f.role).length && `(${f.role.join(', ')})`].filter(Boolean), ' '), f.sheet && `Sheet ${esc(f.sheet)}`, columns.length && `Columns: ${columns.join(', ')}`)}`;
+    return `- ${detail(join([`**${esc(f.id || 'file')}**`, f.path !== undefined && (typeof f.path === 'string' ? code(f.path) : valueWords(f.path)), list(f.role).length && `(${f.role.join(', ')})`].filter(Boolean), ' '), f.location && { pc: 'On the computer of the bot', share: 'On a network share', library: 'In a document library' }[f.location], f.sheet && `Sheet ${esc(f.sheet)}`, f.table && `Table ${esc(f.table)}`, columns.length && `Columns: ${columns.join(', ')}`)}`;
   }));
   section('Settings', objects(doc.settings).map(([s]) => {
     const show = (v) => (s.sensitive === true ? HIDDEN : valueWords(v));

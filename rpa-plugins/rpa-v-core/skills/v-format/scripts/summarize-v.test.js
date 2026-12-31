@@ -117,3 +117,12 @@ test('expressions in applications, files and settings, and the note of a setting
   const bare = { expr: { language: 'vbnet', text: '"a" + b' } };
   assert.ok(summarize(doc([step('s1')], { applications: [{ id: 'a', url: bare, path: bare }], files: [{ id: 'f', path: bare }], settings: [{ name: 'L', value: bare }] })).includes('## Settings'));
 });
+
+test('how the bot runs, where files live and who does manual work are shown', () => {
+  const text = summarize(doc([{ id: 's1', kind: 'manual', intent: 'Decides.', by: 'manager', options: ['Approve', 'Reject'] }], {
+    run: { usualItems: 20, maxItems: 200, onItemError: 'continue', overlap: false, culture: 'en-IN', timeZone: 'Asia/Kolkata' },
+    triggers: [{ id: 't', kind: 'schedule', every: '15 minutes', timeZone: 'Asia/Kolkata' }],
+    files: [{ id: 'f', path: 'a.xlsx', location: 'library', table: 'Claims' }],
+  }));
+  for (const part of ['every 15 minutes', 'usually 20', 'at most 200', 'An item that fails does not end the run', 'Only one run at a time', 'en-IN', 'Asia/Kolkata', 'In a document library', 'Table Claims', 'done by manager: Approve, Reject']) assert.ok(text.includes(part), `"${part}" is missing in\n${text}`);
+});

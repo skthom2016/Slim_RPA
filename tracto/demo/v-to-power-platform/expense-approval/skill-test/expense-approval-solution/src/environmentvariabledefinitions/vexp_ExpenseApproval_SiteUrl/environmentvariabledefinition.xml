@@ -1,0 +1,13 @@
+<environmentvariabledefinition schemaname="vexp_ExpenseApproval_SiteUrl">
+  <description default="Address of the SharePoint site with the three workbooks">
+    <label description="Address of the SharePoint site with the three workbooks" languagecode="1033" />
+  </description>
+  <displayname default="Expense Approval site">
+    <label description="Expense Approval site" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

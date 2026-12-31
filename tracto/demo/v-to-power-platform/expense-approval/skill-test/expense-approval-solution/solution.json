@@ -1,0 +1,74 @@
+{
+  "uniqueName": "ExpenseApproval",
+  "displayName": "Expense Approval",
+  "description": "Decides expense claims by their amount, asks approvers by mail, mails the final decision and adds it to the report.",
+  "version": "1.0.0.1",
+  "publisher": {
+    "uniqueName": "VExport",
+    "displayName": "V Export",
+    "prefix": "vexp",
+    "optionValuePrefix": 72100
+  },
+  "flows": [
+    {
+      "key": "main",
+      "type": "cloud",
+      "name": "Expense Approval",
+      "id": "dc61c968-b39f-4723-b3ec-d5e7a8fe1ed7",
+      "file": "flows/main.cloud.json",
+      "description": "Started by hand. One run goes through all claims of the claims workbook."
+    }
+  ],
+  "connectionReferences": [
+    {
+      "key": "excel",
+      "connector": "shared_excelonlinebusiness",
+      "displayName": "Expense Approval Excel",
+      "description": "Reads the claims, the decisions and the report, and adds rows to the report"
+    },
+    {
+      "key": "sharepoint",
+      "connector": "shared_sharepointonline",
+      "displayName": "Expense Approval SharePoint",
+      "description": "Finds out whether the report workbook exists"
+    },
+    {
+      "key": "outlook",
+      "connector": "shared_office365",
+      "displayName": "Expense Approval Outlook",
+      "description": "Sends the approval requests and the final decisions"
+    }
+  ],
+  "environmentVariables": [
+    {
+      "key": "SiteUrl",
+      "type": "text",
+      "displayName": "Expense Approval site",
+      "description": "Address of the SharePoint site with the three workbooks"
+    },
+    {
+      "key": "ExcelDrive",
+      "type": "text",
+      "displayName": "Expense Approval library id",
+      "description": "Id of the document library for the Excel actions, copied from the code view of an Excel action"
+    },
+    {
+      "key": "LibraryFolder",
+      "type": "text",
+      "displayName": "Expense Approval library folder",
+      "description": "Name of the same library as it stands in its address, such as Shared Documents, without slashes"
+    },
+    {
+      "key": "RootFolder",
+      "type": "text",
+      "displayName": "Expense Approval root folder",
+      "description": "Folder in the library that holds the folders Data and Reports, without a slash at the start or end"
+    },
+    {
+      "key": "MailRedirect",
+      "type": "text",
+      "displayName": "Expense Approval mail redirect",
+      "description": "Test mailbox that gets every mail in place of approver and employee. The word off sends to the real receivers. Without a value the flow stops before it reads anything"
+    }
+  ]
+}

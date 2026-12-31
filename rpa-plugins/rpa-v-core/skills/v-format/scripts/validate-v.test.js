@@ -239,3 +239,14 @@ test('a flow, a setting, a rule or a trigger may have an agreed change; its ques
   const bad = rules(doc([step('s1')], { questions: [q], triggers: [{ id: 't', kind: 'manual', agreed: { questions: ['q9'], kind: 'schedule' } }] }, { agreed: { questions: ['q8'], steps: [] } }));
   assert.deepEqual(bad.map((r) => r.split(' ')[0]), ['unknown-question', 'unknown-question']);
 });
+
+test('the optional fields for location, limits and manual work are checked for shape', () => {
+  const check = (rest) => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'v-')), 'x.v.json');
+    fs.writeFileSync(file, JSON.stringify({ vVersion: '0.1', process: { name: 'X' }, ...rest }));
+    return spawnSync(process.execPath, [path.join(__dirname, 'validate-v.js'), file], { encoding: 'utf8' }).status;
+  };
+  assert.equal(check({ files: [{ id: 'f', location: 'library', table: 'T' }], run: { maxItems: 5, onItemError: 'stop' } }), 0);
+  assert.equal(check({ files: [{ id: 'f', location: 'cloud' }] }), 1);
+  assert.equal(check({ run: { onItemError: 'maybe' } }), 1);
+});

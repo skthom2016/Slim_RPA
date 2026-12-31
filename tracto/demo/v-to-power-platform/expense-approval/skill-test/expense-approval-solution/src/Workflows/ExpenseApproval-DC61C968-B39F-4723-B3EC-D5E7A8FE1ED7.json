@@ -1,0 +1,952 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "excel": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "vexp_ExpenseApproval_excel"
+        },
+        "api": {
+          "name": "shared_excelonlinebusiness"
+        }
+      },
+      "sharepoint": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "vexp_ExpenseApproval_sharepoint"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      },
+      "outlook": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "vexp_ExpenseApproval_outlook"
+        },
+        "api": {
+          "name": "shared_office365"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "Expense Approval site (vexp_ExpenseApproval_SiteUrl)": {
+          "type": "String",
+          "metadata": {
+            "schemaName": "vexp_ExpenseApproval_SiteUrl",
+            "description": "Address of the SharePoint site with the three workbooks"
+          }
+        },
+        "Expense Approval library id (vexp_ExpenseApproval_ExcelDrive)": {
+          "type": "String",
+          "metadata": {
+            "schemaName": "vexp_ExpenseApproval_ExcelDrive",
+            "description": "Id of the document library for the Excel actions, copied from the code view of an Excel action"
+          }
+        },
+        "Expense Approval library folder (vexp_ExpenseApproval_LibraryFolder)": {
+          "type": "String",
+          "metadata": {
+            "schemaName": "vexp_ExpenseApproval_LibraryFolder",
+            "description": "Name of the same library as it stands in its address, such as Shared Documents, without slashes"
+          }
+        },
+        "Expense Approval root folder (vexp_ExpenseApproval_RootFolder)": {
+          "type": "String",
+          "metadata": {
+            "schemaName": "vexp_ExpenseApproval_RootFolder",
+            "description": "Folder in the library that holds the folders Data and Reports, without a slash at the start or end"
+          }
+        },
+        "Expense Approval mail redirect (vexp_ExpenseApproval_MailRedirect)": {
+          "type": "String",
+          "metadata": {
+            "schemaName": "vexp_ExpenseApproval_MailRedirect",
+            "description": "Test mailbox that gets every mail in place of approver and employee. The word off sends to the real receivers. Without a value the flow stops before it reads anything"
+          }
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Button",
+          "description": "added: started by hand, one run at a time",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {},
+              "required": []
+            }
+          },
+          "runtimeConfiguration": {
+            "concurrency": {
+              "runs": 1
+            }
+          }
+        }
+      },
+      "actions": {
+        "Init_stopped": {
+          "type": "InitializeVariable",
+          "description": "added: set when a claim fails, so that no later claim is handled",
+          "runAfter": {},
+          "inputs": {
+            "variables": [
+              {
+                "name": "stopped",
+                "type": "boolean",
+                "value": false
+              }
+            ]
+          }
+        },
+        "Init_error_text": {
+          "type": "InitializeVariable",
+          "description": "added: error of the claim that failed",
+          "runAfter": {
+            "Init_stopped": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "variables": [
+              {
+                "name": "errorText",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          }
+        },
+        "Main": {
+          "type": "Scope",
+          "description": "added: all work, so that its error can be read",
+          "runAfter": {
+            "Init_error_text": [
+              "Succeeded"
+            ]
+          },
+          "actions": {
+            "Mail_redirect": {
+              "type": "Compose",
+              "description": "added: test mailbox, or off for the real receivers",
+              "runAfter": {},
+              "inputs": "@trim(coalesce(parameters('Expense Approval mail redirect (vexp_ExpenseApproval_MailRedirect)'), ''))"
+            },
+            "If_redirect_missing": {
+              "type": "If",
+              "description": "added: without a redirect setting no mail may go out",
+              "runAfter": {
+                "Mail_redirect": [
+                  "Succeeded"
+                ]
+              },
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@empty(outputs('Mail_redirect'))",
+                      true
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "Stop_without_redirect": {
+                  "type": "Terminate",
+                  "description": "added: end before anything is read or sent",
+                  "runAfter": {},
+                  "inputs": {
+                    "runStatus": "Failed",
+                    "runError": {
+                      "code": "SettingMissing",
+                      "message": "The environment variable MailRedirect has no value. Give the test mailbox, or the word off for the real receivers."
+                    }
+                  }
+                }
+              }
+            },
+            "FullPath": {
+              "type": "Compose",
+              "description": "main-2: root folder of claims, decisions and report, with a slash at the end",
+              "runAfter": {
+                "If_redirect_missing": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": "@concat(parameters('Expense Approval root folder (vexp_ExpenseApproval_RootFolder)'), '/')"
+            },
+            "Log_start": {
+              "type": "Compose",
+              "description": "main-3: the run has started",
+              "runAfter": {
+                "FullPath": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": "ExpenseApproval started. Reading claims..."
+            },
+            "Read_claims": {
+              "type": "OpenApiConnection",
+              "description": "main-4: all expense claims",
+              "runAfter": {
+                "Log_start": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "host": {
+                  "connectionName": "excel",
+                  "operationId": "GetItems",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_excelonlinebusiness"
+                },
+                "parameters": {
+                  "source": "@parameters('Expense Approval site (vexp_ExpenseApproval_SiteUrl)')",
+                  "drive": "@parameters('Expense Approval library id (vexp_ExpenseApproval_ExcelDrive)')",
+                  "file": "@concat(outputs('FullPath'), 'Data/Expenses.xlsx')",
+                  "table": "tblClaims"
+                },
+                "authentication": "@parameters('$authentication')"
+              },
+              "runtimeConfiguration": {
+                "paginationPolicy": {
+                  "minimumItemCount": 5000
+                }
+              }
+            },
+            "Look_for_report": {
+              "type": "OpenApiConnection",
+              "description": "main-5: is there a report workbook",
+              "runAfter": {
+                "Read_claims": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "host": {
+                  "connectionName": "sharepoint",
+                  "operationId": "GetFileMetadataByPath",
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline"
+                },
+                "parameters": {
+                  "dataset": "@parameters('Expense Approval site (vexp_ExpenseApproval_SiteUrl)')",
+                  "path": "@concat('/', parameters('Expense Approval library folder (vexp_ExpenseApproval_LibraryFolder)'), '/', outputs('FullPath'), 'Reports/ExpenseReport.xlsx')"
+                },
+                "authentication": "@parameters('$authentication')"
+              }
+            },
+            "If_report_exists": {
+              "type": "If",
+              "description": "main-5: read the report only when it exists",
+              "runAfter": {
+                "Look_for_report": [
+                  "Succeeded",
+                  "Failed"
+                ]
+              },
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@outputs('Look_for_report')?['statusCode']",
+                      200
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "Read_report": {
+                  "type": "OpenApiConnection",
+                  "description": "main-6: claims that must not be handled again",
+                  "runAfter": {},
+                  "inputs": {
+                    "host": {
+                      "connectionName": "excel",
+                      "operationId": "GetItems",
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_excelonlinebusiness"
+                    },
+                    "parameters": {
+                      "source": "@parameters('Expense Approval site (vexp_ExpenseApproval_SiteUrl)')",
+                      "drive": "@parameters('Expense Approval library id (vexp_ExpenseApproval_ExcelDrive)')",
+                      "file": "@concat(outputs('FullPath'), 'Reports/ExpenseReport.xlsx')",
+                      "table": "tblReport"
+                    },
+                    "authentication": "@parameters('$authentication')"
+                  },
+                  "runtimeConfiguration": {
+                    "paginationPolicy": {
+                      "minimumItemCount": 5000
+                    }
+                  }
+                }
+              },
+              "else": {
+                "actions": {
+                  "If_other_error_than_missing": {
+                    "type": "If",
+                    "description": "added: only status 404 means that there is no report",
+                    "runAfter": {},
+                    "expression": {
+                      "and": [
+                        {
+                          "not": {
+                            "equals": [
+                              "@outputs('Look_for_report')?['statusCode']",
+                              404
+                            ]
+                          }
+                        }
+                      ]
+                    },
+                    "actions": {
+                      "Stop_report_unknown": {
+                        "type": "Terminate",
+                        "description": "added: without the report every claim would be mailed again",
+                        "runAfter": {},
+                        "inputs": {
+                          "runStatus": "Failed",
+                          "runError": {
+                            "code": "ReportNotReadable",
+                            "message": "It could not be found out whether the report workbook exists. Status: @{outputs('Look_for_report')?['statusCode']}"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "Report_rows": {
+              "type": "Compose",
+              "description": "main-6, main-7: rows of the report; an empty list when there is no report",
+              "runAfter": {
+                "If_report_exists": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": "@if(equals(outputs('Look_for_report')?['statusCode'], 404), json('[]'), outputs('Read_report')?['body/value'])"
+            },
+            "Report_ids": {
+              "type": "Select",
+              "description": "main-11: claim ids of the report",
+              "runAfter": {
+                "Report_rows": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": {
+                "from": "@outputs('Report_rows')",
+                "select": "@trim(string(item()['Claim ID']))"
+              }
+            },
+            "For_each_claim": {
+              "type": "Foreach",
+              "description": "main-8: claims one after the other, in the order of the workbook",
+              "runAfter": {
+                "Report_ids": [
+                  "Succeeded"
+                ]
+              },
+              "foreach": "@outputs('Read_claims')?['body/value']",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              },
+              "actions": {
+                "If_not_stopped": {
+                  "type": "If",
+                  "description": "added: after a failed claim the claims behind it are not handled",
+                  "runAfter": {},
+                  "expression": {
+                    "and": [
+                      {
+                        "equals": [
+                          "@variables('stopped')",
+                          false
+                        ]
+                      }
+                    ]
+                  },
+                  "actions": {
+                    "Claim_id": {
+                      "type": "Compose",
+                      "description": "main-10: claim id without spaces around it",
+                      "runAfter": {},
+                      "inputs": "@trim(string(items('For_each_claim')['Claim ID']))"
+                    },
+                    "Claim_already": {
+                      "type": "Compose",
+                      "description": "main-11: is the claim in the report, with any status",
+                      "runAfter": {
+                        "Claim_id": [
+                          "Succeeded"
+                        ]
+                      },
+                      "inputs": "@contains(body('Report_ids'), outputs('Claim_id'))"
+                    },
+                    "If_claim_is_new": {
+                      "type": "If",
+                      "description": "main-12: only claims that are not in the report",
+                      "runAfter": {
+                        "Claim_already": [
+                          "Succeeded"
+                        ]
+                      },
+                      "expression": {
+                        "and": [
+                          {
+                            "equals": [
+                              "@outputs('Claim_already')",
+                              false
+                            ]
+                          }
+                        ]
+                      },
+                      "actions": {
+                        "Claim": {
+                          "type": "Scope",
+                          "description": "added: work on one claim, so that its error can be read",
+                          "runAfter": {},
+                          "actions": {
+                            "Employee_name": {
+                              "type": "Compose",
+                              "description": "main-14: name of the claimant",
+                              "runAfter": {},
+                              "inputs": "@trim(string(items('For_each_claim')['Employee Name']))"
+                            },
+                            "Employee_email": {
+                              "type": "Compose",
+                              "description": "main-15: receiver of the final decision",
+                              "runAfter": {
+                                "Employee_name": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "inputs": "@trim(string(items('For_each_claim')['Employee Email']))"
+                            },
+                            "Manager_email": {
+                              "type": "Compose",
+                              "description": "main-16: approver on the manager and the director route",
+                              "runAfter": {
+                                "Employee_email": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "inputs": "@trim(string(items('For_each_claim')['Manager Email']))"
+                            },
+                            "Amount": {
+                              "type": "Compose",
+                              "description": "main-17: amount as number, culture en-US; empty or not a number fails",
+                              "runAfter": {
+                                "Manager_email": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "inputs": "@float(trim(string(items('For_each_claim')['Amount'])), 'en-US')"
+                            },
+                            "Category": {
+                              "type": "Compose",
+                              "description": "main-18: kind of expense",
+                              "runAfter": {
+                                "Amount": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "inputs": "@trim(string(items('For_each_claim')['Category']))"
+                            },
+                            "Cost_center": {
+                              "type": "Compose",
+                              "description": "main-19: cost centre of the category, letter case counts",
+                              "runAfter": {
+                                "Category": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "inputs": "@if(equals(outputs('Category'), 'Travel'), 'CC-100', if(equals(outputs('Category'), 'Meals'), 'CC-200', if(equals(outputs('Category'), 'Equipment'), 'CC-300', 'CC-000')))"
+                            },
+                            "Decision_by": {
+                              "type": "Compose",
+                              "description": "main-21, main-24, main-28, main-31: up to 1000 Policy, up to 5000 Manager, above 5000 Director",
+                              "runAfter": {
+                                "Cost_center": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "inputs": "@if(lessOrEquals(outputs('Amount'), 1000), 'Policy', if(lessOrEquals(outputs('Amount'), 5000), 'Manager', 'Director'))"
+                            },
+                            "Needs_approval": {
+                              "type": "Compose",
+                              "description": "main-22, main-24, main-29, main-32: a person decides above 1000",
+                              "runAfter": {
+                                "Decision_by": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "inputs": "@not(equals(outputs('Decision_by'), 'Policy'))"
+                            },
+                            "Amount_text": {
+                              "type": "Compose",
+                              "description": "main-35, main-50, main-51: amount as text such as 3,500.00",
+                              "runAfter": {
+                                "Needs_approval": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "inputs": "@formatNumber(outputs('Amount'), 'N2', 'en-US')"
+                            },
+                            "If_needs_approval": {
+                              "type": "If",
+                              "description": "main-33: ask the approver and look for a decision",
+                              "runAfter": {
+                                "Amount_text": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "expression": {
+                                "and": [
+                                  {
+                                    "equals": [
+                                      "@outputs('Needs_approval')",
+                                      true
+                                    ]
+                                  }
+                                ]
+                              },
+                              "actions": {
+                                "Approval": {
+                                  "type": "Scope",
+                                  "description": "added: so that an error in it can be read",
+                                  "runAfter": {},
+                                  "actions": {
+                                    "Request_text": {
+                                      "type": "Compose",
+                                      "description": "main-35: text of the approval request",
+                                      "runAfter": {},
+                                      "inputs": "Approval needed for claim @{outputs('Claim_id')} - @{outputs('Employee_name')} - Amount: @{outputs('Amount_text')} - Category: @{outputs('Category')}."
+                                    },
+                                    "Send_approval_request": {
+                                      "type": "OpenApiConnection",
+                                      "description": "main-35, sendmail-2: ask the approver by mail, before the decision is looked up",
+                                      "runAfter": {
+                                        "Request_text": [
+                                          "Succeeded"
+                                        ]
+                                      },
+                                      "inputs": {
+                                        "host": {
+                                          "connectionName": "outlook",
+                                          "operationId": "SendEmailV2",
+                                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                                        },
+                                        "parameters": {
+                                          "emailMessage/To": "@if(equals(toLower(outputs('Mail_redirect')), 'off'), outputs('Manager_email'), outputs('Mail_redirect'))",
+                                          "emailMessage/Subject": "Approval request: @{outputs('Decision_by')} - Claim @{outputs('Claim_id')} (@{outputs('Amount_text')})",
+                                          "emailMessage/Body": "@replace(replace(replace(replace(outputs('Request_text'), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), decodeUriComponent('%0A'), '<br>')",
+                                          "emailMessage/Importance": "Normal"
+                                        },
+                                        "retryPolicy": {
+                                          "type": "none"
+                                        },
+                                        "authentication": "@parameters('$authentication')"
+                                      }
+                                    },
+                                    "Read_decisions": {
+                                      "type": "OpenApiConnection",
+                                      "description": "main-36: decisions entered so far, without waiting",
+                                      "runAfter": {
+                                        "Send_approval_request": [
+                                          "Succeeded"
+                                        ]
+                                      },
+                                      "inputs": {
+                                        "host": {
+                                          "connectionName": "excel",
+                                          "operationId": "GetItems",
+                                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_excelonlinebusiness"
+                                        },
+                                        "parameters": {
+                                          "source": "@parameters('Expense Approval site (vexp_ExpenseApproval_SiteUrl)')",
+                                          "drive": "@parameters('Expense Approval library id (vexp_ExpenseApproval_ExcelDrive)')",
+                                          "file": "@concat(outputs('FullPath'), 'Data/Decisions.xlsx')",
+                                          "table": "tblDecisions"
+                                        },
+                                        "authentication": "@parameters('$authentication')"
+                                      },
+                                      "runtimeConfiguration": {
+                                        "paginationPolicy": {
+                                          "minimumItemCount": 5000
+                                        }
+                                      }
+                                    },
+                                    "Decision_rows": {
+                                      "type": "Query",
+                                      "description": "main-37: decisions for this claim",
+                                      "runAfter": {
+                                        "Read_decisions": [
+                                          "Succeeded"
+                                        ]
+                                      },
+                                      "inputs": {
+                                        "from": "@outputs('Read_decisions')?['body/value']",
+                                        "where": "@equals(trim(string(item()['Claim ID'])), outputs('Claim_id'))"
+                                      }
+                                    },
+                                    "Decision_value": {
+                                      "type": "Compose",
+                                      "description": "main-37: first decision in capitals, or NO_DECISION",
+                                      "runAfter": {
+                                        "Decision_rows": [
+                                          "Succeeded"
+                                        ]
+                                      },
+                                      "inputs": "@if(empty(body('Decision_rows')), 'NO_DECISION', toUpper(trim(string(first(body('Decision_rows'))?['Decision']))))"
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "Status": {
+                              "type": "Compose",
+                              "description": "main-20, main-25, main-38, main-40, main-44, main-47: Approved, Rejected or Pending Manager/Director approval",
+                              "runAfter": {
+                                "If_needs_approval": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "inputs": "@if(not(outputs('Needs_approval')), 'Approved', if(equals(outputs('Decision_value'), 'APPROVED'), 'Approved', if(equals(outputs('Decision_value'), 'REJECTED'), 'Rejected', concat('Pending ', outputs('Decision_by'), ' approval'))))"
+                            },
+                            "Reason": {
+                              "type": "Compose",
+                              "description": "main-23, main-41, main-45: who decided, or category and cost centre",
+                              "runAfter": {
+                                "Status": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "inputs": "@if(and(outputs('Needs_approval'), equals(outputs('Status'), 'Approved')), concat(outputs('Decision_by'), ' approved the claim'), if(and(outputs('Needs_approval'), equals(outputs('Status'), 'Rejected')), concat(outputs('Decision_by'), ' rejected the claim'), concat('Category: ', outputs('Category'), ' | Cost center: ', outputs('Cost_center'))))"
+                            },
+                            "If_final": {
+                              "type": "If",
+                              "description": "main-48: only an approved or rejected claim is mailed and reported",
+                              "runAfter": {
+                                "Reason": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "expression": {
+                                "or": [
+                                  {
+                                    "equals": [
+                                      "@outputs('Status')",
+                                      "Approved"
+                                    ]
+                                  },
+                                  {
+                                    "equals": [
+                                      "@outputs('Status')",
+                                      "Rejected"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "actions": {
+                                "Final": {
+                                  "type": "Scope",
+                                  "description": "added: so that an error in it can be read",
+                                  "runAfter": {},
+                                  "actions": {
+                                    "Decision_text": {
+                                      "type": "Compose",
+                                      "description": "main-50: text of the decision mail",
+                                      "runAfter": {},
+                                      "inputs": "Your expense claim @{outputs('Claim_id')} (@{outputs('Amount_text')}) status: @{outputs('Status')}. Reason: @{outputs('Reason')}"
+                                    },
+                                    "Send_decision": {
+                                      "type": "OpenApiConnection",
+                                      "description": "main-50, sendmail-2: mail the decision to the employee, before the report row",
+                                      "runAfter": {
+                                        "Decision_text": [
+                                          "Succeeded"
+                                        ]
+                                      },
+                                      "inputs": {
+                                        "host": {
+                                          "connectionName": "outlook",
+                                          "operationId": "SendEmailV2",
+                                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_office365"
+                                        },
+                                        "parameters": {
+                                          "emailMessage/To": "@if(equals(toLower(outputs('Mail_redirect')), 'off'), outputs('Employee_email'), outputs('Mail_redirect'))",
+                                          "emailMessage/Subject": "Claim @{outputs('Claim_id')} - @{outputs('Status')}",
+                                          "emailMessage/Body": "@replace(replace(replace(replace(outputs('Decision_text'), '&', '&amp;'), '<', '&lt;'), '>', '&gt;'), decodeUriComponent('%0A'), '<br>')",
+                                          "emailMessage/Importance": "Normal"
+                                        },
+                                        "retryPolicy": {
+                                          "type": "none"
+                                        },
+                                        "authentication": "@parameters('$authentication')"
+                                      }
+                                    },
+                                    "Add_report_row": {
+                                      "type": "OpenApiConnection",
+                                      "description": "main-51, main-52, appendreport-2, appendreport-3, appendreport-4, appendreport-5: one row, each value under its column",
+                                      "runAfter": {
+                                        "Send_decision": [
+                                          "Succeeded"
+                                        ]
+                                      },
+                                      "inputs": {
+                                        "host": {
+                                          "connectionName": "excel",
+                                          "operationId": "AddRowV2",
+                                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_excelonlinebusiness"
+                                        },
+                                        "parameters": {
+                                          "source": "@parameters('Expense Approval site (vexp_ExpenseApproval_SiteUrl)')",
+                                          "drive": "@parameters('Expense Approval library id (vexp_ExpenseApproval_ExcelDrive)')",
+                                          "file": "@concat(outputs('FullPath'), 'Reports/ExpenseReport.xlsx')",
+                                          "table": "tblReport",
+                                          "item/Claim ID": "@outputs('Claim_id')",
+                                          "item/Employee Name": "@outputs('Employee_name')",
+                                          "item/Amount": "@outputs('Amount_text')",
+                                          "item/Category": "@outputs('Category')",
+                                          "item/Status": "@outputs('Status')",
+                                          "item/Decision By": "@outputs('Decision_by')",
+                                          "item/Reason": "@outputs('Reason')"
+                                        },
+                                        "retryPolicy": {
+                                          "type": "none"
+                                        },
+                                        "authentication": "@parameters('$authentication')"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            "Log_claim": {
+                              "type": "Compose",
+                              "description": "main-53: outcome of the claim",
+                              "runAfter": {
+                                "If_final": [
+                                  "Succeeded"
+                                ]
+                              },
+                              "inputs": "Claim @{outputs('Claim_id')} [@{outputs('Employee_name')}] Status: @{outputs('Status')} | By: @{outputs('Decision_by')}"
+                            }
+                          }
+                        },
+                        "Stop_the_rest": {
+                          "type": "SetVariable",
+                          "description": "added: the first error ends the run, as in the source",
+                          "runAfter": {
+                            "Claim": [
+                              "Failed",
+                              "TimedOut"
+                            ]
+                          },
+                          "inputs": {
+                            "name": "stopped",
+                            "value": true
+                          }
+                        },
+                        "Failed_in_claim": {
+                          "type": "Query",
+                          "description": "added: what failed in the claim",
+                          "runAfter": {
+                            "Stop_the_rest": [
+                              "Succeeded"
+                            ]
+                          },
+                          "inputs": {
+                            "from": "@result('Claim')",
+                            "where": "@equals(item()?['status'], 'Failed')"
+                          }
+                        },
+                        "By_failed_part": {
+                          "type": "Switch",
+                          "description": "added: read the error where it happened",
+                          "runAfter": {
+                            "Failed_in_claim": [
+                              "Succeeded"
+                            ]
+                          },
+                          "expression": "@coalesce(first(body('Failed_in_claim'))?['name'], '')",
+                          "cases": {
+                            "Approval_part": {
+                              "case": "If_needs_approval",
+                              "actions": {
+                                "Failed_in_approval": {
+                                  "type": "Query",
+                                  "description": "added: what failed while asking and looking up",
+                                  "runAfter": {},
+                                  "inputs": {
+                                    "from": "@result('Approval')",
+                                    "where": "@equals(item()?['status'], 'Failed')"
+                                  }
+                                },
+                                "Error_of_approval": {
+                                  "type": "SetVariable",
+                                  "description": "added: its message",
+                                  "runAfter": {
+                                    "Failed_in_approval": [
+                                      "Succeeded"
+                                    ]
+                                  },
+                                  "inputs": {
+                                    "name": "errorText",
+                                    "value": "Claim @{outputs('Claim_id')}, @{first(body('Failed_in_approval'))?['name']}: @{coalesce(first(body('Failed_in_approval'))?['error']?['message'], string(first(body('Failed_in_approval'))?['outputs']?['body']))}"
+                                  }
+                                }
+                              }
+                            },
+                            "Final_part": {
+                              "case": "If_final",
+                              "actions": {
+                                "Failed_in_final": {
+                                  "type": "Query",
+                                  "description": "added: what failed while mailing and reporting",
+                                  "runAfter": {},
+                                  "inputs": {
+                                    "from": "@result('Final')",
+                                    "where": "@equals(item()?['status'], 'Failed')"
+                                  }
+                                },
+                                "Error_of_final": {
+                                  "type": "SetVariable",
+                                  "description": "added: its message",
+                                  "runAfter": {
+                                    "Failed_in_final": [
+                                      "Succeeded"
+                                    ]
+                                  },
+                                  "inputs": {
+                                    "name": "errorText",
+                                    "value": "Claim @{outputs('Claim_id')}, @{first(body('Failed_in_final'))?['name']}: @{coalesce(first(body('Failed_in_final'))?['error']?['message'], string(first(body('Failed_in_final'))?['outputs']?['body']))}"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "default": {
+                            "actions": {
+                              "Error_of_claim": {
+                                "type": "SetVariable",
+                                "description": "added: message of a value that could not be read",
+                                "runAfter": {},
+                                "inputs": {
+                                  "name": "errorText",
+                                  "value": "Claim @{outputs('Claim_id')}, @{first(body('Failed_in_claim'))?['name']}: @{first(body('Failed_in_claim'))?['error']?['message']}"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "else": {
+                        "actions": {
+                          "Log_skipped": {
+                            "type": "Compose",
+                            "description": "main-55: the claim was handled earlier",
+                            "runAfter": {},
+                            "inputs": "Claim @{outputs('Claim_id')} already processed earlier - mails NOT resent."
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "If_a_claim_failed": {
+              "type": "If",
+              "description": "added: end the run as failed when a claim failed",
+              "runAfter": {
+                "For_each_claim": [
+                  "Succeeded"
+                ]
+              },
+              "expression": {
+                "and": [
+                  {
+                    "equals": [
+                      "@variables('stopped')",
+                      true
+                    ]
+                  }
+                ]
+              },
+              "actions": {
+                "Report_claim_error": {
+                  "type": "Terminate",
+                  "description": "added: name the claim, the action and its error",
+                  "runAfter": {},
+                  "inputs": {
+                    "runStatus": "Failed",
+                    "runError": {
+                      "code": "ClaimFailed",
+                      "message": "@{variables('errorText')}"
+                    }
+                  }
+                }
+              }
+            },
+            "Log_finish": {
+              "type": "Compose",
+              "description": "main-56: all claims were handled, and where the report is",
+              "runAfter": {
+                "If_a_claim_failed": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": "ExpenseApproval finished. Report: @{outputs('FullPath')}Reports/ExpenseReport.xlsx"
+            }
+          }
+        },
+        "Failed_actions": {
+          "type": "Query",
+          "description": "added: actions that failed in Main; a missing report is no error",
+          "runAfter": {
+            "Main": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "inputs": {
+            "from": "@result('Main')",
+            "where": "@and(equals(item()?['status'], 'Failed'), not(equals(item()?['name'], 'Look_for_report')))"
+          }
+        },
+        "Report_error": {
+          "type": "Terminate",
+          "description": "added: end the run with name and message of the error",
+          "runAfter": {
+            "Failed_actions": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "runStatus": "Failed",
+            "runError": {
+              "code": "@{first(body('Failed_actions'))?['name']}",
+              "message": "@{coalesce(first(body('Failed_actions'))?['error']?['message'], string(first(body('Failed_actions'))))}"
+            }
+          }
+        }
+      }
+    }
+  },
+  "schemaVersion": "1.0.0.0"
+}

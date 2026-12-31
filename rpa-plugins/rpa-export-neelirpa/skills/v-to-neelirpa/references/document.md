@@ -61,6 +61,7 @@ Write ids one by one, separated by commas; no ranges.
 | `exceptions` | Decide `onError`, `try` handling and what is logged; see steps.md | not run |
 | `scope` | `out` is not built. `manual` work before or after the run goes into the export report under what to do | not run |
 | `run` | `volume` and `deadline`: choose the design and check time limits. `needsDesktop` `true`: a desktop or headed browser segment and an unlocked session. `attended`: ask who starts it. `background` `true`: headless browser. `longRunning`: see the time limits in design.md | not run |
+| `run`, items and errors | `maxItems`: compare with the loop limits. `onItemError`: `continue` is `onError: continue` of the loop, `stop` is `stop`. `overlap` `false`: the schedule must not start a second run; say how. `culture`, `timeZone`: use them and do not ask again | not run |
 | `requirements` | Each becomes a "before it runs" line of the report (program installed, file closed, regional setting). "Close program X first" may be a step (`app.close`, `app.kill`) | verified |
 | `triggers` | `schedule`: an Orchestrator schedule, written as a request body and not sent (`tracto-desktop-rpa`, `references/scheduling.md`; ask the time zone). `manual`: none. `api`: the caller posts a job. `queue`, `mail`, `file`: nothing starts a run from an event; a schedule that polls, or see the `tracto-solution-design` skill | not run |
 | `inputs` | Script `params` with their `default`; read as `${param.<name>}`. A `sensitive` input is a group variable, never a param | not run |

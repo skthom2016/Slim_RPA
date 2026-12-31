@@ -1,0 +1,13 @@
+<environmentvariabledefinition schemaname="vexp_ExpenseApproval_LibraryFolder">
+  <description default="Name of the same library as it stands in its address, such as Shared Documents, without slashes">
+    <label description="Name of the same library as it stands in its address, such as Shared Documents, without slashes" languagecode="1033" />
+  </description>
+  <displayname default="Expense Approval library folder">
+    <label description="Expense Approval library folder" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

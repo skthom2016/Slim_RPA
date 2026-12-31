@@ -1,0 +1,13 @@
+<environmentvariabledefinition schemaname="vexp_ExpenseApproval_ExcelDrive">
+  <description default="Id of the document library for the Excel actions, copied from the code view of an Excel action">
+    <label description="Id of the document library for the Excel actions, copied from the code view of an Excel action" languagecode="1033" />
+  </description>
+  <displayname default="Expense Approval library id">
+    <label description="Expense Approval library id" languagecode="1033" />
+  </displayname>
+  <introducedversion>1.0.0.0</introducedversion>
+  <iscustomizable>1</iscustomizable>
+  <isrequired>0</isrequired>
+  <secretstore>0</secretstore>
+  <type>100000000</type>
+</environmentvariabledefinition>

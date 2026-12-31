@@ -1,0 +1,206 @@
+# added: start values, so that every variable and output has one
+SET Result TO $'''not finished'''
+SET Failed TO False
+SET IsExcelOpen TO False
+SET IsBrowserOpen TO False
+SET OnboardedCount TO 0
+SET SkippedCount TO 0
+SET confirmationText TO $''''''
+# added: all work, so that the clean-up also runs after an error
+BLOCK Main
+ON BLOCK ERROR all
+    SET Failed TO True
+END
+    CALL DoWork
+END
+# added: read the error, clean up, end as failed
+IF Failed = True THEN
+    ERROR => LastError Reset: True
+    SET Result TO $'''ERROR: %LastError%'''
+    CALL CleanUp
+    FlowControl.ThrowCustomError CustomErrorCode: $'''FlowFailed''' CustomErrorMessage: Result
+END
+# added: clean up after success
+CALL CleanUp
+FUNCTION DoWork GLOBAL
+    # added: stop with a clear message when an input is missing
+    IF IsEmpty(RootFolder) THEN
+        FlowControl.ThrowCustomError CustomErrorCode: $'''SystemError''' CustomErrorMessage: $'''The input RootFolder is empty.'''
+    END
+    IF IsEmpty(PasswordPrefix) THEN
+        FlowControl.ThrowCustomError CustomErrorCode: $'''SystemError''' CustomErrorMessage: $'''The input PasswordPrefix is empty.'''
+    END
+    # main-2: the root folder with a backslash at the end
+    IF EndsWith(RootFolder, $'''\\''', False) THEN
+        SET FullPath TO RootFolder
+    ELSE
+        SET FullPath TO $'''%RootFolder%\\'''
+    END
+    # main-3: log the start
+    SET LogMessage TO $'''EmployeeOnboarding started. Reading employee list...'''
+    CALL WriteLog
+    # main-5: read the employee list, first row as column names
+    Excel.LaunchExcel.LaunchAndOpen Path: $'''%FullPath%Data\\Employees.xlsx''' Visible: False ReadOnly: True UseMachineLocale: False LoadAddInsAndMacros: False Instance=> Workbook
+    SET IsExcelOpen TO True
+    Excel.SetActiveWorksheet.ActivateWorksheetByName Instance: Workbook Name: $'''Sheet1'''
+    Excel.ReadFromExcel.ReadAllCells Instance: Workbook GetCellContentsMode: Excel.GetCellContentsMode.PlainText FirstLineIsHeader: True RangeValue=> empDT
+    Excel.CloseExcel.Close Instance: Workbook
+    SET IsExcelOpen TO False
+    # main-6: each employee in the order of the sheet
+    LOOP FOREACH row IN empDT
+        CALL HandleEmployee
+    END
+    # main-25: log the end and the place of the report
+    SET LogMessage TO $'''EmployeeOnboarding finished. Report: %FullPath%Reports\\OnboardingReport.xlsx'''
+    CALL WriteLog
+    # added: result of the flow
+    SET Result TO $'''OK: %OnboardedCount% onboarded, %SkippedCount% skipped'''
+END FUNCTION
+FUNCTION HandleEmployee GLOBAL
+    # main-8: name without spaces at the ends
+    Text.Trim Text: $'''%row['Employee Name']%''' TrimOption: Text.TrimOption.Both TrimmedText=> empName
+    # main-9: id without spaces at the ends
+    Text.Trim Text: $'''%row['Employee ID']%''' TrimOption: Text.TrimOption.Both TrimmedText=> empId
+    # main-10: department without spaces at the ends
+    Text.Trim Text: $'''%row['Department']%''' TrimOption: Text.TrimOption.Both TrimmedText=> dept
+    # main-11: company email from the name
+    Text.Replace.ReplaceText Text: empName TextToFind: $''' ''' IgnoreCase: False ReplaceWith: $'''.''' ActivateEscapeSequences: False ComparisonType: Text.TextComparisonType.Ordinal Result=> NameWithDots
+    Text.ChangeCase Text: NameWithDots NewCase: Text.CaseOption.LowerCase Result=> NameWithDots
+    SET empEmail TO $'''%NameWithDots%@globalcorp.com'''
+    # main-12: temporary password from the fixed prefix and the id
+    SET empPassword TO PasswordPrefix + empId
+    # main-13: log the employee, before it is known whether the employee is skipped
+    SET LogMessage TO $'''Onboarding: %empName% (%empId%) - %dept%'''
+    CALL WriteLog
+    # main-14: only when the employee has no folder yet
+    Text.Replace.ReplaceText Text: empName TextToFind: $''' ''' IgnoreCase: False ReplaceWith: $'''_''' ActivateEscapeSequences: False ComparisonType: Text.TextComparisonType.Ordinal Result=> NameWithUnderscores
+    SET EmployeeFolderName TO $'''%empId%_%NameWithUnderscores%'''
+    SET EmployeeFolderPath TO $'''%FullPath%Data\\Onboarded\\%EmployeeFolderName%'''
+    IF (Folder.IfFolderExists.DoesNotExist Path: EmployeeFolderPath) THEN
+        # main-16: the employee's folder, with its parent folder when that is missing
+        IF (Folder.IfFolderExists.DoesNotExist Path: $'''%FullPath%Data\\Onboarded''') THEN
+            Folder.Create FolderPath: $'''%FullPath%Data''' FolderName: $'''Onboarded''' Folder=> CreatedFolder
+        END
+        Folder.Create FolderPath: $'''%FullPath%Data\\Onboarded''' FolderName: EmployeeFolderName Folder=> CreatedFolder
+        # main-17: subfolder for documents
+        Folder.Create FolderPath: EmployeeFolderPath FolderName: $'''Documents''' Folder=> CreatedFolder
+        # main-18: subfolder for payroll papers
+        Folder.Create FolderPath: EmployeeFolderPath FolderName: $'''Payroll''' Folder=> CreatedFolder
+        # main-19: register the employee in the HR portal; the page address uses forward slashes and %20 for a space
+        Text.Replace.ReplaceText Text: FullPath TextToFind: $'''\\''' IgnoreCase: False ReplaceWith: $'''/''' ActivateEscapeSequences: False ComparisonType: Text.TextComparisonType.Ordinal Result=> UrlPath
+        Text.Replace.ReplaceText Text: UrlPath TextToFind: $''' ''' IgnoreCase: False ReplaceWith: $'''%%20''' ActivateEscapeSequences: False ComparisonType: Text.TextComparisonType.Ordinal Result=> UrlPath
+        SET in_PortalUrl TO $'''file:///%UrlPath%portal/HRPortal.html'''
+        CALL OnboardEmployee
+        # main-20: the status is always the same text; the other values of the row are in their variables
+        SET ReportStatus TO $'''Onboarded'''
+        # main-21: add the employee to the report
+        CALL AppendChecklist
+        # main-22: log the end of the employee
+        SET LogMessage TO $'''Onboarded %empName% - portal says: %confirmationText%'''
+        CALL WriteLog
+        # added: count for the result
+        SET OnboardedCount TO OnboardedCount + 1
+    ELSE
+        # main-24: log that the employee is skipped
+        SET LogMessage TO $'''%empName% (%empId%) is already onboarded - skipping.'''
+        CALL WriteLog
+        # added: count for the result
+        SET SkippedCount TO SkippedCount + 1
+    END
+END FUNCTION
+FUNCTION OnboardEmployee GLOBAL
+    # onboard-2: open an empty form in an Edge window of its own
+    WebAutomation.LaunchEdge.LaunchEdge Url: in_PortalUrl WindowState: WebAutomation.BrowserWindowState.Maximized ClearCache: False ClearCookies: False WaitForPageToLoadTimeout: 60 Timeout: 60 PiPUserDataFolderMode: WebAutomation.PiPUserDataFolderModeEnum.AutomaticProfile TargetDesktop: $'''{\"DisplayName\":\"Local computer\",\"Route\":{\"ServerType\":\"Local\",\"ServerAddress\":\"\"},\"DesktopType\":\"local\"}''' BrowserInstance=> Browser
+    SET IsBrowserOpen TO True
+    # onboard-3: name
+    WAIT (WebAutomation.WaitForWebPageContent.WebPageToContainElement BrowserInstance: Browser Control: appmask['Web page HR Onboarding Portal']['Input Employee Full Name']) FOR 30
+    WebAutomation.PopulateTextField.PopulateTextField BrowserInstance: Browser Control: appmask['Web page HR Onboarding Portal']['Input Employee Full Name'] Text: empName Mode: WebAutomation.PopulateTextMode.Replace EmulateTyping: True UnfocusAfterPopulate: True WaitForPageToLoadTimeout: 30
+    # onboard-4: employee id
+    WebAutomation.PopulateTextField.PopulateTextField BrowserInstance: Browser Control: appmask['Web page HR Onboarding Portal']['Input Employee ID'] Text: empId Mode: WebAutomation.PopulateTextMode.Replace EmulateTyping: True UnfocusAfterPopulate: True WaitForPageToLoadTimeout: 30
+    # onboard-5: department
+    WebAutomation.SetDropDownListValue.SetDropDownListValueByName BrowserInstance: Browser Control: appmask['Web page HR Onboarding Portal']['Select Department'] OptionNames: dept UseRegularExpression: False WaitForPageToLoadTimeout: 30
+    # onboard-6: company email
+    WebAutomation.PopulateTextField.PopulateTextField BrowserInstance: Browser Control: appmask['Web page HR Onboarding Portal']['Input Company Email'] Text: empEmail Mode: WebAutomation.PopulateTextMode.Replace EmulateTyping: True UnfocusAfterPopulate: True WaitForPageToLoadTimeout: 30
+    # onboard-7: temporary password
+    WebAutomation.PopulateTextField.PopulateTextField BrowserInstance: Browser Control: appmask['Web page HR Onboarding Portal']['Input Temporary Password'] Text: empPassword Mode: WebAutomation.PopulateTextMode.Replace EmulateTyping: True UnfocusAfterPopulate: True WaitForPageToLoadTimeout: 30
+    # onboard-8: tick Laptop
+    WebAutomation.SetCheckboxState.SetCheckboxState BrowserInstance: Browser Control: appmask['Web page HR Onboarding Portal']['Checkbox Laptop'] State: WebAutomation.CheckboxState.Checked WaitForPageToLoadTimeout: 30
+    # onboard-9: tick Access Card
+    WebAutomation.SetCheckboxState.SetCheckboxState BrowserInstance: Browser Control: appmask['Web page HR Onboarding Portal']['Checkbox Access Card'] State: WebAutomation.CheckboxState.Checked WaitForPageToLoadTimeout: 30
+    # onboard-10: submit the form
+    WebAutomation.PressButton.PressButton BrowserInstance: Browser Control: appmask['Web page HR Onboarding Portal']['Button Submit Onboarding'] WaitForPageToLoadTimeout: 30
+    # onboard-11, onboard-13: read the portal's message, up to 30 tries while it is empty; it goes on unchecked
+    SET confirmationText TO $''''''
+    LOOP Attempt FROM 1 TO 30 STEP 1
+        WebAutomation.GetDetailsOfElement BrowserInstance: Browser Control: appmask['Web page HR Onboarding Portal']['Message panel'] AttributeName: $'''Own Text''' AttributeValue=> confirmationText
+        IF IsNotEmpty(confirmationText) THEN
+            EXIT LOOP
+        END
+        WAIT 1
+    END
+    # onboard-12: log the portal's message
+    SET LogMessage TO $'''Portal confirmation: %confirmationText%'''
+    CALL WriteLog
+    # onboard-14: close only the window this flow opened
+    WebAutomation.CloseWebBrowser BrowserInstance: Browser
+    SET IsBrowserOpen TO False
+END FUNCTION
+FUNCTION AppendChecklist GLOBAL
+    # append-2: open the report and find its columns; the rows already there are not read
+    Excel.LaunchExcel.LaunchAndOpen Path: $'''%FullPath%Reports\\OnboardingReport.xlsx''' Visible: False ReadOnly: False UseMachineLocale: False LoadAddInsAndMacros: False Instance=> Workbook
+    SET IsExcelOpen TO True
+    Excel.SetActiveWorksheet.ActivateWorksheetByName Instance: Workbook Name: $'''Sheet1'''
+    Excel.GetFirstFreeColumnRow Instance: Workbook FirstFreeColumn=> FirstFreeColumn FirstFreeRow=> FirstFreeRow
+    # append-3, append-4, append-5: write each value under the column of the same name in the first free row
+    LOOP ColumnNumber FROM 1 TO FirstFreeColumn - 1 STEP 1
+        Excel.ReadFromExcel.ReadCell Instance: Workbook StartColumn: ColumnNumber StartRow: 1 GetCellContentsMode: Excel.GetCellContentsMode.PlainText CellValue=> ColumnName
+        SWITCH ColumnName
+            CASE = $'''Employee Name'''
+                SET CellValue TO empName
+            CASE = $'''Employee ID'''
+                SET CellValue TO empId
+            CASE = $'''Department'''
+                SET CellValue TO dept
+            CASE = $'''Company Email'''
+                SET CellValue TO empEmail
+            CASE = $'''Temp Password'''
+                SET CellValue TO empPassword
+            CASE = $'''Portal Confirmation'''
+                SET CellValue TO confirmationText
+            CASE = $'''Status'''
+                SET CellValue TO ReportStatus
+            DEFAULT
+                SET CellValue TO $''''''
+        END
+        # added: an apostrophe in front keeps the value a text in Excel; an empty value leaves the cell empty
+        IF IsNotEmpty(CellValue) THEN
+            SET CellValue TO $'''\'%CellValue%'''
+            # append-5: write the cell
+            Excel.WriteToExcel.WriteCell Instance: Workbook Value: CellValue Column: ColumnNumber Row: FirstFreeRow
+        END
+    END
+    # append-5: save the report
+    Excel.CloseExcel.CloseAndSave Instance: Workbook
+    SET IsExcelOpen TO False
+END FUNCTION
+FUNCTION WriteLog GLOBAL
+    # added: one line with the time in the log file of the root folder
+    DateTime.GetCurrentDateTime.Local DateTimeFormat: DateTime.DateTimeFormat.DateAndTime CurrentDateTime=> LogTime
+    Text.ConvertDateTimeToText.FromCustomDateTime DateTime: LogTime CustomFormat: $'''yyyy-MM-dd HH:mm:ss''' Result=> LogTimeText
+    File.WriteText File: $'''%FullPath%EmployeeOnboarding.log''' TextToWrite: $'''%LogTimeText% %LogMessage%''' AppendNewLine: True IfFileExists: File.IfFileExists.Append Encoding: File.FileEncoding.UTF8
+END FUNCTION
+FUNCTION CleanUp GLOBAL
+    # added: close what the flow opened and an error left open, without saving
+    IF IsExcelOpen = True THEN
+        Excel.CloseExcel.Close Instance: Workbook
+        ON ERROR
+        END
+        SET IsExcelOpen TO False
+    END
+    IF IsBrowserOpen = True THEN
+        WebAutomation.CloseWebBrowser BrowserInstance: Browser
+        ON ERROR
+        END
+        SET IsBrowserOpen TO False
+    END
+END FUNCTION
