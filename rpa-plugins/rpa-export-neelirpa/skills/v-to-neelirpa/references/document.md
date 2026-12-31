@@ -41,7 +41,7 @@ A step that V does not have starts with `added:`:
 | Several NeeliRPA steps build one V step | Each carries the id | verified |
 | A part of V without an id (an `elseIf`, a case) | Use the id of the step that holds it | verified |
 | `elseif` | Carries the id of its `if` | verified |
-| `else`, `endif`, `endwhile` | Need no description and never count as building a V step | verified |
+| `else`, `endif`, `endwhile` | Need a description like every step, for example `added: end of the loop`; never count as building a V step | verified |
 | A V step removed by `agreed.remove` | No step; list it in the export report with the reason | not run |
 | A `forEach` built as `loops` | Its id stands on the step that works out the item of the pass | verified |
 

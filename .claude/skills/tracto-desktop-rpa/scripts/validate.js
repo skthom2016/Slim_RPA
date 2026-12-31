@@ -160,6 +160,7 @@ function validateSegmented(doc, report) {
     if (doc.params === null || typeof doc.params !== 'object' || Array.isArray(doc.params)) report.error('"params" must be an object of name: value pairs');
     else for (const [k, v] of Object.entries(doc.params)) {
       declared.add(k);
+      if (k.trim() === '') report.error('a parameter name is empty (the Designer rejects the script, VAL-025)');
       if (v !== null && !['string', 'number', 'boolean'].includes(typeof v))
         report.error(`params.${k} must be a string, number, boolean or null, got ${Array.isArray(v) ? 'array' : typeof v}`);
     }
@@ -466,6 +467,8 @@ function checkSteps(steps, ctx) {
     if (step === null || typeof step !== 'object' || Array.isArray(step)) { report.error(`${where}: must be an object`); return; }
     if (step.stepNumber !== i + 1) report.error(`${where}: stepNumber is ${JSON.stringify(step.stepNumber)}, expected ${i + 1} (1-based, in order, no gaps${ctx.segmented ? ', restarting at 1 in every segment' : ''})`);
     for (const k of Object.keys(step)) if (!STEP_FIELDS.includes(k)) report.error(`${where}: unknown field "${k}"`);
+    if (typeof step.description !== 'string' || step.description.trim() === '')
+      report.error(`${where}: "description" is required on every step, also on else, endif, finally and endwhile (the Designer rejects the script, VAL-011)`);
     if (typeof step.action !== 'string' || step.action === '') { report.error(`${where}: "action" is required`); return; }
     if (MARKERS.includes(step.action.toLowerCase())) checkMarker(step, where, ctx);
     else if (ctx.runtime === 'desktop') checkDesktopStep(step, where, ctx);
@@ -512,7 +515,7 @@ function checkDesktopStep(step, where, ctx) {
     if (k === 'coordinates' && !/^\d+,\d+$/.test(v)) report.error(`${where}: "coordinates" must be "x,y", got "${v}"`);
     if (k === 'offset' && !/^-?\d+,-?\d+$/.test(v)) report.error(`${where}: "offset" must be "x,y", got "${v}"`);
   }
-  if (step.action === 'delay' && /^\d+$/.test(p.ms || '') && Number(p.ms) > 30000) report.warn(`${where}: delay is capped at 30000 ms`);
+  if (step.action === 'delay' && /^\d+$/.test(p.ms || '') && Number(p.ms) > 30000) report.error(`${where}: a desktop delay cannot be longer than 30000 ms (the Designer rejects the script, VAL-040)`);
   // Backslashes lost when the file was written through a shell (C:\data\new.txt becomes "C:data" + newline + "ew.txt").
   for (const [k, v] of Object.entries(p)) {
     if (typeof v !== 'string') continue;

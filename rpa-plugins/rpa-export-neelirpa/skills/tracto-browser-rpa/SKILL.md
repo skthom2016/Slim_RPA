@@ -114,8 +114,9 @@ Choosing the design, or a task that needs something no action or service does: t
   **`mode`** (`headed` or `headless`, overriding the host's own setting) and **`profile`**
   (a signed-in browser folder; see `references/credentials.md`). Neither is valid on a desktop
   segment.
-- Each step has `stepNumber` (restarting at 1 in every segment), `action`, `parameters`, and
-  optionally `description`. A `condition` field is accepted and ignored.
+- Each step has `stepNumber` (restarting at 1 in every segment), `action`, `parameters` and
+  `description`. **Every step needs a description**, also `else`, `endif`, `finally` and
+  `endwhile`: the Designer rejects a script without one. A `condition` field is accepted and ignored.
 - **Every parameter value is a string**, including numbers: `"ms": "800"`, `"limit": "5"`.
 - Save the file as `<id>_<version>.json`. Do not write a `{"schemaVersion","script"}` envelope;
   publishing adds it.

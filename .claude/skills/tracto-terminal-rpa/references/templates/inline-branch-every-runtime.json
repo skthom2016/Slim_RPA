@@ -34,6 +34,7 @@
         {
           "stepNumber": 3,
           "action": "shell.run",
+          "description": "Record the branch: folder-there",
           "parameters": {
             "command": "Write-Output folder-there",
             "storeAs": "terminalBranch"
@@ -52,6 +53,7 @@
         {
           "stepNumber": 5,
           "action": "shell.run",
+          "description": "Record the branch: folder-missing",
           "parameters": {
             "command": "Write-Output folder-missing",
             "storeAs": "terminalBranch"
@@ -59,11 +61,13 @@
         },
         {
           "stepNumber": 6,
-          "action": "else"
+          "action": "else",
+          "description": "Otherwise"
         },
         {
           "stepNumber": 7,
           "action": "shell.run",
+          "description": "Record the branch: unexpected",
           "parameters": {
             "command": "Write-Output unexpected",
             "storeAs": "terminalBranch"
@@ -71,7 +75,8 @@
         },
         {
           "stepNumber": 8,
-          "action": "endif"
+          "action": "endif",
+          "description": "End of the condition"
         }
       ]
     },
@@ -83,6 +88,7 @@
         {
           "stepNumber": 1,
           "action": "navigate",
+          "description": "Open the page",
           "parameters": {
             "url": "https://example.com"
           }
@@ -119,6 +125,7 @@
         {
           "stepNumber": 5,
           "action": "getText",
+          "description": "Read the cookie banner",
           "parameters": {
             "css": "#cookie-banner",
             "storeAs": "browserBranch"
@@ -140,6 +147,7 @@
         {
           "stepNumber": 7,
           "action": "getText",
+          "description": "Read the first paragraph",
           "parameters": {
             "css": "p >> nth=0",
             "storeAs": "browserBranch"
@@ -147,7 +155,8 @@
         },
         {
           "stepNumber": 8,
-          "action": "endif"
+          "action": "endif",
+          "description": "End of the condition"
         }
       ]
     },
@@ -173,6 +182,7 @@
         {
           "stepNumber": 2,
           "action": "file.exists",
+          "description": "Check that the file exists",
           "parameters": {
             "path": "C:\\Windows\\win.ini",
             "storeAs": "desktopLeadBranch"
@@ -192,6 +202,7 @@
         {
           "stepNumber": 4,
           "action": "file.exists",
+          "description": "Check that the file exists",
           "parameters": {
             "path": "C:\\Windows\\win.ini",
             "storeAs": "desktopDeveloperBranch"
@@ -199,11 +210,13 @@
         },
         {
           "stepNumber": 5,
-          "action": "else"
+          "action": "else",
+          "description": "Otherwise"
         },
         {
           "stepNumber": 6,
           "action": "file.exists",
+          "description": "Check that the file exists",
           "parameters": {
             "path": "C:\\Windows\\win.ini",
             "storeAs": "desktopOtherBranch"
@@ -211,7 +224,8 @@
         },
         {
           "stepNumber": 7,
-          "action": "endif"
+          "action": "endif",
+          "description": "End of the condition"
         }
       ]
     },
@@ -232,6 +246,7 @@
         {
           "stepNumber": 1,
           "action": "shell.run",
+          "description": "Record the branch: developer-segment",
           "parameters": {
             "command": "Write-Output developer-segment",
             "storeAs": "developerSegment"

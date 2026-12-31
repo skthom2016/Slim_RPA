@@ -273,7 +273,7 @@ function validate(file) {
       report.error('"params" must be an object of name/value pairs');
     } else {
       for (const [k, v] of Object.entries(doc.params)) {
-        if (k === '') report.error('a parameter name is empty');
+        if (k.trim() === '') report.error('a parameter name is empty (the Designer rejects the script, VAL-025)');
         if (typeof v !== 'string') report.error(`param "${k}" must be a string, got ${typeof v}`);
       }
     }
@@ -427,6 +427,8 @@ function checkSteps(steps, ctx) {
         (ctx.segmented ? ' (restarting at 1 in every segment)' : ''));
     for (const k of Object.keys(step))
       if (!STEP_FIELDS.includes(k)) report.error(`${where}: unknown field "${k}"`);
+    if (typeof step.description !== 'string' || step.description.trim() === '')
+      report.error(`${where}: "description" is required on every step, also on else, endif, finally and endwhile (the Designer rejects the script, VAL-011)`);
     if (typeof step.action !== 'string' || step.action === '') {
       report.error(`${where}: "action" is required`); return;
     }

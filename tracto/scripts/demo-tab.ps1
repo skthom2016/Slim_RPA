@@ -154,11 +154,11 @@ switch ($Name) {
         dotnet run
     }
     'terminal-runtime' {
-        $cmd = 'dotnet run --project terminal-runtime/src/Tracto.TerminalRuntime.Host'
+        $cmd = 'dotnet run --project terminal-runtime/src/Tracto.TerminalRuntime.Host -p:UseAppHost=false'
         Initialize-Tab $tracto $cmd
         Wait-Orchestrator
         Show-Starting $cmd
-        dotnet run --project terminal-runtime/src/Tracto.TerminalRuntime.Host
+        dotnet run --project terminal-runtime/src/Tracto.TerminalRuntime.Host -p:UseAppHost=false
     }
     'designer' {
         $cmd = 'dotnet run --project designer/src/Tracto.Designer.App -p:Platform=x64'

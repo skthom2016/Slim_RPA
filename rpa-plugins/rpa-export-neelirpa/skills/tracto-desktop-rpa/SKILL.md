@@ -129,7 +129,8 @@ Choosing the design, or a task that needs something no action or service does: t
 - `id`: lowercase letters, digits and hyphens, not starting or ending with a hyphen.
   `version`: `1.0.0` style.
 - Each step has `stepNumber` (1, 2, 3, no gaps, **restarting at 1 in every segment**), `action`,
-  `parameters`, and optionally `description`. Any segment may branch with the marker steps
+  `parameters` and `description`. **Every step needs a description**, also `else`, `endif`,
+  `finally` and `endwhile`: the Designer rejects a script without one. Any segment may branch with the marker steps
   `if`, `elseif`, `else` and `endif`, and loop with `while`, `break`, `continue`, `finally` and
   `endwhile` (rule 1); there is no `retry`, `timeout` or `label` on a step. A `condition` field is accepted and **ignored** by every runtime; the Designer writes
   it, so leave it alone if it is there and never rely on it.

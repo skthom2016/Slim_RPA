@@ -233,11 +233,13 @@
         },
         {
           "stepNumber": 26,
-          "action": "endif"
+          "action": "endif",
+          "description": "End of the condition"
         },
         {
           "stepNumber": 27,
-          "action": "endwhile"
+          "action": "endwhile",
+          "description": "End of the loop: next pass"
         }
       ]
     }

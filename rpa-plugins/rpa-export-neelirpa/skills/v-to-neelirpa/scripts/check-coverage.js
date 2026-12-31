@@ -11,7 +11,7 @@
 //
 // The link: the description of a script step starts with the ids of the V steps it builds, comma
 // separated, then a colon ("main-2, main-3: log the start"), or it is "added: <text>" for a step
-// that no V step asks for. "else", "endif" and "endwhile" need no description and never count as
+// that no V step asks for. "else", "endif" and "endwhile" are not asked for a link to a V step and never count as
 // building a step.
 //
 // Each V step has to be one of:
