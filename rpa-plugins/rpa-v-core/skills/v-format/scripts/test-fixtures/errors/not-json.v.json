@@ -1,0 +1,5 @@
+{
+  "vVersion": "0.1",
+  "process": { "name": "Fixture" },
+  "features": ["a" "b"]
+}

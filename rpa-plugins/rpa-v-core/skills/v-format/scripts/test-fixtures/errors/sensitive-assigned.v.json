@@ -1,0 +1,37 @@
+{
+  "vVersion": "0.1",
+  "process": {
+    "name": "Fixture"
+  },
+  "flows": [
+    {
+      "id": "Main",
+      "entry": true,
+      "variables": [
+        {
+          "name": "pass",
+          "type": "text",
+          "sensitive": true
+        }
+      ],
+      "steps": [
+        {
+          "id": "s1",
+          "kind": "action",
+          "intent": "Does something.",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          },
+          "impl": {
+            "action": "var.set",
+            "args": {
+              "value": "made-up-secret"
+            },
+            "result": "pass"
+          }
+        }
+      ]
+    }
+  ]
+}

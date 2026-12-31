@@ -1,0 +1,36 @@
+{
+  "vVersion": "0.1",
+  "process": {
+    "name": "Fixture"
+  },
+  "questions": [
+    {
+      "id": "q1",
+      "kind": "gap",
+      "question": "Which limit?",
+      "status": "answered",
+      "answer": "5",
+      "confirmedBy": "process owner",
+      "dependsOn": [
+        "q7"
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "Main",
+      "entry": true,
+      "steps": [
+        {
+          "id": "s1",
+          "kind": "action",
+          "intent": "Does something.",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          }
+        }
+      ]
+    }
+  ]
+}

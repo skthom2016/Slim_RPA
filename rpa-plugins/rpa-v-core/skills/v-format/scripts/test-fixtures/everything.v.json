@@ -1,0 +1,860 @@
+{
+  "vVersion": "0.1",
+  "process": {
+    "name": "Everything",
+    "source": {
+      "tool": "uipath",
+      "language": "vbnet"
+    }
+  },
+  "futureSection": {
+    "ref": "not a reference",
+    "anything": [
+      1
+    ]
+  },
+  "sources": [
+    {
+      "id": "pkg",
+      "kind": "package"
+    },
+    {
+      "id": "pdd",
+      "kind": "pdd"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "kind": "gap",
+      "question": "Which limit?",
+      "status": "answered",
+      "answer": "5",
+      "confirmedBy": "process owner",
+      "about": [
+        "s2",
+        "r1",
+        "claims",
+        "limit",
+        "Portal-Login",
+        "portal",
+        "Main",
+        "n2"
+      ],
+      "found": [
+        {
+          "source": "pkg",
+          "says": "5"
+        },
+        {
+          "source": "pdd",
+          "says": "6"
+        }
+      ]
+    },
+    {
+      "id": "q2",
+      "kind": "gap",
+      "question": "Remind the approver?",
+      "status": "answered",
+      "answer": "No",
+      "confirmedBy": "process owner",
+      "dependsOn": [
+        "q1"
+      ],
+      "proposed": {
+        "id": "p1",
+        "kind": "if",
+        "intent": "Does something.",
+        "trace": {
+          "source": "pdd",
+          "section": "4"
+        },
+        "after": "s4",
+        "condition": {
+          "left": {
+            "ref": "row.Amount"
+          },
+          "op": "greaterThan",
+          "right": {
+            "ref": "limit"
+          }
+        },
+        "then": [
+          {
+            "id": "p2",
+            "kind": "action",
+            "intent": "Does something.",
+            "trace": {
+              "file": "Main.xaml",
+              "no": 2
+            },
+            "impl": {
+              "action": "var.set",
+              "args": {
+                "value": 1
+              },
+              "result": "reminder"
+            }
+          },
+          {
+            "id": "p3",
+            "kind": "action",
+            "intent": "Does something.",
+            "trace": {
+              "file": "Main.xaml",
+              "no": 2
+            },
+            "impl": {
+              "action": "run.log",
+              "args": {
+                "message": {
+                  "ref": "reminder"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "text": "Claims above the limit wait.",
+      "steps": [
+        "s2"
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "name": "runDate",
+      "type": "date"
+    }
+  ],
+  "settings": [
+    {
+      "name": "limit",
+      "value": 5
+    }
+  ],
+  "credentials": [
+    {
+      "name": "Portal-Login",
+      "kind": "account",
+      "usedFor": "The portal",
+      "from": "Credential store",
+      "trace": {
+        "source": "pdd",
+        "where": "page 2"
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "mail",
+      "connector": "outlook"
+    }
+  ],
+  "applications": [
+    {
+      "id": "portal",
+      "kind": "web"
+    }
+  ],
+  "files": [
+    {
+      "id": "claims",
+      "role": [
+        "input"
+      ],
+      "path": "Data/Claims.xlsx",
+      "columns": [
+        "Amount",
+        {
+          "name": "Employee Name"
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "Main",
+      "entry": true,
+      "type": "sequence",
+      "inputs": [
+        {
+          "name": "in_Path"
+        }
+      ],
+      "variables": [
+        {
+          "name": "table1",
+          "type": "table",
+          "columns": [
+            "Amount",
+            {
+              "name": "Employee Name"
+            }
+          ]
+        },
+        {
+          "name": "data",
+          "type": "dictionary",
+          "keys": [
+            "Id",
+            {
+              "name": "Pin",
+              "sensitive": true
+            }
+          ]
+        }
+      ],
+      "trace": {
+        "file": "Main.xaml",
+        "no": 1
+      },
+      "steps": [
+        {
+          "id": "s1",
+          "kind": "forEach",
+          "intent": "Does something.",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          },
+          "item": "row",
+          "in": {
+            "ref": "table1"
+          },
+          "steps": [
+            {
+              "id": "s2",
+              "kind": "if",
+              "intent": "Does something.",
+              "trace": {
+                "file": "Main.xaml",
+                "no": 2
+              },
+              "condition": {
+                "all": [
+                  {
+                    "left": {
+                      "ref": "row.Employee Name"
+                    },
+                    "op": "isNotEmpty"
+                  },
+                  {
+                    "any": [
+                      {
+                        "left": {
+                          "ref": "ROW.Amount"
+                        },
+                        "op": "lessOrEqual",
+                        "right": {
+                          "ref": "limit"
+                        }
+                      },
+                      {
+                        "expr": {
+                          "intent": "It is the last day"
+                        }
+                      },
+                      {
+                        "intent": "The claim is urgent"
+                      }
+                    ]
+                  }
+                ]
+              },
+              "then": [
+                {
+                  "id": "s3",
+                  "kind": "continue",
+                  "intent": "Does something.",
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 2
+                  }
+                }
+              ],
+              "elseIf": [
+                {
+                  "condition": {
+                    "left": {
+                      "ref": "runDate"
+                    },
+                    "op": "isEmpty"
+                  },
+                  "steps": [
+                    {
+                      "id": "s4",
+                      "kind": "break",
+                      "intent": "Does something.",
+                      "trace": {
+                        "file": "Main.xaml",
+                        "no": 2
+                      }
+                    }
+                  ],
+                  "agreed": {
+                    "questions": [
+                      "q1"
+                    ],
+                    "condition": {
+                      "left": {
+                        "ref": "row.Amount"
+                      },
+                      "op": "lessThan",
+                      "right": 9
+                    }
+                  }
+                }
+              ],
+              "else": [
+                {
+                  "id": "s5",
+                  "kind": "action",
+                  "intent": "Does something.",
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 2
+                  },
+                  "impl": {
+                    "action": "excel.readRange",
+                    "args": {
+                      "file": "claims",
+                      "path": {
+                        "ref": "in_Path"
+                      },
+                      "headers": true
+                    },
+                    "result": "sheet"
+                  }
+                },
+                {
+                  "id": "s6",
+                  "kind": "action",
+                  "intent": "Does something.",
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 2
+                  },
+                  "impl": {
+                    "action": "run.log",
+                    "args": {
+                      "message": {
+                        "ref": "sheet.Rows.Count"
+                      }
+                    }
+                  }
+                }
+              ],
+              "agreed": {
+                "questions": [
+                  "q1"
+                ],
+                "then": [
+                  {
+                    "id": "s3",
+                    "kind": "continue",
+                    "intent": "Does something.",
+                    "trace": {
+                      "file": "Main.xaml",
+                      "no": 2
+                    }
+                  },
+                  {
+                    "id": "s3b",
+                    "kind": "action",
+                    "intent": "Does something.",
+                    "trace": {
+                      "file": "Main.xaml",
+                      "no": 2
+                    },
+                    "impl": {
+                      "action": "run.log",
+                      "args": {
+                        "message": "done"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "s7",
+          "kind": "try",
+          "intent": "Does something.",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          },
+          "steps": [
+            {
+              "id": "s8",
+              "kind": "action",
+              "intent": "Does something.",
+              "trace": {
+                "file": "Main.xaml",
+                "no": 2
+              },
+              "impl": {
+                "action": "credential.get",
+                "args": {
+                  "credential": "Portal-Login"
+                },
+                "result": "login"
+              }
+            }
+          ],
+          "catch": [
+            {
+              "errorKind": "system",
+              "steps": [
+                {
+                  "id": "s9",
+                  "kind": "action",
+                  "intent": "Does something.",
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 2
+                  },
+                  "impl": {
+                    "action": "run.log",
+                    "args": {
+                      "message": {
+                        "ref": "exception.Message"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "finally": [
+            {
+              "id": "s10",
+              "kind": "action",
+              "intent": "Does something.",
+              "trace": {
+                "file": "Main.xaml",
+                "no": 2
+              },
+              "impl": {
+                "action": "run.log",
+                "args": {
+                  "message": "done"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "s11",
+          "kind": "switch",
+          "intent": "Does something.",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          },
+          "on": {
+            "ref": "data.Id"
+          },
+          "cases": [
+            {
+              "value": "A",
+              "steps": [
+                {
+                  "id": "s12",
+                  "kind": "action",
+                  "intent": "Does something.",
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 2
+                  },
+                  "impl": {
+                    "action": "run.log",
+                    "args": {
+                      "message": "done"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "value": "B",
+              "steps": []
+            }
+          ],
+          "default": [
+            {
+              "id": "s13",
+              "kind": "throw",
+              "intent": "Does something.",
+              "trace": {
+                "file": "Main.xaml",
+                "no": 2
+              },
+              "errorKind": "business",
+              "message": "No such id"
+            }
+          ]
+        },
+        {
+          "id": "s14",
+          "kind": "parallel",
+          "intent": "Does something.",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          },
+          "branches": [
+            [
+              {
+                "id": "s15",
+                "kind": "action",
+                "intent": "Does something.",
+                "trace": {
+                  "file": "Main.xaml",
+                  "no": 2
+                },
+                "impl": {
+                  "action": "run.log",
+                  "args": {
+                    "message": "done"
+                  }
+                }
+              }
+            ],
+            {
+              "intent": "Second branch",
+              "steps": [
+                {
+                  "id": "s16",
+                  "kind": "action",
+                  "intent": "Does something.",
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 2
+                  },
+                  "impl": {
+                    "action": "run.log",
+                    "args": {
+                      "message": {
+                        "expr": {
+                          "language": "vbnet",
+                          "text": "\"Pin of \" + data(\"Id\")"
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "s17",
+          "kind": "while",
+          "intent": "Does something.",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          },
+          "condition": {
+            "left": {
+              "ref": "data.Id"
+            },
+            "op": "notEquals",
+            "right": ""
+          },
+          "checkAfter": true,
+          "steps": [
+            {
+              "id": "s18",
+              "kind": "retry",
+              "intent": "Does something.",
+              "trace": {
+                "file": "Main.xaml",
+                "no": 2
+              },
+              "count": 3,
+              "waitMs": {
+                "ref": "limit"
+              },
+              "until": {
+                "intent": "The page is there"
+              },
+              "steps": [
+                {
+                  "id": "s19",
+                  "kind": "action",
+                  "intent": "Does something.",
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 2
+                  },
+                  "impl": {
+                    "action": "run.log",
+                    "args": {
+                      "message": "done"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "s20",
+          "kind": "call",
+          "intent": "Does something.",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          },
+          "flow": "Chart",
+          "args": {
+            "in_X": {
+              "ref": "in_Path"
+            }
+          },
+          "results": {
+            "out_Y": "answer"
+          }
+        },
+        {
+          "id": "s21",
+          "kind": "action",
+          "intent": "Does something.",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          },
+          "impl": {
+            "action": "run.log",
+            "args": {
+              "message": {
+                "ref": "answer"
+              }
+            }
+          }
+        },
+        {
+          "id": "s22",
+          "kind": "manual",
+          "intent": "Does something.",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          }
+        },
+        {
+          "id": "s23",
+          "kind": "code",
+          "intent": "Does something.",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          },
+          "language": "csharp",
+          "text": "var x = 1;"
+        },
+        {
+          "id": "s24",
+          "kind": "opaque",
+          "intent": "Does something.",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          },
+          "sourceText": "<ui:X/>",
+          "reason": "Not known."
+        },
+        {
+          "id": "s25",
+          "kind": "sequence",
+          "intent": "Does something.",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          },
+          "steps": [
+            {
+              "id": "s26",
+              "kind": "action",
+              "intent": "Does something.",
+              "trace": {
+                "file": "Main.xaml",
+                "no": 2
+              },
+              "impl": {
+                "action": "run.log",
+                "args": {
+                  "message": "done"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "s27",
+          "kind": "action",
+          "intent": "Does something.",
+          "agreed": {
+            "questions": [
+              "q1"
+            ],
+            "add": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "Chart",
+      "type": "flowchart",
+      "inputs": [
+        {
+          "name": "in_X"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out_Y"
+        }
+      ],
+      "nodes": [
+        {
+          "id": "n1",
+          "kind": "action",
+          "intent": "Does something.",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          },
+          "impl": {
+            "action": "var.set",
+            "args": {
+              "value": {
+                "ref": "in_X"
+              }
+            },
+            "result": "out_Y"
+          },
+          "transitions": [
+            {
+              "to": "n2",
+              "condition": {
+                "left": {
+                  "ref": "in_X"
+                },
+                "op": "isNotEmpty"
+              },
+              "trace": {
+                "file": "Main.xaml",
+                "no": 2
+              }
+            }
+          ]
+        },
+        {
+          "id": "n2",
+          "kind": "if",
+          "intent": "Does something.",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          },
+          "condition": {
+            "left": {
+              "ref": "out_Y"
+            },
+            "op": "equals",
+            "right": true
+          },
+          "transitions": []
+        }
+      ]
+    },
+    {
+      "id": "States",
+      "type": "stateMachine",
+      "variables": [
+        {
+          "name": "turn"
+        }
+      ],
+      "states": [
+        {
+          "id": "st1",
+          "intent": "Start",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          },
+          "entry": [
+            {
+              "id": "st1-a",
+              "kind": "action",
+              "intent": "Does something.",
+              "trace": {
+                "file": "Main.xaml",
+                "no": 2
+              },
+              "impl": {
+                "action": "var.set",
+                "args": {
+                  "value": 0
+                },
+                "result": "turn"
+              }
+            }
+          ],
+          "exit": [],
+          "transitions": [
+            {
+              "to": "st2",
+              "condition": {
+                "left": {
+                  "ref": "turn"
+                },
+                "op": "equals",
+                "right": 0
+              },
+              "steps": [
+                {
+                  "id": "tr1",
+                  "kind": "action",
+                  "intent": "Does something.",
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 2
+                  },
+                  "impl": {
+                    "action": "run.log",
+                    "args": {
+                      "message": "done"
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "st2",
+          "intent": "End",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          },
+          "final": true
+        }
+      ]
+    }
+  ]
+}

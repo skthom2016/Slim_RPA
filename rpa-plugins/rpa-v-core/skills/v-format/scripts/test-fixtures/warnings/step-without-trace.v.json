@@ -1,0 +1,19 @@
+{
+  "vVersion": "0.1",
+  "process": {
+    "name": "Fixture"
+  },
+  "flows": [
+    {
+      "id": "Main",
+      "entry": true,
+      "steps": [
+        {
+          "id": "s1",
+          "kind": "action",
+          "intent": "Does something."
+        }
+      ]
+    }
+  ]
+}

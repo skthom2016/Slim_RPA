@@ -1,0 +1,29 @@
+{
+  "vVersion": "0.1",
+  "process": {
+    "name": "Fixture"
+  },
+  "flows": [
+    {
+      "id": "Main",
+      "entry": true,
+      "steps": [
+        {
+          "id": "s1",
+          "kind": "if",
+          "intent": "Does something.",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          },
+          "condition": {
+            "intent": "It is large"
+          },
+          "then": {
+            "id": "s2"
+          }
+        }
+      ]
+    }
+  ]
+}

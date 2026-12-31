@@ -348,3 +348,28 @@ test('usage errors give exit code 2', () => {
   assert.strictEqual(run('--check', 'x.json').code, 2);
   assert.strictEqual(run('--nope', EXPENSE_PKG).code, 2);
 });
+
+test('--extract writes documents and data into a new folder, and nothing else', () => {
+  const p = zip('extract.nupkg', [
+    ['T.nuspec', '<package/>'], ['content/project.json', project('T')], ['content/Main.xaml', SMALL],
+    ['content/readme.md', 'hello'], ['content/Data/In%20put.xlsx', 'cells'], ['content/tool.exe', 'MZ'], ['content/run.ps1', 'x'],
+    ['../out.md', 'no'], ['content/a.txt:hidden.txt', 'no'], ['content/CON.txt', 'no'], ['content/readme.MD', 'other'],
+  ]);
+  const to = path.join(tmp, 'extracted');
+  const r = run('--extract', to, p);
+  assert.strictEqual(r.code, 0, r.err);
+  assert.deepStrictEqual(r.json.extracted.map((f) => f.file).sort(), ['content/Data/In put.xlsx', 'content/project.json', 'content/readme.md']);
+  assert.strictEqual(fs.readFileSync(path.join(to, 'content', 'readme.md'), 'utf8'), 'hello');
+  assert.strictEqual(fs.readFileSync(path.join(to, 'content', 'Data', 'In put.xlsx'), 'utf8'), 'cells');
+  assert.ok(!fs.existsSync(path.join(tmp, 'out.md')));
+  assert.deepStrictEqual(r.json.notExtracted.map((f) => f.file).sort(), ['../out.md', 'T.nuspec', 'content/CON.txt', 'content/a.txt:hidden.txt', 'content/readme.MD', 'content/run.ps1', 'content/tool.exe']);
+});
+
+test('--extract refuses a folder that holds files, the input itself and --check beside it', () => {
+  const full = path.join(tmp, 'full');
+  fs.mkdirSync(full); fs.writeFileSync(path.join(full, 'mine.txt'), 'keep');
+  assert.strictEqual(run('--extract', full, EXPENSE_PKG).code, 2);
+  assert.deepStrictEqual(fs.readdirSync(full), ['mine.txt']);
+  assert.strictEqual(run('--extract', path.join(full, 'sub'), full).code, 2);
+  assert.strictEqual(run('--extract', path.join(tmp, 'x'), '--check', 'a.json', EXPENSE_PKG).code, 2);
+});

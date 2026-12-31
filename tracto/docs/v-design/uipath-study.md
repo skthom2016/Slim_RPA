@@ -159,7 +159,7 @@ with item type `DataRow`.
 
 `designOptions.modernBehavior` in `project.json` says which generation a project uses. A project can mix both, and the field can be absent, so the generation is read from the activities themselves.
 
-Open Browser can stand alone with an empty body, followed by activities with full selectors. The element name in the `.xaml` can differ from the name in Studio: classic Get Text is `GetFullText`.
+Open Browser can stand alone with an empty body, followed by activities with full selectors. The element name in the `.xaml` can differ from the name in Studio: classic Get Text is `GetValue`, and `GetFullText` is Get Full Text.
 
 ### 7.2 Selectors
 

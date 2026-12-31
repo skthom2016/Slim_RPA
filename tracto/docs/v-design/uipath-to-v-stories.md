@@ -88,8 +88,8 @@ generated from the JSON for people to review; it is never edited by hand.
 |---|---|---|---|
 | 1. Understand the two bots | UV1 to UV4 | Completed | |
 | 2. The V document | UV5, UV6, UV16, UV17, UV18, UV7 | Completed | |
-| 3. The parts the skill needs | UV8 to UV10 | In progress | UV10 is done; UV8 and UV9 are running |
-| 4. The skill | UV11, UV12, UV19, UV20, UV13 | Not started | Waits for sprint 3 |
+| 3. The parts the skill needs | UV8 to UV10 | Completed | |
+| 4. The skill | UV11, UV12, UV19, UV20, UV13 | In progress | UV11 is written and not tested yet; UV19 is running |
 | 5. The plugin | UV14, UV15 | Not started | Waits for sprint 4 |
 
 ## Sprint board
@@ -106,12 +106,12 @@ generated from the JSON for people to review; it is never edited by hand.
 | UV17 | Sample documents for both bots | 2 | UV2, UV3, UV16 | Done |
 | UV18 | V documents from documents, by hand | 2 | UV6, UV17 | Done |
 | UV7 | V specification 0.1 | 2 | UV4, UV18 | Done |
-| UV8 | Schema and validator | 3 | UV7 | In progress |
-| UV9 | Activity reference: UiPath to V | 3 | UV7 | In progress |
+| UV8 | Schema and validator | 3 | UV7 | Done |
+| UV9 | Activity reference: UiPath to V | 3 | UV7 | Done |
 | UV10 | Project reader script | 3 | UV4 | Done |
-| UV11 | Skill: UiPath to V | 4 | UV8, UV9, UV10 | To do |
+| UV11 | Skill: UiPath to V | 4 | UV8, UV9, UV10 | In progress |
 | UV12 | Test the skill on both bots | 4 | UV11 | To do |
-| UV19 | Skill: documents, differences and questions | 4 | UV11 | To do |
+| UV19 | Skill: documents, differences and questions | 4 | UV7, UV8, UV16 | In progress |
 | UV20 | Test with documents | 4 | UV12, UV19 | To do |
 | UV13 | Test packages unlike the samples | 4 | UV12, UV20 | To do |
 | UV14 | Plugin | 5 | UV13 | To do |
@@ -345,7 +345,7 @@ the validator and the skill follow one definition.
 
 | Field | Value |
 |---|---|
-| Status | In progress |
+| Status | Done |
 | Depends on | UV7 |
 
 **User story.** As a developer, I want a V document checked by a program, so that mistakes are found
@@ -366,7 +366,7 @@ before an exporter reads it.
 
 | Field | Value |
 |---|---|
-| Status | In progress |
+| Status | Done |
 | Depends on | UV7 |
 
 **User story.** As a developer, I want a table from each UiPath activity to its V action, so that the
@@ -410,7 +410,7 @@ completeness is checked by counting and not by reading.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | In progress |
 | Depends on | UV8, UV9, UV10 |
 
 **User story.** As a developer, I want to give Claude a `.nupkg`, ask for a V document and receive
@@ -463,8 +463,8 @@ the skill and not of the format. UV13 covers other kinds of package.
 
 | Field | Value |
 |---|---|
-| Status | To do |
-| Depends on | UV11 |
+| Status | In progress |
+| Depends on | UV7, UV8, UV16 |
 
 **User story.** As a developer, I want the conversion to read the PDD and other documents and ask me
 about anything that does not agree, so that V holds what was confirmed and not a guess.

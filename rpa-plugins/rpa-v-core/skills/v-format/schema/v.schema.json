@@ -1,0 +1,860 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "V document, version 0.1",
+  "type": "object",
+  "required": [ "vVersion", "process" ],
+  "properties": {
+    "vVersion": { "enum": [ "0.1" ] },
+    "process": {
+      "type": "object",
+      "required": [ "name" ],
+      "properties": {
+        "name": { "type": "string", "pattern": "\\S" },
+        "id": { "type": "string" },
+        "description": { "type": "string" },
+        "version": { "type": "string" },
+        "source": {
+          "type": "object",
+          "properties": { "tool": { "type": "string" }, "toolVersion": { "type": "string" }, "package": { "type": "string" }, "language": { "type": "string" } }
+        },
+        "trace": { "$ref": "#/$defs/trace" }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "type": "string" },
+          "file": { "type": "string" },
+          "version": { "type": "string" },
+          "date": { "type": "string" },
+          "status": { "enum": [ "draft", "approved" ] },
+          "notRead": { "description": "text, or a list of texts", "anyOf": [ { "type": "string" }, { "type": "array", "items": { "type": "string" } } ] }
+        }
+      }
+    },
+    "questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "enum": [ "difference", "gap", "unclear" ] },
+          "group": { "type": "string" },
+          "blocks": { "type": "boolean" },
+          "about": { "type": "array", "items": { "type": "string" } },
+          "question": { "type": "string" },
+          "found": {
+            "type": "array",
+            "items": { "type": "object", "properties": { "source": { "type": "string" }, "where": { "type": "string" }, "says": { "type": "string" } } }
+          },
+          "proposed": { "$ref": "#/$defs/proposed" },
+          "dependsOn": { "type": "array", "items": { "type": "string" } },
+          "status": { "enum": [ "open", "answered", "dropped" ] },
+          "reason": { "type": "string" },
+          "asked": { "type": "array", "items": { "type": "string" } },
+          "answer": { "type": [ "string", "number", "boolean" ] },
+          "confirmedBy": { "type": "string" },
+          "trace": { "$ref": "#/$defs/trace" }
+        }
+      }
+    },
+    "observations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "about": { "type": "array", "items": { "type": "string" } },
+          "text": { "type": "string" },
+          "inferred": { "type": "boolean" },
+          "trace": { "$ref": "#/$defs/trace" }
+        }
+      }
+    },
+    "features": { "type": "array", "items": { "type": "string" } },
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "text": { "type": "string" },
+          "steps": { "type": "array", "items": { "type": "string" } },
+          "sensitive": { "type": "boolean" },
+          "trace": { "$ref": "#/$defs/trace" }
+        }
+      }
+    },
+    "exceptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "case": { "type": "string" },
+          "kind": { "enum": [ "business", "system" ] },
+          "action": { "type": "string" },
+          "steps": { "type": "array", "items": { "type": "string" } },
+          "trace": { "$ref": "#/$defs/trace" }
+        }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "properties": {
+        "in": { "type": "array", "items": { "type": "string" } },
+        "out": { "type": "array", "items": { "type": "string" } },
+        "manual": { "type": "array", "items": { "type": "string" } },
+        "trace": { "$ref": "#/$defs/trace" }
+      }
+    },
+    "run": {
+      "type": "object",
+      "properties": {
+        "volume": { "type": [ "string", "number" ] },
+        "deadline": { "type": "string" },
+        "attended": { "type": "boolean" },
+        "background": { "type": "boolean" },
+        "needsDesktop": { "type": "boolean" },
+        "longRunning": { "type": "boolean" },
+        "trace": { "$ref": "#/$defs/trace" }
+      }
+    },
+    "requirements": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": { "id": { "type": "string" }, "text": { "type": "string" }, "kind": { "type": "string" }, "trace": { "$ref": "#/$defs/trace" } }
+      }
+    },
+    "triggers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "enum": [ "schedule", "queue", "manual", "api", "mail", "file" ] },
+          "days": { "description": "text, or a list of texts", "anyOf": [ { "type": "string" }, { "type": "array", "items": { "type": "string" } } ] },
+          "time": { "type": "string" },
+          "queue": { "type": "string" },
+          "note": { "type": "string" },
+          "trace": { "$ref": "#/$defs/trace" }
+        }
+      }
+    },
+    "inputs": { "type": "array", "items": { "$ref": "#/$defs/declaration" } },
+    "outputs": { "type": "array", "items": { "$ref": "#/$defs/declaration" } },
+    "settings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "note": { "type": "string" },
+          "usedFor": { "type": "string" },
+          "value": { "$ref": "#/$defs/valueOrMap" },
+          "from": { "type": "string" },
+          "sensitive": { "type": "boolean" },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": { "environment": { "type": "string" }, "value": { "$ref": "#/$defs/valueOrMap" }, "from": { "type": "string" } }
+            }
+          },
+          "trace": { "$ref": "#/$defs/trace" }
+        }
+      }
+    },
+    "defaults": {
+      "type": "array",
+      "items": { "type": "object", "properties": { "for": { "type": "string" }, "values": { "type": "object" }, "trace": { "$ref": "#/$defs/trace" } } }
+    },
+    "credentials": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "note": { "type": "string" },
+          "kind": { "type": "string" },
+          "usedFor": { "type": "string" },
+          "from": { "type": "string" },
+          "trace": { "$ref": "#/$defs/trace" }
+        }
+      }
+    },
+    "connections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "connector": { "type": "string" },
+          "usedFor": { "type": "string" },
+          "from": { "type": "string" },
+          "trace": { "$ref": "#/$defs/trace" }
+        }
+      }
+    },
+    "queues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "note": { "type": "string" },
+          "itemFields": { "type": "array", "items": { "$ref": "#/$defs/field" } },
+          "maxRetries": { "type": "integer" },
+          "trace": { "$ref": "#/$defs/trace" }
+        }
+      }
+    },
+    "applications": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "type": "string" },
+          "title": { "type": "string" },
+          "url": { "$ref": "#/$defs/value" },
+          "path": { "$ref": "#/$defs/value" },
+          "version": { "type": "string" },
+          "language": { "type": "string" },
+          "environment": { "type": "string" },
+          "trace": { "$ref": "#/$defs/trace" }
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "role": { "type": "array", "items": { "enum": [ "input", "output", "state", "shipped" ] } },
+          "path": { "$ref": "#/$defs/value" },
+          "base": { "enum": [ "workingDirectory", "project", "absolute" ] },
+          "sheet": { "type": "string" },
+          "columns": { "type": "array", "items": { "$ref": "#/$defs/field" } },
+          "headers": { "type": "boolean" },
+          "trace": { "$ref": "#/$defs/trace" }
+        }
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "items": { "type": "object", "properties": { "name": { "type": "string" }, "version": { "type": "string" }, "trace": { "$ref": "#/$defs/trace" } } }
+    },
+    "framework": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "businessFlows": { "type": "array", "items": { "type": "string" } },
+        "frameworkFlows": { "type": "array", "items": { "type": "string" } },
+        "trace": { "$ref": "#/$defs/trace" }
+      }
+    },
+    "flows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "entry": { "type": "boolean" },
+          "type": { "enum": [ "sequence", "flowchart", "stateMachine", "code" ] },
+          "inputs": { "type": "array", "items": { "$ref": "#/$defs/declaration" } },
+          "outputs": { "type": "array", "items": { "$ref": "#/$defs/declaration" } },
+          "variables": { "type": "array", "items": { "$ref": "#/$defs/declaration" } },
+          "note": { "type": "string" },
+          "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+          "nodes": { "type": "array", "items": { "$ref": "#/$defs/node" } },
+          "states": { "type": "array", "items": { "$ref": "#/$defs/state" } },
+          "transitions": { "type": "array", "items": { "$ref": "#/$defs/transition" } },
+          "trace": { "$ref": "#/$defs/trace" }
+        }
+      }
+    },
+    "logging": {
+      "type": "object",
+      "properties": {
+        "fields": { "type": "array", "items": { "type": "string" } },
+        "excluded": { "type": "array", "items": { "type": "string" } },
+        "trace": { "$ref": "#/$defs/trace" }
+      }
+    }
+  },
+  "$defs": {
+    "trace": {
+      "description": "an object with the origin, or a list of such objects",
+      "anyOf": [ { "$ref": "#/$defs/traceEntry" }, { "type": "array", "items": { "$ref": "#/$defs/traceEntry" } } ]
+    },
+    "traceEntry": {
+      "type": "object",
+      "properties": {
+        "file": { "type": "string" },
+        "no": { "type": "integer" },
+        "activity": { "type": "string" },
+        "type": { "type": "string" },
+        "ref": { "type": "string" },
+        "covers": { "type": "array", "items": { "type": "integer" } },
+        "source": { "type": "string" },
+        "section": { "type": "string" },
+        "page": { "type": [ "integer", "string" ] },
+        "where": { "type": "string" },
+        "question": { "type": "string" }
+      }
+    },
+    "type": { "enum": [ "text", "number", "boolean", "date", "list", "table", "row", "dictionary", "object" ] },
+    "scalar": { "type": [ "string", "number", "boolean", "null" ] },
+    "expr": {
+      "description": "an object with \"text\" (the source's own expression), \"intent\" (what it computes), or both",
+      "type": "object",
+      "properties": { "language": { "type": "string" }, "text": { "type": "string" }, "intent": { "type": "string" } },
+      "anyOf": [ { "required": [ "text" ] }, { "required": [ "intent" ] } ]
+    },
+    "refValue": { "type": "object", "required": [ "ref" ], "properties": { "ref": { "type": "string", "pattern": "\\S" }, "sensitive": { "type": "boolean" } } },
+    "exprValue": { "type": "object", "required": [ "expr" ], "properties": { "expr": { "$ref": "#/$defs/expr" }, "sensitive": { "type": "boolean" } } },
+    "value": {
+      "description": "a fixed value, { \"ref\": \"name\" } or { \"expr\": { \"text\": \"...\", \"intent\": \"...\" } }",
+      "anyOf": [ { "$ref": "#/$defs/scalar" }, { "type": "array", "items": { "$ref": "#/$defs/value" } }, { "$ref": "#/$defs/refValue" }, { "$ref": "#/$defs/exprValue" } ]
+    },
+    "valueOrMap": {
+      "description": "a value, or an object that gives each name its value",
+      "anyOf": [
+        { "$ref": "#/$defs/scalar" },
+        { "type": "array", "items": { "$ref": "#/$defs/valueOrMap" } },
+        { "$ref": "#/$defs/refValue" },
+        { "$ref": "#/$defs/exprValue" },
+        {
+          "type": "object",
+          "not": { "anyOf": [ { "required": [ "ref" ] }, { "required": [ "expr" ] } ] },
+          "additionalProperties": { "$ref": "#/$defs/valueOrMap" }
+        }
+      ]
+    },
+    "numberValue": {
+      "description": "a number, { \"ref\": \"name\" } or { \"expr\": { ... } }",
+      "anyOf": [ { "type": "number" }, { "$ref": "#/$defs/refValue" }, { "$ref": "#/$defs/exprValue" } ]
+    },
+    "booleanValue": {
+      "description": "true, false, { \"ref\": \"name\" } or { \"expr\": { ... } }",
+      "anyOf": [ { "type": "boolean" }, { "$ref": "#/$defs/refValue" }, { "$ref": "#/$defs/exprValue" } ]
+    },
+    "condition": {
+      "description": "a condition with \"op\", \"all\", \"any\", \"expr\" or \"intent\"",
+      "type": "object",
+      "properties": {
+        "left": { "$ref": "#/$defs/value" },
+        "op": {
+          "enum": [
+            "equals",
+            "notEquals",
+            "contains",
+            "notContains",
+            "startsWith",
+            "endsWith",
+            "greaterThan",
+            "greaterOrEqual",
+            "lessThan",
+            "lessOrEqual",
+            "isEmpty",
+            "isNotEmpty",
+            "exists",
+            "notExists"
+          ]
+        },
+        "right": { "$ref": "#/$defs/value" },
+        "what": { "enum": [ "file", "folder", "element", "window" ] },
+        "all": { "type": "array", "items": { "$ref": "#/$defs/condition" } },
+        "any": { "type": "array", "items": { "$ref": "#/$defs/condition" } },
+        "expr": { "$ref": "#/$defs/expr" },
+        "intent": { "type": "string" },
+        "sourceText": { "type": "string" }
+      },
+      "anyOf": [ { "required": [ "op" ] }, { "required": [ "all" ] }, { "required": [ "any" ] }, { "required": [ "expr" ] }, { "required": [ "intent" ] } ]
+    },
+    "field": {
+      "description": "a name, or an object with a \"name\"",
+      "anyOf": [
+        { "type": "string" },
+        {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string" },
+            "type": { "$ref": "#/$defs/type" },
+            "format": { "type": "string" },
+            "note": { "type": "string" },
+            "sensitive": { "type": "boolean" }
+          }
+        }
+      ]
+    },
+    "declaration": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "note": { "type": "string" },
+        "type": { "$ref": "#/$defs/type" },
+        "sourceType": { "type": "string" },
+        "default": { "$ref": "#/$defs/valueOrMap" },
+        "sensitive": { "type": "boolean" },
+        "columns": { "type": "array", "items": { "$ref": "#/$defs/field" } },
+        "keys": { "type": "array", "items": { "$ref": "#/$defs/field" } },
+        "trace": { "$ref": "#/$defs/trace" }
+      }
+    },
+    "knownActions": {
+      "enum": [
+        "app.open",
+        "app.close",
+        "app.activate",
+        "app.kill",
+        "ui.click",
+        "ui.type",
+        "ui.key",
+        "ui.readText",
+        "ui.select",
+        "ui.check",
+        "ui.waitFor",
+        "ui.exists",
+        "ui.extractTable",
+        "web.open",
+        "web.navigate",
+        "web.close",
+        "web.download",
+        "web.upload",
+        "sap.logon",
+        "sap.callTransaction",
+        "sap.readStatusbar",
+        "file.read",
+        "file.write",
+        "file.copy",
+        "file.move",
+        "file.delete",
+        "file.exists",
+        "folder.list",
+        "folder.create",
+        "excel.readRange",
+        "excel.writeRange",
+        "excel.appendRange",
+        "excel.readCell",
+        "excel.writeCell",
+        "excel.runMacro",
+        "table.filter",
+        "table.addRow",
+        "table.copyStructure",
+        "text.format",
+        "var.set",
+        "email.send",
+        "email.read",
+        "email.saveAttachments",
+        "http.call",
+        "db.query",
+        "command.run",
+        "queue.add",
+        "queue.next",
+        "queue.setStatus",
+        "asset.get",
+        "credential.get",
+        "run.log",
+        "run.delay",
+        "run.screenshot",
+        "run.checkStop",
+        "image.click",
+        "image.exists",
+        "ocr.readText"
+      ]
+    },
+    "target": {
+      "type": "object",
+      "properties": {
+        "app": { "type": "string" },
+        "describe": { "type": "string" },
+        "role": { "type": "string" },
+        "label": { "type": "string" },
+        "keys": { "description": "keys as text, or a list of them", "anyOf": [ { "type": "string" }, { "type": "array", "items": { "type": "string" } } ] },
+        "uipath": { "type": "object" }
+      }
+    },
+    "impl": {
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "pattern": "^[a-z][A-Za-z0-9]*\\.[a-z][A-Za-z0-9]*$", "description": "group.verb, such as excel.readRange" },
+        "proposed": { "type": "boolean" },
+        "args": {
+          "type": "object",
+          "properties": {
+            "file": { "type": "string" },
+            "app": { "type": "string" },
+            "connection": { "type": "string" },
+            "headers": { "$ref": "#/$defs/valueOrMap" },
+            "values": { "$ref": "#/$defs/valueOrMap" },
+            "body": { "$ref": "#/$defs/valueOrMap" },
+            "condition": { "$ref": "#/$defs/condition" }
+          },
+          "additionalProperties": { "$ref": "#/$defs/value" }
+        },
+        "result": { "type": "string" },
+        "target": { "$ref": "#/$defs/target" },
+        "uipath": { "type": "object" }
+      }
+    },
+    "elseIf": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "intent": { "type": "string" },
+        "condition": { "$ref": "#/$defs/condition" },
+        "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "agreed": { "$ref": "#/$defs/agreed" },
+        "note": { "type": "string" },
+        "trace": { "$ref": "#/$defs/trace" }
+      }
+    },
+    "catch": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "intent": { "type": "string" },
+        "condition": { "$ref": "#/$defs/condition" },
+        "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "agreed": { "$ref": "#/$defs/agreed" },
+        "note": { "type": "string" },
+        "errorKind": { "enum": [ "business", "system" ] },
+        "variable": { "type": "string" },
+        "trace": { "$ref": "#/$defs/trace" }
+      }
+    },
+    "case": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "intent": { "type": "string" },
+        "condition": { "$ref": "#/$defs/condition" },
+        "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "agreed": { "$ref": "#/$defs/agreed" },
+        "note": { "type": "string" },
+        "value": { "$ref": "#/$defs/value" },
+        "trace": { "$ref": "#/$defs/trace" }
+      }
+    },
+    "branch": {
+      "description": "a list of steps, or an object with \"steps\"",
+      "anyOf": [
+        { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string" },
+            "intent": { "type": "string" },
+            "condition": { "$ref": "#/$defs/condition" },
+            "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+            "agreed": { "$ref": "#/$defs/agreed" },
+            "note": { "type": "string" },
+            "trace": { "$ref": "#/$defs/trace" }
+          }
+        }
+      ]
+    },
+    "transition": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "intent": { "type": "string" },
+        "condition": { "$ref": "#/$defs/condition" },
+        "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "agreed": { "$ref": "#/$defs/agreed" },
+        "note": { "type": "string" },
+        "from": { "type": "string" },
+        "to": { "type": "string" },
+        "trigger": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "trace": { "$ref": "#/$defs/trace" }
+      }
+    },
+    "step": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "kind": {
+          "enum": [
+            "action",
+            "sequence",
+            "if",
+            "switch",
+            "forEach",
+            "while",
+            "break",
+            "continue",
+            "parallel",
+            "try",
+            "retry",
+            "call",
+            "manual",
+            "throw",
+            "code",
+            "opaque"
+          ]
+        },
+        "intent": { "type": "string" },
+        "note": { "type": "string" },
+        "trace": { "$ref": "#/$defs/trace" },
+        "agreed": { "$ref": "#/$defs/agreed" },
+        "continueOnError": { "$ref": "#/$defs/booleanValue" },
+        "timeoutMs": { "$ref": "#/$defs/numberValue" },
+        "delayBeforeMs": { "$ref": "#/$defs/numberValue" },
+        "delayAfterMs": { "$ref": "#/$defs/numberValue" },
+        "uipath": { "type": "object" },
+        "sensitive": { "type": "boolean" },
+        "impl": { "$ref": "#/$defs/impl" },
+        "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "condition": { "$ref": "#/$defs/condition" },
+        "then": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "elseIf": { "type": "array", "items": { "$ref": "#/$defs/elseIf" } },
+        "else": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "on": { "$ref": "#/$defs/value" },
+        "cases": { "type": "array", "items": { "$ref": "#/$defs/case" } },
+        "default": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "item": { "type": "string" },
+        "in": { "$ref": "#/$defs/value" },
+        "checkAfter": { "type": "boolean" },
+        "branches": { "type": "array", "items": { "$ref": "#/$defs/branch" } },
+        "catch": { "type": "array", "items": { "$ref": "#/$defs/catch" } },
+        "finally": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "count": { "$ref": "#/$defs/numberValue" },
+        "waitMs": { "$ref": "#/$defs/numberValue" },
+        "until": { "$ref": "#/$defs/condition" },
+        "flow": { "$ref": "#/$defs/value" },
+        "args": { "type": "object", "additionalProperties": { "$ref": "#/$defs/valueOrMap" } },
+        "results": { "type": "object", "additionalProperties": { "type": "string" } },
+        "errorKind": { "enum": [ "business", "system" ] },
+        "message": { "$ref": "#/$defs/value" },
+        "language": { "type": "string" },
+        "text": { "type": "string" },
+        "sourceText": { "type": "string" },
+        "reason": { "type": "string" }
+      }
+    },
+    "agreed": {
+      "type": "object",
+      "properties": {
+        "questions": { "type": "array", "items": { "type": "string" } },
+        "add": { "type": "boolean" },
+        "remove": { "type": "boolean" },
+        "id": { "type": "string" },
+        "kind": {
+          "enum": [
+            "action",
+            "sequence",
+            "if",
+            "switch",
+            "forEach",
+            "while",
+            "break",
+            "continue",
+            "parallel",
+            "try",
+            "retry",
+            "call",
+            "manual",
+            "throw",
+            "code",
+            "opaque"
+          ]
+        },
+        "intent": { "type": "string" },
+        "note": { "type": "string" },
+        "trace": { "$ref": "#/$defs/trace" },
+        "continueOnError": { "$ref": "#/$defs/booleanValue" },
+        "timeoutMs": { "$ref": "#/$defs/numberValue" },
+        "delayBeforeMs": { "$ref": "#/$defs/numberValue" },
+        "delayAfterMs": { "$ref": "#/$defs/numberValue" },
+        "uipath": { "type": "object" },
+        "sensitive": { "type": "boolean" },
+        "impl": { "$ref": "#/$defs/impl" },
+        "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "condition": { "$ref": "#/$defs/condition" },
+        "then": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "elseIf": { "type": "array", "items": { "$ref": "#/$defs/elseIf" } },
+        "else": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "on": { "$ref": "#/$defs/value" },
+        "cases": { "type": "array", "items": { "$ref": "#/$defs/case" } },
+        "default": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "item": { "type": "string" },
+        "in": { "$ref": "#/$defs/value" },
+        "checkAfter": { "type": "boolean" },
+        "branches": { "type": "array", "items": { "$ref": "#/$defs/branch" } },
+        "catch": { "type": "array", "items": { "$ref": "#/$defs/catch" } },
+        "finally": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "count": { "$ref": "#/$defs/numberValue" },
+        "waitMs": { "$ref": "#/$defs/numberValue" },
+        "until": { "$ref": "#/$defs/condition" },
+        "flow": { "$ref": "#/$defs/value" },
+        "args": { "type": "object", "additionalProperties": { "$ref": "#/$defs/valueOrMap" } },
+        "results": { "type": "object", "additionalProperties": { "type": "string" } },
+        "errorKind": { "enum": [ "business", "system" ] },
+        "message": { "$ref": "#/$defs/value" },
+        "language": { "type": "string" },
+        "text": { "type": "string" },
+        "sourceText": { "type": "string" },
+        "reason": { "type": "string" }
+      }
+    },
+    "proposed": {
+      "type": "object",
+      "properties": {
+        "after": { "type": "string" },
+        "around": { "description": "a step id, or a list of them", "anyOf": [ { "type": "string" }, { "type": "array", "items": { "type": "string" } } ] },
+        "id": { "type": "string" },
+        "kind": {
+          "enum": [
+            "action",
+            "sequence",
+            "if",
+            "switch",
+            "forEach",
+            "while",
+            "break",
+            "continue",
+            "parallel",
+            "try",
+            "retry",
+            "call",
+            "manual",
+            "throw",
+            "code",
+            "opaque"
+          ]
+        },
+        "intent": { "type": "string" },
+        "note": { "type": "string" },
+        "trace": { "$ref": "#/$defs/trace" },
+        "agreed": { "$ref": "#/$defs/agreed" },
+        "continueOnError": { "$ref": "#/$defs/booleanValue" },
+        "timeoutMs": { "$ref": "#/$defs/numberValue" },
+        "delayBeforeMs": { "$ref": "#/$defs/numberValue" },
+        "delayAfterMs": { "$ref": "#/$defs/numberValue" },
+        "uipath": { "type": "object" },
+        "sensitive": { "type": "boolean" },
+        "impl": { "$ref": "#/$defs/impl" },
+        "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "condition": { "$ref": "#/$defs/condition" },
+        "then": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "elseIf": { "type": "array", "items": { "$ref": "#/$defs/elseIf" } },
+        "else": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "on": { "$ref": "#/$defs/value" },
+        "cases": { "type": "array", "items": { "$ref": "#/$defs/case" } },
+        "default": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "item": { "type": "string" },
+        "in": { "$ref": "#/$defs/value" },
+        "checkAfter": { "type": "boolean" },
+        "branches": { "type": "array", "items": { "$ref": "#/$defs/branch" } },
+        "catch": { "type": "array", "items": { "$ref": "#/$defs/catch" } },
+        "finally": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "count": { "$ref": "#/$defs/numberValue" },
+        "waitMs": { "$ref": "#/$defs/numberValue" },
+        "until": { "$ref": "#/$defs/condition" },
+        "flow": { "$ref": "#/$defs/value" },
+        "args": { "type": "object", "additionalProperties": { "$ref": "#/$defs/valueOrMap" } },
+        "results": { "type": "object", "additionalProperties": { "type": "string" } },
+        "errorKind": { "enum": [ "business", "system" ] },
+        "message": { "$ref": "#/$defs/value" },
+        "language": { "type": "string" },
+        "text": { "type": "string" },
+        "sourceText": { "type": "string" },
+        "reason": { "type": "string" }
+      }
+    },
+    "node": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "kind": {
+          "enum": [
+            "action",
+            "sequence",
+            "if",
+            "switch",
+            "forEach",
+            "while",
+            "break",
+            "continue",
+            "parallel",
+            "try",
+            "retry",
+            "call",
+            "manual",
+            "throw",
+            "code",
+            "opaque"
+          ]
+        },
+        "intent": { "type": "string" },
+        "note": { "type": "string" },
+        "trace": { "$ref": "#/$defs/trace" },
+        "agreed": { "$ref": "#/$defs/agreed" },
+        "continueOnError": { "$ref": "#/$defs/booleanValue" },
+        "timeoutMs": { "$ref": "#/$defs/numberValue" },
+        "delayBeforeMs": { "$ref": "#/$defs/numberValue" },
+        "delayAfterMs": { "$ref": "#/$defs/numberValue" },
+        "uipath": { "type": "object" },
+        "sensitive": { "type": "boolean" },
+        "impl": { "$ref": "#/$defs/impl" },
+        "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "condition": { "$ref": "#/$defs/condition" },
+        "then": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "elseIf": { "type": "array", "items": { "$ref": "#/$defs/elseIf" } },
+        "else": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "on": { "$ref": "#/$defs/value" },
+        "cases": { "type": "array", "items": { "$ref": "#/$defs/case" } },
+        "default": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "item": { "type": "string" },
+        "in": { "$ref": "#/$defs/value" },
+        "checkAfter": { "type": "boolean" },
+        "branches": { "type": "array", "items": { "$ref": "#/$defs/branch" } },
+        "catch": { "type": "array", "items": { "$ref": "#/$defs/catch" } },
+        "finally": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "count": { "$ref": "#/$defs/numberValue" },
+        "waitMs": { "$ref": "#/$defs/numberValue" },
+        "until": { "$ref": "#/$defs/condition" },
+        "flow": { "$ref": "#/$defs/value" },
+        "args": { "type": "object", "additionalProperties": { "$ref": "#/$defs/valueOrMap" } },
+        "results": { "type": "object", "additionalProperties": { "type": "string" } },
+        "errorKind": { "enum": [ "business", "system" ] },
+        "message": { "$ref": "#/$defs/value" },
+        "language": { "type": "string" },
+        "text": { "type": "string" },
+        "sourceText": { "type": "string" },
+        "reason": { "type": "string" },
+        "transitions": { "type": "array", "items": { "$ref": "#/$defs/transition" } }
+      }
+    },
+    "state": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "intent": { "type": "string" },
+        "condition": { "$ref": "#/$defs/condition" },
+        "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "agreed": { "$ref": "#/$defs/agreed" },
+        "note": { "type": "string" },
+        "name": { "type": "string" },
+        "initial": { "type": "boolean" },
+        "final": { "type": "boolean" },
+        "entry": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "exit": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "transitions": { "type": "array", "items": { "$ref": "#/$defs/transition" } },
+        "states": { "type": "array", "items": { "$ref": "#/$defs/state" } },
+        "trace": { "$ref": "#/$defs/trace" }
+      }
+    }
+  }
+}

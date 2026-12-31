@@ -1,0 +1,73 @@
+{
+  "vVersion": "0.1",
+  "process": {
+    "name": "Fixture"
+  },
+  "flows": [
+    {
+      "id": "Main",
+      "entry": true,
+      "variables": [
+        {
+          "name": "claims",
+          "type": "table"
+        },
+        {
+          "name": "amount"
+        }
+      ],
+      "steps": [
+        {
+          "id": "s1",
+          "kind": "forEach",
+          "intent": "Does something.",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          },
+          "item": "row",
+          "in": {
+            "ref": "claims"
+          },
+          "steps": [
+            {
+              "id": "s2",
+              "kind": "action",
+              "intent": "Does something.",
+              "trace": {
+                "file": "Main.xaml",
+                "no": 2
+              },
+              "impl": {
+                "action": "var.set",
+                "args": {
+                  "value": {
+                    "ref": "row.Amount"
+                  }
+                },
+                "result": "amount"
+              }
+            }
+          ]
+        },
+        {
+          "id": "s3",
+          "kind": "action",
+          "intent": "Does something.",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          },
+          "impl": {
+            "action": "run.log",
+            "args": {
+              "message": {
+                "ref": "row.Amount"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Lists everything a UiPath project contains, as JSON. Needs only Node. The project is untrusted
-// input: it is read, never run, and nothing is unpacked or written next to it.
+// input: it is read, never run, and nothing is written next to it. --extract writes only documents,
+// data files and pictures, into a folder that is new or empty.
 // Usage:
 //   node read-uipath.js <package.nupkg | project.zip | project folder> [--out file.json]
+//   node read-uipath.js --extract <new folder> <package.nupkg | project.zip | project folder>
 //   node read-uipath.js --check <v.json> <package.nupkg | project.zip | project folder> [--out file.json]
 // Exit code 0 = done, 1 = a workflow could not be read or --check found something,
 // 2 = bad usage or an input that cannot be used (the reason is on stderr).
@@ -781,10 +783,42 @@ function flatten(root) {
 }
 const activitiesOf = (w) => [w.root, ...(w.extraRoots || [])].flatMap(flatten);
 
-function readProject(input) {
+function openInput(input) {
   let stat;
   try { stat = fs.statSync(input); } catch { throw new InputError(`Not found: ${input}`); }
-  const source = stat.isDirectory() ? openFolder(input) : openZip(input);
+  return stat.isDirectory() ? openFolder(input) : openZip(input);
+}
+
+// Files a person would read. Programs, scripts and compiled files are never written.
+const READABLE = new Set(words('.md .txt .rtf .pdf .doc .docx .xls .xlsx .xlsm .csv .tsv .json .xml .config .ini .yaml .yml .html .htm .eml .msg .ppt .pptx .vsdx .png .jpg .jpeg .gif .bmp'));
+// Names Windows would change, or take for a device or a hidden stream.
+const badPart = (p) => /[<>:"|?*\x00-\x1f]|[. ]$/.test(p) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(p);
+
+function extract(input, to) {
+  if (fs.existsSync(to) && (!fs.statSync(to).isDirectory() || fs.readdirSync(to).length)) throw new InputError('--extract needs a folder that is new or empty.');
+  const source = openInput(input), extracted = [], notExtracted = [...source.ignored], written = new Set();
+  for (const { name, size } of source.files) {
+    const skip = (reason) => notExtracted.push({ file: name, reason });
+    if (/\.xaml$/i.test(name)) continue;
+    if (name.split('/').some(badPart)) skip('a name Windows does not allow');
+    else if (!READABLE.has(path.extname(name).toLowerCase())) skip('not a document or data file');
+    else if (written.has(name.toLowerCase())) skip('a second file with the same name');
+    else {
+      const file = path.join(to, name);
+      try {
+        const data = source.read(name);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, data, { flag: 'wx' });
+      } catch (e) { skip(e.message); continue; }
+      written.add(name.toLowerCase());
+      extracted.push({ file: name, size });
+    }
+  }
+  return { folder: to, extracted, notExtracted };
+}
+
+function readProject(input) {
+  const source = openInput(input);
   const warnings = [], ignored = source.ignored;
   const skipped = new Map();
   const files = source.files.filter(({ name }) => {
@@ -928,10 +962,10 @@ function checkTrace(v, project) {
 // ---- command line ----------------------------------------------------------
 
 function main(argv) {
-  const usage = 'Usage: node read-uipath.js [--check <v.json>] <package.nupkg | project.zip | project folder> [--out file.json]';
+  const usage = 'Usage: node read-uipath.js [--check <v.json> | --extract <new folder>] <package.nupkg | project.zip | project folder> [--out file.json]';
   const options = {}, inputs = [];
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--out' || argv[i] === '--check') {
+    if (['--out', '--check', '--extract'].includes(argv[i])) {
       if (argv[i + 1] === undefined) throw new InputError(usage);
       options[argv[i].slice(2)] = argv[++i];
     } else if (argv[i].startsWith('--')) throw new InputError(`Unknown option ${argv[i]}\n${usage}`);
@@ -939,18 +973,21 @@ function main(argv) {
   }
   if (inputs.length !== 1) throw new InputError(usage);
   const input = path.resolve(inputs[0]);
+  if (options.extract && options.check) throw new InputError(usage);
+  for (const name of ['out', 'extract']) if (options[name]) {
+    const rel = path.relative(input, path.resolve(options[name]));
+    if (rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))) throw new InputError(`--${name} must not be the input or inside it.`);
+  }
   if (options.out) {
-    const rel = path.relative(input, path.resolve(options.out));
-    if (rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))) throw new InputError('--out must not be the input or a file inside it.');
     if (options.check && path.resolve(options.out) === path.resolve(options.check)) throw new InputError('--out must not be the V document.');
   }
   let v;
   if (options.check) try { v = JSON.parse(fs.readFileSync(options.check, 'utf8').replace(/^\ufeff/, '')); } catch (e) { throw new InputError(`The V document cannot be read: ${e.message}`); }
-  const project = readProject(input);
-  const result = options.check ? checkTrace(v, project) : project;
+  const project = options.extract ? null : readProject(input);
+  const result = options.extract ? extract(input, path.resolve(options.extract)) : options.check ? checkTrace(v, project) : project;
   const text = `${JSON.stringify(result, null, 2)}\n`;
   if (options.out) fs.writeFileSync(options.out, text); else process.stdout.write(text);
-  process.exitCode = (options.check ? result.ok : !project.workflows.some((w) => w.error)) ? 0 : 1;
+  process.exitCode = (options.extract ? true : options.check ? result.ok : !project.workflows.some((w) => w.error)) ? 0 : 1;
 }
 
 if (require.main === module) {

@@ -1,0 +1,24 @@
+{
+  "vVersion": "0.1",
+  "process": {
+    "name": "Fixture"
+  },
+  "flows": [
+    {
+      "id": "Main",
+      "entry": true,
+      "steps": [
+        {
+          "id": "s1",
+          "kind": "call",
+          "intent": "Does something.",
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2
+          },
+          "flow": "SendMial"
+        }
+      ]
+    }
+  ]
+}

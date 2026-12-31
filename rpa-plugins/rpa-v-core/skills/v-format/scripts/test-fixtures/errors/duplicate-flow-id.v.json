@@ -1,0 +1,16 @@
+{
+  "vVersion": "0.1",
+  "process": {
+    "name": "Fixture"
+  },
+  "flows": [
+    {
+      "id": "Main",
+      "steps": []
+    },
+    {
+      "id": "Main",
+      "steps": []
+    }
+  ]
+}
