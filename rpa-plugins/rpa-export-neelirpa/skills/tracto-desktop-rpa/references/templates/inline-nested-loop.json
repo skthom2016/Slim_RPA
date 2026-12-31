@@ -1,0 +1,234 @@
+{
+  "id": "inline-nested-loop",
+  "name": "Inline Nested Loop",
+  "version": "1.0.0",
+  "params": {
+    "sheetApi": "http://localhost:5090",
+    "excelPath": "C:\\data\\nested-loop.xlsx",
+    "outFolder": "C:\\data\\out"
+  },
+  "loops": [
+    {
+      "name": "invoices",
+      "from": "Take the next invoice",
+      "to": "Write the invoice result",
+      "checkAfter": "Take the next invoice",
+      "finallyFrom": "Write the invoice result",
+      "item": "invoice ${param.next.Id} (${param.next.Customer})",
+      "onError": "continue",
+      "maxIterations": "100",
+      "breakWhen": {
+        "left": "${param.next.done}",
+        "op": "equals",
+        "right": "true"
+      }
+    }
+  ],
+  "segments": [
+    {
+      "name": "Reset the invoice rows",
+      "runtime": "terminal",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "http.post",
+          "description": "Hand out again any invoice row a stopped run left Working",
+          "parameters": {
+            "url": "${param.sheetApi}/row/reset",
+            "body": "{\"source\":{\"path\":\"${param.excelPath}\",\"sheet\":\"Invoices\"}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Take the next invoice",
+      "runtime": "terminal",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "http.post",
+          "description": "Take the next invoice that is not Done or Failed",
+          "parameters": {
+            "url": "${param.sheetApi}/row/next",
+            "body": "{\"source\":{\"path\":\"${param.excelPath}\",\"sheet\":\"Invoices\"}}",
+            "storeAs": "next"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Go through the invoice's lines",
+      "runtime": "terminal",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "shell.run",
+          "description": "Start an empty lines file for this invoice",
+          "parameters": {
+            "shell": "powershell",
+            "command": "$d = Join-Path '${param.outFolder}' '${param.next.Id}'; New-Item -ItemType Directory -Force -Path $d | Out-Null; Set-Content -Path (Join-Path $d 'lines.txt') -Value 'Invoice ${param.next.Id} for ${param.next.Customer} (invoice pass ${param.loop.index})'"
+          }
+        },
+        {
+          "stepNumber": 2,
+          "action": "http.post",
+          "description": "Hand out again any line row left Working (fails when the invoice has no lines sheet)",
+          "parameters": {
+            "url": "${param.sheetApi}/row/reset",
+            "body": "{\"source\":{\"path\":\"${param.excelPath}\",\"sheet\":\"L${param.next.Id}\"}}"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "action": "while",
+          "description": "One pass per line of this invoice",
+          "parameters": {
+            "maxIterations": "500",
+            "onError": "continue"
+          }
+        },
+        {
+          "stepNumber": 4,
+          "action": "http.post",
+          "description": "Take the next line",
+          "parameters": {
+            "url": "${param.sheetApi}/row/next",
+            "body": "{\"source\":{\"path\":\"${param.excelPath}\",\"sheet\":\"L${param.next.Id}\"}}",
+            "storeAs": "line"
+          }
+        },
+        {
+          "stepNumber": 5,
+          "action": "break",
+          "description": "No line left: leave the inner loop",
+          "parameters": {
+            "left": "${line.done}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 6,
+          "action": "shell.run",
+          "description": "Write the line into the file; an amount that is not a number fails the step",
+          "parameters": {
+            "shell": "powershell",
+            "command": "$a = '${line.Amount}'; if ($a -notmatch '^[0-9]+$') { Write-Error \"Amount '$a' is not a number\"; exit 1 }; Add-Content -Path (Join-Path (Join-Path '${param.outFolder}' '${param.next.Id}') 'lines.txt') -Value 'line ${line.Line}: ${line.Item} ${line.Amount} (invoice pass ${param.loop.index}, line pass ${loop.index})'"
+          }
+        },
+        {
+          "stepNumber": 7,
+          "action": "http.post",
+          "description": "Mark the line Done",
+          "parameters": {
+            "url": "${param.sheetApi}/update",
+            "body": "{\"source\":{\"path\":\"${param.excelPath}\",\"sheet\":\"L${param.next.Id}\"},\"rows\":[{\"row\":${line.row},\"values\":{\"Status\":\"Done\",\"Message\":\"line pass ${loop.index}\"}}]}"
+          }
+        },
+        {
+          "stepNumber": 8,
+          "action": "finally",
+          "description": "After every line"
+        },
+        {
+          "stepNumber": 9,
+          "action": "if",
+          "description": "This line failed",
+          "parameters": {
+            "left": "${loop.failed}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 10,
+          "action": "http.post",
+          "description": "Mark the line Failed with the reason",
+          "parameters": {
+            "url": "${param.sheetApi}/update",
+            "body": "{\"source\":{\"path\":\"${param.excelPath}\",\"sheet\":\"L${param.next.Id}\"},\"rows\":[{\"row\":${line.row},\"values\":{\"Status\":\"Failed\",\"Message\":\"${loop.error}\"}}]}"
+          }
+        },
+        {
+          "stepNumber": 11,
+          "action": "endif",
+          "description": "End of the line check"
+        },
+        {
+          "stepNumber": 12,
+          "action": "endwhile",
+          "description": "Back to the next line"
+        },
+        {
+          "stepNumber": 13,
+          "action": "shell.run",
+          "description": "Count the lines written for this invoice",
+          "parameters": {
+            "shell": "powershell",
+            "command": "((Get-Content (Join-Path (Join-Path '${param.outFolder}' '${param.next.Id}') 'lines.txt')).Count - 1)",
+            "storeAs": "count"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Write the invoice result",
+      "runtime": "desktop",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "if",
+          "description": "A segment of this invoice failed",
+          "parameters": {
+            "left": "${param.loop.failed}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 2,
+          "action": "http.post",
+          "description": "Mark the invoice Failed with the reason",
+          "parameters": {
+            "url": "${param.sheetApi}/update",
+            "body": "{\"source\":{\"path\":\"${param.excelPath}\",\"sheet\":\"Invoices\"},\"rows\":[{\"row\":${param.next.row},\"values\":{\"Status\":\"Failed\",\"Message\":\"${param.loop.error}\"}}]}"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "action": "else",
+          "description": "The invoice's lines were gone through"
+        },
+        {
+          "stepNumber": 4,
+          "action": "http.post",
+          "description": "Mark the invoice Done with the number of lines written",
+          "parameters": {
+            "url": "${param.sheetApi}/update",
+            "body": "{\"source\":{\"path\":\"${param.excelPath}\",\"sheet\":\"Invoices\"},\"rows\":[{\"row\":${param.next.row},\"values\":{\"Status\":\"Done\",\"Message\":\"${param.count.firstLine} line(s) written, invoice pass ${param.loop.index}\"}}]}"
+          }
+        },
+        {
+          "stepNumber": 5,
+          "action": "endif",
+          "description": "End of the invoice check"
+        }
+      ]
+    },
+    {
+      "name": "Report the end",
+      "runtime": "terminal",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "shell.run",
+          "description": "Say both loops finished",
+          "parameters": {
+            "shell": "powershell",
+            "command": "Write-Output 'All invoices and their lines processed'"
+          }
+        }
+      ]
+    }
+  ]
+}

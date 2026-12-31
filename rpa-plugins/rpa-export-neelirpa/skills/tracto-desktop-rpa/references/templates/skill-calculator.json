@@ -1,0 +1,68 @@
+{
+  "id": "skill-calculator",
+  "name": "Skill Test: Calculator",
+  "version": "1.0.0",
+  "params": {
+    "sum": "2+3"
+  },
+  "segments": [
+    {
+      "name": "Add two numbers in Calculator",
+      "runtime": "desktop",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "app.launch",
+          "description": "Open Calculator",
+          "parameters": {
+            "executable": "calc.exe"
+          }
+        },
+        {
+          "stepNumber": 2,
+          "action": "window.wait",
+          "description": "Wait for Calculator",
+          "parameters": {
+            "window": "Calculator",
+            "timeoutMs": "30000"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "action": "navigate",
+          "description": "Bring Calculator to the front",
+          "parameters": {
+            "window": "Calculator"
+          }
+        },
+        {
+          "stepNumber": 4,
+          "action": "type",
+          "description": "Type the sum",
+          "parameters": {
+            "value": "${param.sum}",
+            "window": "Calculator"
+          }
+        },
+        {
+          "stepNumber": 5,
+          "action": "window.wait",
+          "description": "Wait for Calculator",
+          "parameters": {
+            "window": "Calculator",
+            "timeoutMs": "30000"
+          }
+        },
+        {
+          "stepNumber": 6,
+          "action": "key",
+          "description": "Work it out",
+          "parameters": {
+            "key": "Enter",
+            "window": "Calculator"
+          }
+        }
+      ]
+    }
+  ]
+}

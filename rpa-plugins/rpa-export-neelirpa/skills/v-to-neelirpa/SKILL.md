@@ -52,13 +52,13 @@ plugin prefix). When it is not listed, read its `SKILL.md` in the first of these
 
 | Skill | For | Folder |
 |---|---|---|
-| `tracto-solution-design` | Design, what has no action, connecting, Go services | `<here>/../<name>/` (installed plugin), else `<here>/../../../../.claude/skills/<name>/` (repository) |
+| `tracto-solution-design` | Design, what has no action, connecting, Go services | `<here>/../<name>/` |
 | `tracto-desktop-rpa`, `tracto-browser-rpa`, `tracto-terminal-rpa`, `tracto-sap-rpa` | The segments of each runtime | The same |
 | `v-format` | The V format and its validator | Plugin `rpa-v-core`, in the repository `<here>/../../../rpa-v-core/skills/v-format/` |
 | `bot-documents` | Asking about the bot and writing answers into V | Plugin `rpa-v-core`, in the repository `<here>/../../../rpa-v-core/skills/bot-documents/` |
 
-A command in another skill that names `.claude/skills/<name>/...` means the file in the folder that skill was
-loaded from, and `${CLAUDE_PLUGIN_ROOT}/skills/<name>/...` likewise. When `tracto-solution-design`, a skill for a needed runtime, or `rpa-v-core` cannot be found,
+`${CLAUDE_PLUGIN_ROOT}/skills/<name>/...` in a file of another skill that was read and not loaded means the file
+in the folder of that skill. When `tracto-solution-design`, a skill for a needed runtime, or `rpa-v-core` cannot be found,
 stop and say what has to be installed.
 
 References of this skill, read when the step needs them:
@@ -114,7 +114,7 @@ Read the whole document, a large one in parts, including `observations`, `questi
    or service that would. `needs redesign` is left for what no service can do, such as reading a picture of a
    screen.
 
-Services: with the repository, `services.md` of `tracto-solution-design` lists them; read the handler of a
+Services: with the NeeliRPA repository, `services.md` of `tracto-solution-design` lists them; read the handler of a
 call before relying on it. Without it, ask which services are installed and at which address. This also
 holds for sheet and mail steps: the references name services that a machine may not have.
 

@@ -1,0 +1,123 @@
+{
+  "id": "skill-one-segment",
+  "name": "Skill Test: One Segment",
+  "version": "1.0.0",
+  "params": {
+    "title": "One segment note",
+    "notePath": "C:\\data\\tracto-skill-test\\one.txt",
+    "noteName": "one.txt"
+  },
+  "segments": [
+    {
+      "name": "Write a note",
+      "runtime": "desktop",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "app.launch",
+          "description": "Open Notepad",
+          "parameters": {
+            "executable": "notepad.exe"
+          }
+        },
+        {
+          "stepNumber": 2,
+          "action": "window.wait",
+          "description": "Wait for Untitled - Notepad",
+          "parameters": {
+            "window": "Untitled - Notepad",
+            "timeoutMs": "30000"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "action": "notepad.type",
+          "description": "Type the note",
+          "parameters": {
+            "text": "${param.title}\nWritten: ${now.local}",
+            "windowTitle": "Untitled - Notepad"
+          }
+        },
+        {
+          "stepNumber": 4,
+          "action": "window.wait",
+          "description": "Wait for Notepad",
+          "parameters": {
+            "window": "Notepad",
+            "timeoutMs": "30000"
+          }
+        },
+        {
+          "stepNumber": 5,
+          "action": "file.saveAs",
+          "description": "Save the note",
+          "parameters": {
+            "filePath": "${param.notePath}",
+            "windowTitle": "Notepad",
+            "overwrite": "true",
+            "storeAs": "saved"
+          }
+        },
+        {
+          "stepNumber": 6,
+          "action": "window.wait",
+          "description": "Wait for ${param.noteName} - Notepad",
+          "parameters": {
+            "window": "${param.noteName} - Notepad",
+            "timeoutMs": "30000"
+          }
+        },
+        {
+          "stepNumber": 7,
+          "action": "key",
+          "description": "Close the note",
+          "parameters": {
+            "key": "Alt+F4",
+            "window": "${param.noteName} - Notepad"
+          }
+        },
+        {
+          "stepNumber": 8,
+          "action": "while",
+          "description": "Check every half second until ${param.noteName} - Notepad has closed (30 s limit)",
+          "parameters": {
+            "maxIterations": "60",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 9,
+          "action": "window.exists",
+          "description": "Is ${param.noteName} - Notepad open?",
+          "parameters": {
+            "window": "${param.noteName} - Notepad",
+            "storeAs": "check1"
+          }
+        },
+        {
+          "stepNumber": 10,
+          "action": "break",
+          "description": "${param.noteName} - Notepad has closed",
+          "parameters": {
+            "left": "${check1.found}",
+            "op": "equals",
+            "right": "false"
+          }
+        },
+        {
+          "stepNumber": 11,
+          "action": "delay",
+          "description": "Not yet: check again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 12,
+          "action": "endwhile",
+          "description": "Check again"
+        }
+      ]
+    }
+  ]
+}

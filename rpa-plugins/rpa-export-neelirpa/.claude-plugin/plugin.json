@@ -1,0 +1,7 @@
+{
+  "name": "rpa-export-neelirpa",
+  "version": "0.1.0",
+  "description": "Builds a NeeliRPA (Tracto) script from a V document, with the skills that write NeeliRPA desktop, browser, terminal and SAP scripts.",
+  "author": { "name": "Neelitech" },
+  "dependencies": ["rpa-v-core"]
+}

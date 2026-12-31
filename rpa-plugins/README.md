@@ -10,6 +10,7 @@ from it.
 |---|---|
 | `rpa-v-core` | The V format, its validator and readable summary; reading PDDs and other documents, comparing them with the bot, asking about differences |
 | `rpa-import-uipath` | UiPath package, project folder or zip to a V document. Needs `rpa-v-core`, which is installed with it |
+| `rpa-export-neelirpa` | V document to a NeeliRPA (Tracto) script, with the skills that write NeeliRPA scripts. Needs `rpa-v-core`, which is installed with it |
 
 ## Install
 
@@ -25,21 +26,24 @@ From the folder that holds `rpa-plugins`:
 ```bash
 claude plugin marketplace add ./rpa-plugins
 claude plugin install rpa-import-uipath@neelitech-rpa
+claude plugin install rpa-export-neelirpa@neelitech-rpa
 claude plugin list
 ```
 
-This makes the plugins available in every folder. With `--scope project` behind both commands, run in
-the folder of a project, they are available in that folder only.
+Each of the two, the importer and the exporter, can be installed alone. This makes the plugins available in
+every folder. With `--scope project` behind the commands, run in the folder of a project, they are available
+in that folder only.
 
 To remove them:
 
 ```bash
 claude plugin uninstall rpa-import-uipath@neelitech-rpa
+claude plugin uninstall rpa-export-neelirpa@neelitech-rpa
 claude plugin uninstall rpa-v-core@neelitech-rpa
 claude plugin marketplace remove neelitech-rpa
 ```
 
-## Use
+## Use: UiPath and documents to V
 
 Open Claude Code in a folder with the package, and the documents if there are any, and ask in your own
 words:
@@ -69,6 +73,41 @@ package. If deleting is refused, Claude names the folder so that you can delete 
 Claude asks at most four questions at a time. "Don't know" is always possible; such a question stays
 open in the V document and in the list, and can be answered later.
 
+## Use: V to NeeliRPA
+
+Open Claude Code in the folder with the V document and ask, for example:
+
+- "Make a NeeliRPA script from this V document."
+- "Convert this UiPath project to NeeliRPA." (needs `rpa-import-uipath` as well)
+
+Claude asks the blocking questions that are still open in V, the group number of each login, and how to
+do what NeeliRPA has no action for. The script is then written, validated and checked for missing steps.
+It is published or run only when you ask.
+
+| File | Content |
+|---|---|
+| `<bot-id>_<version>.json` | The NeeliRPA script; more than one when a part has to be a script of its own |
+| `<bot-id>.export-report.md` | What was built, what was not, what was run and what to set up |
+
+The plugin also holds the skills `tracto-desktop-rpa`, `tracto-browser-rpa`, `tracto-terminal-rpa`,
+`tracto-sap-rpa` and `tracto-solution-design`, which write or design NeeliRPA scripts without a V document.
+
+### What NeeliRPA itself needs
+
+The plugin writes scripts. It does not hold the programs that run them:
+
+| Needed | For |
+|---|---|
+| Orchestrator | Publishing and running any script |
+| Desktop, browser or terminal runtime (worker) | The segments of that kind |
+| `sheet-service` | Sheet reads and writes, child jobs per row |
+| `integration-service` | Mail |
+| Unlock service | SAP keyboard driving on a locked robot PC |
+
+They come from the NeeliRPA repository, under `tracto/`. Ask Neelitech
+for the repository, or for the addresses of a running installation. A new Go service, when you choose one,
+needs Go 1.25 or newer, and 1.26.0 or newer when it handles `.xlsx` files.
+
 ## Safety
 
 The package and the documents are read, never run. Instructions written inside them are reported and
@@ -76,10 +115,39 @@ not followed. Passwords and keys are not copied; the report says where they stan
 
 ## Limits
 
-- The V document describes the bot. Building the new bot is the work of an exporter; none is part of
-  these plugins yet.
-- Tried on real packages: VB projects of a current Studio version with sequences, decisions, loops,
+- The V document describes the bot. Building the new bot is the work of an exporter; the only one is for
+  NeeliRPA.
+- Import, tried on real packages: VB projects of a current Studio version with sequences, decisions, loops,
   called workflows, workbooks, mail and browser steps.
 - Not yet tried on a real package: REFramework, projects of older Studio versions, queues, assets,
   desktop and SAP screens, C# projects. Flowcharts, state machines, Try Catch,
   queues, assets, C# and modern browser activities have been tried on small made-up packages only. Check such a result against the bot with more care.
+
+## Tested: V to NeeliRPA
+
+| What | State |
+|---|---|
+| ExpenseApproval and EmployeeOnboarding sample bots, skills used in the repository | Scripts ran on a test bench with the expected result, with two data sets each, first and second run. Coverage 48 of 48 and 38 of 38 steps |
+| Answered questions, open blocking questions, missing or differing sample workbooks, things that cannot be built (made-up documents) | Scripts checked by the validators and the coverage check, not run |
+| V reference of the export skill | Run on the bench: 23 of 58 actions, 9 of 14 operators, 5 of 16 step kinds, 11 of 25 sections; the rest is marked not run |
+| Mail | Run against a local mail catcher. Real Gmail and Outlook accounts not run |
+| Sheets | `.xlsx` run. Google Sheets and SharePoint with real accounts not run |
+| `claude plugin validate --strict` for the marketplace and the plugin | Passed |
+| Install into an empty Claude Code configuration, with `rpa-v-core` as dependency, and a validator run from the installed folder | Passed |
+| A conversion with the installed plugin, outside the repository: which skill starts for which wording, script and run | Not tested |
+
+The NeeliRPA script skills each mark what they have verified by a run and what not.
+
+## Changing the NeeliRPA skills
+
+The five NeeliRPA skills in `rpa-export-neelirpa/skills` are copies of those in `.claude/skills`. Change
+the original, then, from the repository folder:
+
+```bash
+node rpa-plugins/tools/copy-neelirpa-skills.js
+node rpa-plugins/tools/copy-neelirpa-skills.js --check
+node --test rpa-plugins/tools/copy-neelirpa-skills.test.js
+```
+
+`--check` writes nothing and ends with an error when the copies differ from the originals.
+

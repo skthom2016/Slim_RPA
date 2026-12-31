@@ -1,0 +1,245 @@
+{
+  "id": "skill-two-segments",
+  "name": "Skill Test: Two Segments",
+  "version": "1.0.0",
+  "params": {
+    "title": "Two segment source",
+    "sourcePath": "C:\\data\\tracto-skill-test\\two-source.txt",
+    "sourceName": "two-source.txt",
+    "summaryPath": "C:\\data\\tracto-skill-test\\two-summary.txt",
+    "summaryName": "two-summary.txt"
+  },
+  "segments": [
+    {
+      "name": "Write the source",
+      "runtime": "desktop",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "app.launch",
+          "description": "Open Notepad",
+          "parameters": {
+            "executable": "notepad.exe"
+          }
+        },
+        {
+          "stepNumber": 2,
+          "action": "window.wait",
+          "description": "Wait for Untitled - Notepad",
+          "parameters": {
+            "window": "Untitled - Notepad",
+            "timeoutMs": "30000"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "action": "notepad.type",
+          "description": "Type the note",
+          "parameters": {
+            "text": "${param.title}",
+            "windowTitle": "Untitled - Notepad"
+          }
+        },
+        {
+          "stepNumber": 4,
+          "action": "window.wait",
+          "description": "Wait for Notepad",
+          "parameters": {
+            "window": "Notepad",
+            "timeoutMs": "30000"
+          }
+        },
+        {
+          "stepNumber": 5,
+          "action": "file.saveAs",
+          "description": "Save the note",
+          "parameters": {
+            "filePath": "${param.sourcePath}",
+            "windowTitle": "Notepad",
+            "overwrite": "true",
+            "storeAs": "source"
+          }
+        },
+        {
+          "stepNumber": 6,
+          "action": "window.wait",
+          "description": "Wait for ${param.sourceName} - Notepad",
+          "parameters": {
+            "window": "${param.sourceName} - Notepad",
+            "timeoutMs": "30000"
+          }
+        },
+        {
+          "stepNumber": 7,
+          "action": "key",
+          "description": "Close the note",
+          "parameters": {
+            "key": "Alt+F4",
+            "window": "${param.sourceName} - Notepad"
+          }
+        },
+        {
+          "stepNumber": 8,
+          "action": "while",
+          "description": "Check every half second until ${param.sourceName} - Notepad has closed (30 s limit)",
+          "parameters": {
+            "maxIterations": "60",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 9,
+          "action": "window.exists",
+          "description": "Is ${param.sourceName} - Notepad open?",
+          "parameters": {
+            "window": "${param.sourceName} - Notepad",
+            "storeAs": "check1"
+          }
+        },
+        {
+          "stepNumber": 10,
+          "action": "break",
+          "description": "${param.sourceName} - Notepad has closed",
+          "parameters": {
+            "left": "${check1.found}",
+            "op": "equals",
+            "right": "false"
+          }
+        },
+        {
+          "stepNumber": 11,
+          "action": "delay",
+          "description": "Not yet: check again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 12,
+          "action": "endwhile",
+          "description": "Check again"
+        }
+      ]
+    },
+    {
+      "name": "Summarise it",
+      "runtime": "desktop",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "file.read",
+          "description": "Read what the first segment saved",
+          "parameters": {
+            "path": "${param.source.savedPath}",
+            "storeAs": "note"
+          }
+        },
+        {
+          "stepNumber": 2,
+          "action": "app.launch",
+          "description": "Open Notepad",
+          "parameters": {
+            "executable": "notepad.exe"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "action": "window.wait",
+          "description": "Wait for Untitled - Notepad",
+          "parameters": {
+            "window": "Untitled - Notepad",
+            "timeoutMs": "30000"
+          }
+        },
+        {
+          "stepNumber": 4,
+          "action": "notepad.type",
+          "description": "Type the note",
+          "parameters": {
+            "text": "Read from: ${param.source.savedPath}\nBytes on disk: ${param.source.fileSizeBytes}\nFirst line: ${note.firstLine}\nLines: ${note.lineCount}",
+            "windowTitle": "Untitled - Notepad"
+          }
+        },
+        {
+          "stepNumber": 5,
+          "action": "window.wait",
+          "description": "Wait for Notepad",
+          "parameters": {
+            "window": "Notepad",
+            "timeoutMs": "30000"
+          }
+        },
+        {
+          "stepNumber": 6,
+          "action": "file.saveAs",
+          "description": "Save the note",
+          "parameters": {
+            "filePath": "${param.summaryPath}",
+            "windowTitle": "Notepad",
+            "overwrite": "true",
+            "storeAs": "summary"
+          }
+        },
+        {
+          "stepNumber": 7,
+          "action": "window.wait",
+          "description": "Wait for ${param.summaryName} - Notepad",
+          "parameters": {
+            "window": "${param.summaryName} - Notepad",
+            "timeoutMs": "30000"
+          }
+        },
+        {
+          "stepNumber": 8,
+          "action": "key",
+          "description": "Close the note",
+          "parameters": {
+            "key": "Alt+F4",
+            "window": "${param.summaryName} - Notepad"
+          }
+        },
+        {
+          "stepNumber": 9,
+          "action": "while",
+          "description": "Check every half second until ${param.summaryName} - Notepad has closed (30 s limit)",
+          "parameters": {
+            "maxIterations": "60",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 10,
+          "action": "window.exists",
+          "description": "Is ${param.summaryName} - Notepad open?",
+          "parameters": {
+            "window": "${param.summaryName} - Notepad",
+            "storeAs": "check1"
+          }
+        },
+        {
+          "stepNumber": 11,
+          "action": "break",
+          "description": "${param.summaryName} - Notepad has closed",
+          "parameters": {
+            "left": "${check1.found}",
+            "op": "equals",
+            "right": "false"
+          }
+        },
+        {
+          "stepNumber": 12,
+          "action": "delay",
+          "description": "Not yet: check again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 13,
+          "action": "endwhile",
+          "description": "Check again"
+        }
+      ]
+    }
+  ]
+}

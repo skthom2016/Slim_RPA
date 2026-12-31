@@ -88,7 +88,7 @@ missing ability of the platform itself is a story of its own (VN5) and not part 
 | 2. Scripts by hand | VN5, VN3, VN4 | Completed | |
 | 3. The parts the skill needs | VN6, VN7, VN8, VN15 | Completed | |
 | 4. The skill | VN9, VN10, VN11, VN12 | Completed | |
-| 5. The plugin | VN13, VN14 | Not started | Waits for sprint 4 |
+| 5. The plugin | VN13, VN14 | Partial | VN14 is not done |
 
 ## Sprint board
 
@@ -107,7 +107,7 @@ missing ability of the platform itself is a story of its own (VN5) and not part 
 | VN10 | Test on ExpenseApproval | 4 | VN9 | Done |
 | VN11 | Test on EmployeeOnboarding | 4 | VN10 | Done |
 | VN12 | Test open questions, agreed changes and what cannot be built | 4 | VN10 | Done |
-| VN13 | Plugin | 5 | VN11, VN12 | To do |
+| VN13 | Plugin | 5 | VN11, VN12 | Done |
 | VN14 | Test the installed plugins from zip to run | 5 | VN13 | To do |
 
 ### What can run in parallel
@@ -490,7 +490,7 @@ build something wrong.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | VN11, VN12, D3 |
 
 **User story.** As a developer, I want to install the export as a plugin, so that it works in any folder.
@@ -505,6 +505,13 @@ build something wrong.
 **Acceptance**
 - `claude plugin validate --strict` passes.
 - Nothing in the plugin points outside it, except to `rpa-v-core`.
+
+**Result.** `rpa-export-neelirpa` 0.1.0 holds six skills and depends on `rpa-v-core`. The five NeeliRPA skills
+are written by `rpa-plugins/tools/copy-neelirpa-skills.js`, whose `--check` reports differences; its tests
+pass. `claude plugin validate --strict` passes for the marketplace and the plugin. Installed into an empty
+Claude Code configuration with its dependency. Paths that start with `tracto/` remain in the skills as names
+of files of the NeeliRPA repository, each skill saying what is needed without it. No conversion was run with
+the installed plugin (VN14).
 
 ### VN14: Test the installed plugins from zip to run
 

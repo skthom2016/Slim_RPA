@@ -1,0 +1,210 @@
+{
+  "id": "sap-logon",
+  "name": "SAP Logon",
+  "version": "1.1.0",
+  "segments": [
+    {
+      "name": "Log on to SAP",
+      "runtime": "desktop",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "app.launch",
+          "description": "Open SAP Logon (uses the open one if it is running)",
+          "parameters": {
+            "executable": "${env:GP105_SAPLOGON_PATH}",
+            "attachIfRunning": "true"
+          }
+        },
+        {
+          "stepNumber": 2,
+          "action": "while",
+          "description": "Check every half second until SAP Logon is open (fails with LOOP_LIMIT after 30 s)",
+          "parameters": {
+            "maxIterations": "60",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "action": "window.exists",
+          "description": "Is SAP Logon open yet?",
+          "parameters": {
+            "window": "SAP Logon",
+            "storeAs": "screen2"
+          }
+        },
+        {
+          "stepNumber": 4,
+          "action": "break",
+          "description": "SAP Logon is open",
+          "parameters": {
+            "left": "${screen2.found}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 5,
+          "action": "delay",
+          "description": "Not yet: look again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 6,
+          "action": "endwhile",
+          "description": "Check again"
+        },
+        {
+          "stepNumber": 7,
+          "action": "key",
+          "description": "Press Log On (Alt+L) for the selected system",
+          "parameters": {
+            "key": "%l",
+            "window": "SAP Logon"
+          }
+        },
+        {
+          "stepNumber": 8,
+          "action": "while",
+          "description": "Check every half second until the logon screen (title exactly SAP) is in front (fails with LOOP_LIMIT after 60 s)",
+          "parameters": {
+            "maxIterations": "120",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 9,
+          "action": "window.exists",
+          "description": "Read the title of the front SAP window",
+          "parameters": {
+            "window": "SAP",
+            "storeAs": "screen1"
+          }
+        },
+        {
+          "stepNumber": 10,
+          "action": "break",
+          "description": "the logon screen (title exactly SAP) is in front",
+          "parameters": {
+            "left": "${screen1.title}",
+            "op": "equals",
+            "right": "SAP"
+          }
+        },
+        {
+          "stepNumber": 11,
+          "action": "delay",
+          "description": "Not yet: look again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 12,
+          "action": "endwhile",
+          "description": "Check again"
+        },
+        {
+          "stepNumber": 13,
+          "action": "type",
+          "description": "User (the cursor starts in the User box)",
+          "parameters": {
+            "value": "${env:GP105_SAP_USERNAME}"
+          }
+        },
+        {
+          "stepNumber": 14,
+          "action": "key",
+          "description": "Move to Password",
+          "parameters": {
+            "key": "{TAB}"
+          }
+        },
+        {
+          "stepNumber": 15,
+          "action": "type",
+          "description": "Password",
+          "parameters": {
+            "value": "${env:GP105_SAP_PASSWORD}"
+          }
+        },
+        {
+          "stepNumber": 16,
+          "action": "key",
+          "description": "Back to User",
+          "parameters": {
+            "key": "+{TAB}"
+          }
+        },
+        {
+          "stepNumber": 17,
+          "action": "key",
+          "description": "Back to Client (its content is selected)",
+          "parameters": {
+            "key": "+{TAB}"
+          }
+        },
+        {
+          "stepNumber": 18,
+          "action": "type",
+          "description": "Client, replacing the pre-filled value",
+          "parameters": {
+            "value": "${env:GP105_SAP_CLIENT}"
+          }
+        },
+        {
+          "stepNumber": 19,
+          "action": "key",
+          "description": "Sign in",
+          "parameters": {
+            "key": "{ENTER}"
+          }
+        },
+        {
+          "stepNumber": 20,
+          "action": "while",
+          "description": "Check every half second until SAP Easy Access is open (fails with LOOP_LIMIT after 60 s)",
+          "parameters": {
+            "maxIterations": "120",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 21,
+          "action": "window.exists",
+          "description": "Is SAP Easy Access open yet?",
+          "parameters": {
+            "window": "SAP Easy Access",
+            "storeAs": "screen3"
+          }
+        },
+        {
+          "stepNumber": 22,
+          "action": "break",
+          "description": "SAP Easy Access is open",
+          "parameters": {
+            "left": "${screen3.found}",
+            "op": "equals",
+            "right": "true"
+          }
+        },
+        {
+          "stepNumber": 23,
+          "action": "delay",
+          "description": "Not yet: look again in half a second",
+          "parameters": {
+            "ms": "500"
+          }
+        },
+        {
+          "stepNumber": 24,
+          "action": "endwhile",
+          "description": "Check again"
+        }
+      ]
+    }
+  ]
+}

@@ -12,6 +12,11 @@
       "name": "rpa-import-uipath",
       "source": "./rpa-import-uipath",
       "description": "Reads a UiPath package and writes a V document."
+    },
+    {
+      "name": "rpa-export-neelirpa",
+      "source": "./rpa-export-neelirpa",
+      "description": "Builds a NeeliRPA (Tracto) script from a V document; holds the NeeliRPA script skills."
     }
   ]
 }
