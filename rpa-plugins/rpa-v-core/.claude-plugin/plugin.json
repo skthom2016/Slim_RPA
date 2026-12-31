@@ -1,0 +1,6 @@
+{
+  "name": "rpa-v-core",
+  "version": "0.1.0",
+  "description": "The V format, a common description of RPA bots: specification, validator and readable summary. Reads PDDs and other bot documents, compares them with the bot, and asks about differences and gaps.",
+  "author": { "name": "Neelitech" }
+}

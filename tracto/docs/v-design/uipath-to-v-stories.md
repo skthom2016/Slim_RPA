@@ -90,7 +90,7 @@ generated from the JSON for people to review; it is never edited by hand.
 | 2. The V document | UV5, UV6, UV16, UV17, UV18, UV7 | Completed | |
 | 3. The parts the skill needs | UV8 to UV10 | Completed | |
 | 4. The skill | UV11, UV12, UV19, UV20, UV13 | Completed | |
-| 5. The plugin | UV14, UV15 | In progress | The installed plugin has not been tested yet |
+| 5. The plugin | UV14, UV15 | Completed | |
 
 ## Sprint board
 
@@ -114,8 +114,8 @@ generated from the JSON for people to review; it is never edited by hand.
 | UV19 | Skill: documents, differences and questions | 4 | UV7, UV8, UV16 | Done |
 | UV20 | Test with documents | 4 | UV12, UV19 | Done |
 | UV13 | Test packages unlike the samples | 4 | UV12, UV20 | Done |
-| UV14 | Plugin | 5 | UV13 | In progress |
-| UV15 | Test the installed plugin | 5 | UV14 | To do |
+| UV14 | Plugin | 5 | UV13 | Done |
+| UV15 | Test the installed plugin | 5 | UV14 | Done |
 
 ### What can run in parallel
 
@@ -575,7 +575,7 @@ run again in UV15 with the installed plugin, together with EmployeeOnboarding 1.
 
 | Field | Value |
 |---|---|
-| Status | In progress |
+| Status | Done |
 | Depends on | UV13 |
 
 **User story.** As a developer, I want to install the UiPath to V conversion as a plugin, so that it
@@ -596,7 +596,7 @@ works in any folder.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | UV14 |
 
 **User story.** As a developer, I want the plugin tested the way a colleague would use it, so that
@@ -613,3 +613,23 @@ nothing depends on this repository.
 - Claude starts the right skill for every wording tried, and not for the unrelated requests.
 - All three inputs pass with no file read from the repository.
 - Following the guide alone is enough to install and use the plugin.
+
+**Results**
+
+Installed from the marketplace into empty folders outside the repository; one install command brings
+both plugins. No run read a file from the repository. The answer keys were not in reach.
+
+| Request | Tried | Right skill started |
+|---|---|---|
+| About a package or a PDD, in ordinary words | 6 | 6 |
+| Unrelated, one of them about `.nupkg` files in general | 4 | none started, as wanted |
+
+| Input | Activities | Validator | Compared |
+|---|---|---|---|
+| ExpenseApproval 1.0.10 | 63 of 63 | 0 errors | 48 of 53 steps written the same as by hand, 5 the same in another form |
+| EmployeeOnboarding 1.0.3 | 44 of 44 | 0 errors | 35 of 41 steps written the same, 6 the same with other names or more detail |
+| EmployeeOnboarding 1.0.6, not used before | 44 of 44 | 0 errors | |
+| ExpenseApproval with its PDD | 63 of 63 | 0 errors | 12 of 12 planted items found |
+| EmployeeOnboarding, PDD only | | 0 errors | 10 of 10 planted items found |
+
+The plugins and the marketplace were removed again after the test.

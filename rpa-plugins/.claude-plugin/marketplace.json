@@ -1,0 +1,17 @@
+{
+  "name": "neelitech-rpa",
+  "description": "Plugins that convert RPA bots between tools through one common description, V.",
+  "owner": { "name": "Neelitech" },
+  "plugins": [
+    {
+      "name": "rpa-v-core",
+      "source": "./rpa-v-core",
+      "description": "The V format with its validator and summary, and the reading of PDDs and other bot documents."
+    },
+    {
+      "name": "rpa-import-uipath",
+      "source": "./rpa-import-uipath",
+      "description": "Reads a UiPath package and writes a V document."
+    }
+  ]
+}

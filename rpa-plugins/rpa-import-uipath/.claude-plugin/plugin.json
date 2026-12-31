@@ -1,0 +1,7 @@
+{
+  "name": "rpa-import-uipath",
+  "version": "0.1.0",
+  "description": "Converts a UiPath package (.nupkg), project folder or zip into a V document, with a readable summary and an import report.",
+  "author": { "name": "Neelitech" },
+  "dependencies": ["rpa-v-core"]
+}
