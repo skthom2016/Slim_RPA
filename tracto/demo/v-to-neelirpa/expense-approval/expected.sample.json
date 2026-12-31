@@ -1,0 +1,18 @@
+{
+  "report": [],
+  "mails": [
+    { "to": "approver@example.com", "subject": "Approval request: Director - Claim EXP2006 (12,000.00)", "bodyContains": ["Approval needed for claim EXP2006 - Divya S - Amount: 12,000.00 - Category: Equipment."] },
+    { "to": "approver@example.com", "subject": "Approval request: Director - Claim EXP2006 (12,000.00)", "bodyContains": ["Approval needed for claim EXP2006 - Divya S - Amount: 12,000.00 - Category: Travel."] }
+  ],
+  "folders": [],
+  "form": [],
+  "secondRun": {
+    "report": [],
+    "mails": [
+      { "to": "approver@example.com", "subject": "Approval request: Director - Claim EXP2006 (12,000.00)", "bodyContains": ["Approval needed for claim EXP2006 - Divya S - Amount: 12,000.00 - Category: Equipment."] },
+      { "to": "approver@example.com", "subject": "Approval request: Director - Claim EXP2006 (12,000.00)", "bodyContains": ["Approval needed for claim EXP2006 - Divya S - Amount: 12,000.00 - Category: Travel."] }
+    ],
+    "folders": [],
+    "form": []
+  }
+}

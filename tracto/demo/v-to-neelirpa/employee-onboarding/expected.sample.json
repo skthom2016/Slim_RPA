@@ -1,0 +1,15 @@
+{
+  "report": [
+    { "Employee Name": "Rahul Verma", "Employee ID": "EMP1002", "Department": "IT", "Company Email": "rahul.verma@globalcorp.com", "Temp Password": "Wel@EMP1002", "Portal Confirmation": "SUCCESS: Onboarding request submitted for Rahul Verma (EMP1002) - IT - rahul.verma@globalcorp.com - equipment: Laptop, Access Card.", "Status": "Onboarded" }
+  ],
+  "mails": [],
+  "folders": [
+    "Data/Onboarded/EMP1002_Rahul_Verma",
+    "Data/Onboarded/EMP1002_Rahul_Verma/Documents",
+    "Data/Onboarded/EMP1002_Rahul_Verma/Payroll"
+  ],
+  "form": [
+    { "Employee Full Name": "Rahul Verma", "Employee ID": "EMP1002", "Department": "IT", "Company Email": "rahul.verma@globalcorp.com", "Temporary Password": "Wel@EMP1002", "Laptop": true, "Access Card": true }
+  ],
+  "secondRun": { "report": [], "mails": [], "folders": [], "form": [] }
+}

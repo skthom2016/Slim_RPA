@@ -1,0 +1,50 @@
+{
+  "report": [
+    { "Employee Name": "Omar Example", "Employee ID": "EMP3002", "Department": "Finance", "Company Email": "omar.example@globalcorp.com", "Temp Password": "Wel@EMP3002", "Portal Confirmation": "SUCCESS: Onboarding request submitted for Omar Example (EMP3002) - Finance - omar.example@globalcorp.com - equipment: Laptop, Access Card.", "Status": "Onboarded" },
+    { "Employee Name": "Shea O'Sample-Test", "Employee ID": "EMP3003", "Department": "HR", "Company Email": "shea.o'sample-test@globalcorp.com", "Temp Password": "Wel@EMP3003", "Portal Confirmation": "SUCCESS: Onboarding request submitted for Shea O'Sample-Test (EMP3003) - HR - shea.o'sample-test@globalcorp.com - equipment: Laptop, Access Card.", "Status": "Onboarded" },
+    { "Employee Name": "Zoë Müstermann", "Employee ID": "EMP3004", "Department": "Operations", "Company Email": "zoë.müstermann@globalcorp.com", "Temp Password": "Wel@EMP3004", "Portal Confirmation": "SUCCESS: Onboarding request submitted for Zoë Müstermann (EMP3004) - Operations - zoë.müstermann@globalcorp.com - equipment: Laptop, Access Card.", "Status": "Onboarded" },
+    { "Employee Name": "Anna  Specimen", "Employee ID": "EMP3005", "Department": "Sales", "Company Email": "anna..specimen@globalcorp.com", "Temp Password": "Wel@EMP3005", "Portal Confirmation": { "matches": "^SUCCESS: Onboarding request submitted for Anna {1,2}Specimen \\(EMP3005\\) - Sales - anna\\.\\.specimen@globalcorp\\.com - equipment: Laptop, Access Card\\.$" }, "Status": "Onboarded" },
+    { "Employee Name": "Omar Example", "Employee ID": "EMP3006", "Department": "IT", "Company Email": "omar.example@globalcorp.com", "Temp Password": "Wel@EMP3006", "Portal Confirmation": "SUCCESS: Onboarding request submitted for Omar Example (EMP3006) - IT - omar.example@globalcorp.com - equipment: Laptop, Access Card.", "Status": "Onboarded" },
+    { "Employee Name": "", "Employee ID": "EMP3007", "Department": "IT", "Company Email": "@globalcorp.com", "Temp Password": "Wel@EMP3007", "Portal Confirmation": "ERROR: Please fill Employee Name, Department and Company Email.", "Status": "Onboarded" },
+    { "Employee Name": "Ravi Placeholder", "Employee ID": "", "Department": "Finance", "Company Email": "ravi.placeholder@globalcorp.com", "Temp Password": "Wel@", "Portal Confirmation": "SUCCESS: Onboarding request submitted for Ravi Placeholder () - Finance - ravi.placeholder@globalcorp.com - equipment: Laptop, Access Card.", "Status": "Onboarded" },
+    { "Employee Name": "Grace Specimen", "Employee ID": "EMP3001", "Department": "HR", "Company Email": "grace.specimen@globalcorp.com", "Temp Password": "Wel@EMP3001", "Portal Confirmation": "SUCCESS: Onboarding request submitted for Grace Specimen (EMP3001) - HR - grace.specimen@globalcorp.com - equipment: Laptop, Access Card.", "Status": "Onboarded" }
+  ],
+  "mails": [],
+  "folders": [
+    "Data/Onboarded/EMP3002_Omar_Example",
+    "Data/Onboarded/EMP3002_Omar_Example/Documents",
+    "Data/Onboarded/EMP3002_Omar_Example/Payroll",
+    "Data/Onboarded/EMP3003_Shea_O'Sample-Test",
+    "Data/Onboarded/EMP3003_Shea_O'Sample-Test/Documents",
+    "Data/Onboarded/EMP3003_Shea_O'Sample-Test/Payroll",
+    "Data/Onboarded/EMP3004_Zoë_Müstermann",
+    "Data/Onboarded/EMP3004_Zoë_Müstermann/Documents",
+    "Data/Onboarded/EMP3004_Zoë_Müstermann/Payroll",
+    "Data/Onboarded/EMP3005_Anna__Specimen",
+    "Data/Onboarded/EMP3005_Anna__Specimen/Documents",
+    "Data/Onboarded/EMP3005_Anna__Specimen/Payroll",
+    "Data/Onboarded/EMP3006_Omar_Example",
+    "Data/Onboarded/EMP3006_Omar_Example/Documents",
+    "Data/Onboarded/EMP3006_Omar_Example/Payroll",
+    "Data/Onboarded/EMP3007_",
+    "Data/Onboarded/EMP3007_/Documents",
+    "Data/Onboarded/EMP3007_/Payroll",
+    "Data/Onboarded/_Ravi_Placeholder",
+    "Data/Onboarded/_Ravi_Placeholder/Documents",
+    "Data/Onboarded/_Ravi_Placeholder/Payroll",
+    "Data/Onboarded/EMP3001_Grace_Specimen",
+    "Data/Onboarded/EMP3001_Grace_Specimen/Documents",
+    "Data/Onboarded/EMP3001_Grace_Specimen/Payroll"
+  ],
+  "form": [
+    { "Employee Full Name": "Omar Example", "Employee ID": "EMP3002", "Department": "Finance", "Company Email": "omar.example@globalcorp.com", "Temporary Password": "Wel@EMP3002", "Laptop": true, "Access Card": true },
+    { "Employee Full Name": "Shea O'Sample-Test", "Employee ID": "EMP3003", "Department": "HR", "Company Email": "shea.o'sample-test@globalcorp.com", "Temporary Password": "Wel@EMP3003", "Laptop": true, "Access Card": true },
+    { "Employee Full Name": "Zoë Müstermann", "Employee ID": "EMP3004", "Department": "Operations", "Company Email": "zoë.müstermann@globalcorp.com", "Temporary Password": "Wel@EMP3004", "Laptop": true, "Access Card": true },
+    { "Employee Full Name": "Anna  Specimen", "Employee ID": "EMP3005", "Department": "Sales", "Company Email": "anna..specimen@globalcorp.com", "Temporary Password": "Wel@EMP3005", "Laptop": true, "Access Card": true },
+    { "Employee Full Name": "Omar Example", "Employee ID": "EMP3006", "Department": "IT", "Company Email": "omar.example@globalcorp.com", "Temporary Password": "Wel@EMP3006", "Laptop": true, "Access Card": true },
+    { "Employee Full Name": "", "Employee ID": "EMP3007", "Department": "IT", "Company Email": "@globalcorp.com", "Temporary Password": "Wel@EMP3007", "Laptop": true, "Access Card": true },
+    { "Employee Full Name": "Ravi Placeholder", "Employee ID": "", "Department": "Finance", "Company Email": "ravi.placeholder@globalcorp.com", "Temporary Password": "Wel@", "Laptop": true, "Access Card": true },
+    { "Employee Full Name": "Grace Specimen", "Employee ID": "EMP3001", "Department": "HR", "Company Email": "grace.specimen@globalcorp.com", "Temporary Password": "Wel@EMP3001", "Laptop": true, "Access Card": true }
+  ],
+  "secondRun": { "report": [], "mails": [], "folders": [], "form": [] }
+}

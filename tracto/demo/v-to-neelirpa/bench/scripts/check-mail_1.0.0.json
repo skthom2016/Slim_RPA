@@ -1,0 +1,13 @@
+{
+  "id": "vbench-check-mail",
+  "name": "Bench check: mail over SMTP",
+  "version": "1.0.0",
+  "params": { "smtpHost": "127.0.0.1", "smtpPort": "2525" },
+  "segments": [
+    { "name": "Send a mail", "runtime": "terminal", "steps": [
+      { "stepNumber": 1, "action": "shell.run", "description": "Send one mail through SMTP",
+        "parameters": { "shell": "powershell", "storeAs": "mail",
+          "command": "$ErrorActionPreference = 'Stop'; $m = New-Object Net.Mail.MailMessage('bot@example.com', 'person1@example.com', 'Bench check: caf\u00e9', \"Line 1`nAmount: 1,000.50\"); $c = New-Object Net.Mail.SmtpClient('${param.smtpHost}', ${param.smtpPort}); $c.Send($m); 'sent'" } }
+    ] }
+  ]
+}

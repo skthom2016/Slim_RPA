@@ -1,0 +1,12 @@
+{
+  "id": "vbench-check-file-page",
+  "name": "Bench check: a local HTML page in the browser runtime",
+  "version": "1.0.0",
+  "params": { "pageUrl": "" },
+  "segments": [
+    { "name": "Open the page", "runtime": "browser", "steps": [
+      { "stepNumber": 1, "action": "navigate", "description": "Open the page", "parameters": { "url": "${param.pageUrl}" } },
+      { "stepNumber": 2, "action": "getText", "description": "Read the page", "parameters": { "css": "body", "storeAs": "page" } }
+    ] }
+  ]
+}

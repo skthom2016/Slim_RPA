@@ -49,13 +49,14 @@ missing ability of the platform itself is a story of its own (VN5) and not part 
 | Need | Bot | NeeliRPA today | Gap |
 |---|---|---|---|
 | Read rows of a workbook | both | sheet-service `/row/next`, `/batch`, `/cell` | `/row/next` needs a status column; both input workbooks have none |
-| Add a row to a report workbook | both | sheet-service changes existing rows | **No call adds a row** |
+| Add a row to a report workbook | both | sheet-service `/update` with the row number after the last one. Run on `.xlsx` | Two calls, and another writer could take the row in between |
 | Look up a claim in another workbook | Expense | `/cell` by row number | No lookup by value |
 | Loop, decisions | both | `while`, `if` / `elseif` / `else` | none |
-| Set a variable, build a text, format a number, `If(...)` | both, 54 different formulas | Only `storeAs` and `${...}` in a text | A terminal step with PowerShell works them out |
+| Set a variable, build a text, format a number, `If(...)` | both, 50 different formulas | Only `storeAs` and `${...}` in a text | A terminal step with PowerShell works them out |
 | Send a mail | Expense, through a Gmail connection | A browser signed in to the mail site, or PowerShell | **No mail action** |
 | Create folders, close programs | Onboarding | Terminal step | none |
-| Fill a web form, read the reply | Onboarding, a local HTML page | Browser segment | Whether the browser runtime opens a `file:///` page is to be checked |
+| Fill a web form, read the reply | Onboarding, a local HTML page | Browser segment; a `file:///` page opens | An empty value in `fill` or `select` ends the run; an `if` around the step avoids it |
+| Write a log line | both | A terminal step prints it | No log action. In a step loop only the first 20 passes are logged step by step, so a log file is written too |
 | Several runtimes for one item | Onboarding | Segment loop | Slower: the browser opens again for every employee |
 
 ## Decisions needed
@@ -63,15 +64,15 @@ missing ability of the platform itself is a story of its own (VN5) and not part 
 | No. | Question | Proposal | Needed for |
 |---|---|---|---|
 | D1 | How does a NeeliRPA script send a mail? | A PowerShell step over SMTP, with the login in a group. It works without a browser and says whether the server accepted the mail. A signed-in browser stays the alternative where SMTP is not allowed | VN3 |
-| D2 | How is a row added to a workbook? | A new sheet-service call, `POST /append`. It serves every script, and needs no Excel on the worker. It is a change of the platform, so it is made on `general` and merged into `v-design` | VN5 |
+| D2 | How is a row added to a workbook? | Now: `/update` on the row after the last one, which needs no change. Later: a sheet-service call `POST /append`, one call that no other writer can get in between. It is a change of the platform, so it is made on `general` and merged into `v-design` | VN5 |
 | D3 | How do the four NeeliRPA skills reach a colleague without this repository? | They are part of the plugin as a copy made from `.claude/skills`, with a check that fails when the two differ. The skills in the repository stay the original | VN13 |
 
 ## Sprint status
 
 | Sprint | Stories | Status | Missing, and why |
 |---|---|---|---|
-| 1. Know the gap | VN1, VN2 | Not started | |
-| 2. Scripts by hand | VN5, VN3, VN4 | Not started | Waits for sprint 1, D1 and D2 |
+| 1. Know the gap | VN1, VN2 | Completed | |
+| 2. Scripts by hand | VN5, VN3, VN4 | Not started | VN3 waits for D1, VN5 for D2. VN4 can start |
 | 3. The parts the skill needs | VN6, VN7, VN8 | Not started | Waits for sprint 2 |
 | 4. The skill | VN9, VN10, VN11, VN12 | Not started | Waits for sprint 3 |
 | 5. The plugin | VN13, VN14 | Not started | Waits for sprint 4 and D3 |
@@ -80,11 +81,11 @@ missing ability of the platform itself is a story of its own (VN5) and not part 
 
 | ID | Title | Sprint | Depends on | Status |
 |---|---|---|---|---|
-| VN1 | Map both V documents onto NeeliRPA | 1 | none | To do |
-| VN2 | Test bench and expected results | 1 | none | To do |
+| VN1 | Map both V documents onto NeeliRPA | 1 | none | Done |
+| VN2 | Test bench and expected results | 1 | none | Done |
 | VN5 | Add a row to a workbook | 2 | D2 | To do |
-| VN3 | ExpenseApproval script, by hand | 2 | VN1, VN2, VN5, D1 | To do |
-| VN4 | EmployeeOnboarding script, by hand | 2 | VN1, VN2, VN5 | To do |
+| VN3 | ExpenseApproval script, by hand | 2 | VN1, VN2, D1 | To do |
+| VN4 | EmployeeOnboarding script, by hand | 2 | VN1, VN2 | To do |
 | VN6 | Reference: V to NeeliRPA | 3 | VN3, VN4 | To do |
 | VN7 | Coverage check script | 3 | VN3, VN4 | To do |
 | VN8 | Tune the four NeeliRPA skills | 3 | VN3, VN4 | To do |
@@ -111,7 +112,7 @@ missing ability of the platform itself is a story of its own (VN5) and not part 
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | none |
 
 **User story.** As a developer, I want to know for every V step how NeeliRPA would do it, so that no gap
@@ -128,11 +129,22 @@ appears halfway through a script.
 - Every step of both documents has an entry; none is marked "probably".
 - Each gap has a way around it, a story, or `needs redesign`.
 
+**Result**
+- [formulas.md](../../demo/v-to-neelirpa/formulas.md), and a mapping for
+  [ExpenseApproval](../../demo/v-to-neelirpa/expense-approval/mapping.md) (48 of 48 steps) and
+  [EmployeeOnboarding](../../demo/v-to-neelirpa/employee-onboarding/mapping.md) (38 of 38 steps). No step needs a redesign.
+- ExpenseApproval becomes one terminal segment with a step loop, EmployeeOnboarding five segments with a
+  segment loop. Neither needs a status column.
+- Run on the bench: a local page in the browser runtime, a mail over SMTP, a row added with `/update`.
+- **Text from a sheet can run as a command:** a cell that starts with `'@` ends a PowerShell here-string,
+  and the rest of the cell is executed. Shown on the bench with a harmless value. The scripts check for it before
+  the loop; the terminal skill is corrected in VN8.
+
 ### VN2: Test bench and expected results
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | none |
 
 **User story.** As a developer, I want a safe place to run the scripts and a known right result, so that
@@ -153,6 +165,14 @@ appears halfway through a script.
 - The bench starts and stops without touching ports 5080, 5090 and the database schema in daily use.
 - The expected results of both bots are written down before the first script is run.
 
+**Result**
+- [Test bench](../../demo/v-to-neelirpa/README.md): starts, refuses a busy port and a second start, stops and
+  removes its tables. The tables in daily use were unchanged.
+- The desktop worker is started only with `--desktop`, because it uses the real keyboard and mouse.
+- Expected results for two data sets per bot, for people and as JSON; the hand-made result and a simulation of the
+  formulas agree. The programmatic comparison is written in VN3.
+- Left out: cases whose result V does not define. They are listed in each `expected.md`.
+
 ---
 
 ## Sprint 2: scripts by hand
@@ -170,6 +190,8 @@ appears halfway through a script.
 - `POST /append` in sheet-service: source, sheet, and one or more rows by column name; for `.xlsx`,
   Google Sheets and SharePoint, as the other calls.
 - Reply with the row numbers. An unknown column is a `400` and writes nothing; a file changed meanwhile is a `409`.
+- `/update` answers `502` for an unknown column and for a file changed meanwhile, where the README names `409`;
+  a request that is wrong should give `400`, a conflict `409`.
 - Tests, README, and the skills that describe sheet-service.
 
 **Acceptance**
@@ -181,14 +203,18 @@ appears halfway through a script.
 | Field | Value |
 |---|---|
 | Status | To do |
-| Depends on | VN1, VN2, VN5, D1 |
+| Depends on | VN1, VN2, D1 |
 
 **User story.** As a developer, I want one script made by hand from V, so that the skill has a proven
 example to learn from.
 
 **Tasks**
+- Mark in both sample V documents which open questions block; none is marked today, so an exporter would
+  ask nothing.
 - Write the script from the V document only, with the NeeliRPA skills.
-- Note every place where V, a skill or the platform did not give what was needed.
+- A `compare` command in the bench: report rows, mails, folders and form entries against `expected.<set>.json`.
+- Note every place where V, a skill or the platform did not give what was needed. Known so far: V does not
+  ask for the regional settings that decide how amounts are read and written (`1,00,000.00` or `100,000.00`).
 - Validate, publish and run it on the bench; compare with the expected result; correct and run again.
 
 **Acceptance**
@@ -200,7 +226,7 @@ example to learn from.
 | Field | Value |
 |---|---|
 | Status | To do |
-| Depends on | VN1, VN2, VN5 |
+| Depends on | VN1, VN2 |
 
 **User story.** As VN3, for a bot that works in a browser, so that the example set covers UI steps and
 several runtimes for one item.
@@ -270,6 +296,8 @@ scripts written without V profit too.
 **Tasks**
 - Add the missing recipes: work out a value in PowerShell and hand it on, look a row up in a sheet, add a
   row, send a mail.
+- Correct the advice that a PowerShell here-string is safe for any text: give a way that sheet, web or file text cannot
+  leave, and correct the templates that use it.
 - Remove what no longer holds or contradicts another skill.
 - Keep knowledge of V out of these skills; it belongs in the reference of VN6.
 
