@@ -15,7 +15,10 @@ write fields from memory.
 
 ## Check and summarise
 
-Both scripts need only Node. Run them after every change.
+Both scripts need only Node. Run them after every change. When `node --version` is not found or shows a
+version older than 18, stop and tell the user that the plugin needs Node: on Windows
+`winget install OpenJS.NodeJS.LTS`, otherwise https://nodejs.org, then close and open Claude Code. Never
+report a document as checked when the scripts did not run.
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/skills/v-format/scripts/validate-v.js" <bot-id>.v.json

@@ -13,7 +13,14 @@ from it.
 
 ## Install
 
-Claude Code and Node have to be on the computer. From the folder that holds `rpa-plugins`:
+Claude Code and Node, version 18 or newer, have to be on the computer. `node --version` shows whether Node
+is there. If not, install it and open Claude Code again:
+
+```bash
+winget install OpenJS.NodeJS.LTS
+```
+
+From the folder that holds `rpa-plugins`:
 
 ```bash
 claude plugin marketplace add ./rpa-plugins

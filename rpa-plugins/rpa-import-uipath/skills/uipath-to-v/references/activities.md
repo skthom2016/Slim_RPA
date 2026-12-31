@@ -194,7 +194,7 @@ Fill `describe`, `role` and `label` from the selector (`tag`, `type`, `aaname`, 
 | `LookupDataTable` | Lookup Data Table | `table.lookup`† | `table`, `value`, `column`, `returnColumn`; `CellValue` → `result` | `RowIndex` is a second output; not found gives -1 | documentation |
 | `RemoveDuplicateRows` | Remove Duplicate Rows | `table.removeDuplicates`† | `table`; `result` | Compares whole rows | documentation |
 | `OutputDataTable` | Output Data Table as Text | `table.toText`† | `table`; `Text` → `result` | | documentation |
-| `GenerateDataTable` | Generate Data Table From Text | `table.fromText`† | `Input` → `text`; `result` | Separators, header options → `uipath` | documentation |
+| `GenerateDataTable` | Generate Data Table From Text | `table.fromText`† | `Input` → `text`; `result` | Separators, header options → `uipath`. Rows with names or addresses of people: replaced as in rule 5 of `SKILL.md`, with a `note` | documentation |
 | `CollectionToDataTable` | Collection to DataTable | `var.set` | `value` = `expr` with `intent`; `result` | | documentation |
 | `GetRowItem` | Get Row Item | `var.set` | `value` = `{ "ref": "<row>.<column>" }`; `Value` → `result` | | documentation |
 | `UpdateRowItem` | Update Row Item | `table.setCell`† | `row`, `column`, `value` | Also for an Assign to `row(expression)` | documentation |

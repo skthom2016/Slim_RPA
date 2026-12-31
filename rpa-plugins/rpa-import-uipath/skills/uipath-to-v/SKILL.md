@@ -39,15 +39,30 @@ answers someone gave.
    in `credentials`. The report says where it stands, never what it is. A
    password the bot makes itself by a rule is not such a secret: record the rule as the bot has it,
    marked `sensitive`, and name the weakness in `observations`.
-5. **Do not guess.** What the package does not say is a question. While a question is open, V holds
+5. **No data of people is copied**, also not from rows that look made up: no names, personal email
+   addresses or phone numbers from workbooks, logs or test tables, in any output. A table of rows
+   written in a workflow keeps its columns, its number of rows and the values that matter for the
+   bot, such as an empty field or a wrong amount; names become `Person 1`, addresses
+   `person1@example.com`, in `args` and in `sourceText`, and the `note` says so. An address the bot
+   itself uses, such as a team mailbox it sends to, stays.
+6. **Do not guess.** What the package does not say is a question. While a question is open, V holds
    what the bot does today. A weakness of the bot goes into `observations`; it is not repaired.
-6. **Only what is there.** Sections and fields the bot has no content for are left out.
+7. **Only what is there.** Sections and fields the bot has no content for are left out.
 
 ## Work
 
 Copy this list into the task list and work through it.
 
-### 1. Load the format
+### 1. Check Node and load the format
+
+```bash
+node --version
+```
+
+When the command is not found, or the version is older than 18, stop: write no files and do not do the
+work of the scripts by hand. Tell the user that the plugin needs Node, and how to get it: on Windows
+`winget install OpenJS.NodeJS.LTS`, otherwise from https://nodejs.org. Afterwards Claude Code has to be
+closed and opened again. Install it only when the user asks for it.
 
 Load the `v-format` skill of the plugin `rpa-v-core`. Read its `references/v-format.md`, and note
 the commands of the validator and the summary. If the skill is not available, stop and say that

@@ -13,6 +13,17 @@ about it, and writes only what was confirmed into the V document.
 
 ## Before you start
 
+Check that Node is there; the scripts need it.
+
+```bash
+node --version
+```
+
+When the command is not found, or the version is older than 18, stop: write no files and do not do the
+work of the scripts by hand. Tell the user that the plugin needs Node, and how to get it: on Windows
+`winget install OpenJS.NodeJS.LTS`, otherwise from https://nodejs.org. Afterwards Claude Code has to be
+closed and opened again. Install it only when the user asks for it.
+
 Read `${CLAUDE_PLUGIN_ROOT}/skills/v-format/references/v-format.md`. It defines every field of V;
 do not write fields from memory.
 
