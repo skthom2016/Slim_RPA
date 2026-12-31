@@ -71,11 +71,11 @@
           "parameters": {
             "command": "$l = @'\n${empName.value} (${empId.value}) is already onboarded - skipping.\n'@\nWrite-Output $l"
           } },
-        { "stepNumber": 11, "action": "endif" },
-        { "stepNumber": 12, "action": "else" },
+        { "stepNumber": 11, "action": "endif", "description": "added: End of the condition" },
+        { "stepNumber": 12, "action": "else", "description": "added: Otherwise" },
         { "stepNumber": 13, "action": "shell.run", "description": "main-6: No row left",
           "parameters": { "shell": "cmd", "command": "echo none", "storeAs": "state" } },
-        { "stepNumber": 14, "action": "endif" }
+        { "stepNumber": 14, "action": "endif", "description": "added: End of the condition" }
       ]
     },
     {
@@ -89,17 +89,17 @@
           "parameters": { "left": "${param.empName.value}", "op": "notEmpty" } },
         { "stepNumber": 3, "action": "fill", "description": "onboard-3: Employee Full Name",
           "parameters": { "css": "#empName", "value": "${param.empName.value}" } },
-        { "stepNumber": 4, "action": "endif" },
+        { "stepNumber": 4, "action": "endif", "description": "added: End of the condition" },
         { "stepNumber": 5, "action": "if", "description": "onboard-4: only when the id is not empty",
           "parameters": { "left": "${param.empId.value}", "op": "notEmpty" } },
         { "stepNumber": 6, "action": "fill", "description": "onboard-4: Employee ID",
           "parameters": { "css": "#empId", "value": "${param.empId.value}" } },
-        { "stepNumber": 7, "action": "endif" },
+        { "stepNumber": 7, "action": "endif", "description": "added: End of the condition" },
         { "stepNumber": 8, "action": "if", "description": "onboard-5: only when the department is not empty",
           "parameters": { "left": "${param.dept.value}", "op": "notEmpty" } },
         { "stepNumber": 9, "action": "select", "description": "onboard-5: Department",
           "parameters": { "css": "#dept", "value": "${param.dept.value}" } },
-        { "stepNumber": 10, "action": "endif" },
+        { "stepNumber": 10, "action": "endif", "description": "added: End of the condition" },
         { "stepNumber": 11, "action": "fill", "description": "onboard-6: Company Email",
           "parameters": { "css": "#empEmail", "value": "${param.empEmail.value}" } },
         { "stepNumber": 12, "action": "fill", "description": "main-12, onboard-7: Temporary Password",

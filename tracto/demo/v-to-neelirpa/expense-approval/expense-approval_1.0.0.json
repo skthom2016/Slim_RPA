@@ -248,7 +248,8 @@
         },
         {
           "stepNumber": 26,
-          "action": "endif"
+          "action": "endif",
+          "description": "added: End of the condition"
         },
         {
           "stepNumber": 27,
@@ -356,11 +357,13 @@
         },
         {
           "stepNumber": 38,
-          "action": "endif"
+          "action": "endif",
+          "description": "added: End of the condition"
         },
         {
           "stepNumber": 39,
-          "action": "endif"
+          "action": "endif",
+          "description": "added: End of the condition"
         },
         {
           "stepNumber": 40,
@@ -397,7 +400,8 @@
         },
         {
           "stepNumber": 43,
-          "action": "endif"
+          "action": "endif",
+          "description": "added: End of the condition"
         },
         {
           "stepNumber": 44,
@@ -409,11 +413,13 @@
         },
         {
           "stepNumber": 45,
-          "action": "endif"
+          "action": "endif",
+          "description": "added: End of the condition"
         },
         {
           "stepNumber": 46,
-          "action": "endwhile"
+          "action": "endwhile",
+          "description": "added: End of the loop"
         },
         {
           "stepNumber": 47,

@@ -178,7 +178,7 @@ Use it after every step that opens a window, screen or dialog, instead of a long
 Stores whether a window whose title contains `window` is open: `found` is `"true"` or `"false"`, `title` the full title or empty. `waitMs` (default `0`, at most `300000`) keeps looking that long before answering `"false"`. **Never fails** because the window is absent; that is what makes it usable in an `if`. Same matching as every `window` parameter (hidden and tool windows skipped).
 
 ```json
-{ "action": "window.exists", "parameters": { "window": "Confirm Save As", "waitMs": "2000", "storeAs": "replace" } }
+{ "action": "window.exists", "description": "Look for the Confirm Save As window", "parameters": { "window": "Confirm Save As", "waitMs": "2000", "storeAs": "replace" } }
 ```
 
 Use `window.wait` when the window must appear (it fails the run); use `window.exists` when it may or may not.

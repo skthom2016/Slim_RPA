@@ -78,14 +78,14 @@ Build three things.
       "runtime": "browser",
       "profile": "default",
       "steps": [
-        { "stepNumber": 1, "action": "navigate", "parameters": { "url": "https://acme-test.uipath.com/invoices/search" } },
-        { "stepNumber": 2, "action": "wait", "parameters": { "css": "#invoiceNumber", "timeoutMs": "15000" } },
-        { "stepNumber": 3, "action": "fill", "parameters": { "css": "#invoiceNumber", "value": "${param.invoiceId}" } },
-        { "stepNumber": 4, "action": "click", "parameters": { "role": "button", "name": "Search" } },
-        { "stepNumber": 5, "action": "wait", "parameters": { "css": "table.table td:nth-child(3)", "timeoutMs": "15000" } },
-        { "stepNumber": 6, "action": "getText", "parameters": { "css": "table.table td:nth-child(3)", "storeAs": "invItem" } },
-        { "stepNumber": 7, "action": "getText", "parameters": { "css": "table.table td:nth-child(4)", "storeAs": "invTotal" } },
-        { "stepNumber": 8, "action": "getText", "parameters": { "css": "table.table td:nth-child(5)", "storeAs": "invDate" } }
+        { "stepNumber": 1, "action": "navigate", "description": "Open the invoice search page", "parameters": { "url": "https://acme-test.uipath.com/invoices/search" } },
+        { "stepNumber": 2, "action": "wait", "description": "Wait for the invoice number box", "parameters": { "css": "#invoiceNumber", "timeoutMs": "15000" } },
+        { "stepNumber": 3, "action": "fill", "description": "Enter the invoice number", "parameters": { "css": "#invoiceNumber", "value": "${param.invoiceId}" } },
+        { "stepNumber": 4, "action": "click", "description": "Click Search", "parameters": { "role": "button", "name": "Search" } },
+        { "stepNumber": 5, "action": "wait", "description": "Wait for the search result", "parameters": { "css": "table.table td:nth-child(3)", "timeoutMs": "15000" } },
+        { "stepNumber": 6, "action": "getText", "description": "Read the invoice item", "parameters": { "css": "table.table td:nth-child(3)", "storeAs": "invItem" } },
+        { "stepNumber": 7, "action": "getText", "description": "Read the invoice total", "parameters": { "css": "table.table td:nth-child(4)", "storeAs": "invTotal" } },
+        { "stepNumber": 8, "action": "getText", "description": "Read the invoice date", "parameters": { "css": "table.table td:nth-child(5)", "storeAs": "invDate" } }
       ]
     }
   ]
@@ -233,11 +233,11 @@ when it never comes.
    `LOOP_LIMIT`, so nothing goes on into the wrong screen.
 
    ```json
-   { "action": "while",         "parameters": { "maxIterations": "60", "onError": "stop" } },
-   { "action": "window.exists", "parameters": { "window": "Export as", "storeAs": "screen1" } },
-   { "action": "break",         "parameters": { "left": "${screen1.found}", "op": "equals", "right": "true" } },
-   { "action": "delay",         "parameters": { "ms": "500" } },
-   { "action": "endwhile" }
+   { "action": "while", "description": "Repeat the steps of the loop",         "parameters": { "maxIterations": "60", "onError": "stop" } },
+   { "action": "window.exists", "description": "Look for the Export as window", "parameters": { "window": "Export as", "storeAs": "screen1" } },
+   { "action": "break", "description": "Leave the loop once it is there",         "parameters": { "left": "${screen1.found}", "op": "equals", "right": "true" } },
+   { "action": "delay", "description": "Wait 500 ms",         "parameters": { "ms": "500" } },
+   { "action": "endwhile", "description": "End of the loop" }
    ```
 
    60 passes x 0.5 s = a 30 s limit. The `delay` here is the pause **between checks**, not a
@@ -267,12 +267,12 @@ when it never comes.
 The same blocks work in desktop, browser and terminal segments. For a choice about what is on this PC or page now, or about a value already read. A probe stores what it sees, and `if` compares it:
 
 ```json
-{ "stepNumber": 10, "action": "window.exists", "parameters": { "window": "Confirm Save As", "waitMs": "2000", "storeAs": "replace" } },
-{ "stepNumber": 11, "action": "if",   "parameters": { "left": "${replace.found}", "op": "equals", "right": "true" } },
-{ "stepNumber": 12, "action": "key",  "parameters": { "key": "%y", "window": "Confirm Save As" } },
-{ "stepNumber": 13, "action": "else" },
-{ "stepNumber": 14, "action": "delay", "parameters": { "ms": "200" } },
-{ "stepNumber": 15, "action": "endif" }
+{ "stepNumber": 10, "action": "window.exists", "description": "Look for the Confirm Save As window", "parameters": { "window": "Confirm Save As", "waitMs": "2000", "storeAs": "replace" } },
+{ "stepNumber": 11, "action": "if", "description": "Check whether replace.found is true",   "parameters": { "left": "${replace.found}", "op": "equals", "right": "true" } },
+{ "stepNumber": 12, "action": "key", "description": "Confirm replacing the file",  "parameters": { "key": "%y", "window": "Confirm Save As" } },
+{ "stepNumber": 13, "action": "else", "description": "Otherwise" },
+{ "stepNumber": 14, "action": "delay", "description": "Wait 200 ms", "parameters": { "ms": "200" } },
+{ "stepNumber": 15, "action": "endif", "description": "End of the condition" }
 ```
 
 - `left` and `right` may hold any `${...}` that is set by then: a probe's `found`, an earlier output, `${param.role}`. A name that is **not set fails the step** instead of being compared as text. `${env:...}` and `${secret:...}` may not be used in a condition.
@@ -280,16 +280,16 @@ The same blocks work in desktop, browser and terminal segments. For a choice abo
 - **`elseif`** takes the same parameters as `if` and is checked only when every `if` and `elseif` above it in the same block did not hold. `else` is optional and comes last. Blocks nest. One chain needs one `endif`:
 
   ```json
-  { "stepNumber": 2, "action": "if",     "parameters": { "left": "${role.value}", "op": "equals", "right": "Manager" } },
-  { "stepNumber": 4, "action": "elseif", "parameters": { "left": "${role.value}", "op": "equals", "right": "Developer" } },
-  { "stepNumber": 6, "action": "else" },
-  { "stepNumber": 8, "action": "endif" }
+  { "stepNumber": 2, "action": "if", "description": "Check whether role.value is Manager",     "parameters": { "left": "${role.value}", "op": "equals", "right": "Manager" } },
+  { "stepNumber": 4, "action": "elseif", "description": "Otherwise check whether role.value is Developer", "parameters": { "left": "${role.value}", "op": "equals", "right": "Developer" } },
+  { "stepNumber": 6, "action": "else", "description": "Otherwise" },
+  { "stepNumber": 8, "action": "endif", "description": "End of the condition" }
   ```
 
 - **Several conditions in one `if`, `elseif` or `when`:** add `left2` / `op2` / `right2`, `left3` ... up to `left9`. `match` combines them: `all` (the default, AND) or `any` (OR). `ignoreCase` applies to all of them.
 
   ```json
-  { "action": "if", "parameters": { "match": "any",
+  { "action": "if", "description": "Check whether any of the conditions holds", "parameters": { "match": "any",
       "left": "${role.value}", "op": "equals", "right": "Manager",
       "left2": "${role.value}", "op2": "equals", "right2": "Lead" } }
   ```
@@ -327,13 +327,13 @@ When the rule is more than `if` can say (many conditions together, arithmetic, d
   "parameters": { "url": "${param.rulesApi}/decide/invoice", "contentType": "application/json",
                   "body": "{\"amount\":\"${param.invoice.amount}\",\"vendor\":\"${param.invoice.vendor}\"}",
                   "storeAs": "decision" } },
-{ "stepNumber": 5, "action": "if",     "parameters": { "left": "${decision.action}", "op": "equals", "right": "approve" } },
+{ "stepNumber": 5, "action": "if", "description": "Check whether decision.action is approve",     "parameters": { "left": "${decision.action}", "op": "equals", "right": "approve" } },
 { "stepNumber": 6, "action": "...approve steps..." },
-{ "stepNumber": 7, "action": "elseif", "parameters": { "left": "${decision.action}", "op": "equals", "right": "hold" } },
+{ "stepNumber": 7, "action": "elseif", "description": "Otherwise check whether decision.action is hold", "parameters": { "left": "${decision.action}", "op": "equals", "right": "hold" } },
 { "stepNumber": 8, "action": "...hold steps..." },
-{ "stepNumber": 9, "action": "else" },
+{ "stepNumber": 9, "action": "else", "description": "Otherwise" },
 { "stepNumber": 10, "action": "...record the unexpected answer ${decision.action} and ${decision.reason}..." },
-{ "stepNumber": 11, "action": "endif" }
+{ "stepNumber": 11, "action": "endif", "description": "End of the condition" }
 ```
 
 - **Who calls it, per runtime.** Every runtime the same way: an `http.post` (or `http.get`) step with `storeAs`, so the top-level fields of a JSON reply become `${decision.<field>}` in the same segment and `${param.decision.<field>}` in later ones. A value put into the JSON body is escaped, so text read off a page or out of a command cannot break it. A segment's `when` can branch on an answer an earlier segment got.
@@ -350,6 +350,10 @@ When the rule is more than `if` can say (many conditions together, arithmetic, d
 
 The same blocks work in desktop, browser and terminal segments. For repeating steps that one runtime can do on its own, for example looking up every invoice of a sheet on a website. The app or browser stays open between passes, so it is the fastest loop.
 
+**Every step needs a `description`**, in desktop, browser and terminal segments, also `else`,
+`endif`, `finally` and `endwhile`: the Designer rejects a script without one (`VAL-011`), and so does
+the validator.
+
 | Marker | Parameters | Meaning |
 |---|---|---|
 | `while` | Optional condition (the keys of `if`), `maxIterations`, `timeoutMinutes`, `onError` (`continue` default, or `stop`) | Start of the loop. A condition is checked before each pass; without one the loop runs until a `break` |
@@ -363,21 +367,21 @@ The same blocks work in desktop, browser and terminal segments. For repeating st
 The usual shape, one sheet row per pass (verified, `templates/inline-step-loop-sheet.json`, browser):
 
 ```json
-{ "stepNumber": 6,  "action": "http.post", "parameters": { "url": "${param.sheetApi}/row/reset",
+{ "stepNumber": 6,  "action": "http.post", "description": "Reset the row pointer", "parameters": { "url": "${param.sheetApi}/row/reset",
     "body": "{\"source\":{\"path\":\"${param.excelPath}\",\"sheet\":\"${param.sheet}\"}}" } },
-{ "stepNumber": 7,  "action": "while",     "parameters": { "maxIterations": "1000", "onError": "continue" } },
-{ "stepNumber": 8,  "action": "http.post", "parameters": { "url": "${param.sheetApi}/row/next",
+{ "stepNumber": 7,  "action": "while", "description": "Repeat the steps of the loop",     "parameters": { "maxIterations": "1000", "onError": "continue" } },
+{ "stepNumber": 8,  "action": "http.post", "description": "Take the next row", "parameters": { "url": "${param.sheetApi}/row/next",
     "body": "{\"source\":{\"path\":\"${param.excelPath}\",\"sheet\":\"${param.sheet}\"}}", "storeAs": "next" } },
-{ "stepNumber": 9,  "action": "break",     "parameters": { "left": "${next.done}", "op": "equals", "right": "true" } },
+{ "stepNumber": 9,  "action": "break", "description": "Leave the loop when no row is left",     "parameters": { "left": "${next.done}", "op": "equals", "right": "true" } },
 { "stepNumber": 10, "action": "...the work for one row, reading ${next.Id}..." },
-{ "stepNumber": 18, "action": "http.post", "parameters": { "url": "${param.sheetApi}/update",
+{ "stepNumber": 18, "action": "http.post", "description": "Write the result back to the row", "parameters": { "url": "${param.sheetApi}/update",
     "body": "{\"source\":{...},\"rows\":[{\"row\":${next.row},\"values\":{\"Status\":\"Done\",\"Message\":\"pass ${loop.index}\"}}]}" } },
-{ "stepNumber": 19, "action": "finally" },
-{ "stepNumber": 20, "action": "if",        "parameters": { "left": "${loop.failed}", "op": "equals", "right": "true" } },
-{ "stepNumber": 21, "action": "http.post", "parameters": { "url": "${param.sheetApi}/update",
+{ "stepNumber": 19, "action": "finally", "description": "Steps that run after every pass" },
+{ "stepNumber": 20, "action": "if", "description": "Check whether loop.failed is true",        "parameters": { "left": "${loop.failed}", "op": "equals", "right": "true" } },
+{ "stepNumber": 21, "action": "http.post", "description": "Write the result back to the row", "parameters": { "url": "${param.sheetApi}/update",
     "body": "{\"source\":{...},\"rows\":[{\"row\":${next.row},\"values\":{\"Status\":\"Failed\",\"Message\":\"${loop.error}\"}}]}" } },
-{ "stepNumber": 22, "action": "endif" },
-{ "stepNumber": 23, "action": "endwhile" }
+{ "stepNumber": 22, "action": "endif", "description": "End of the condition" },
+{ "stepNumber": 23, "action": "endwhile", "description": "End of the loop" }
 ```
 
 How it repeats: the runtime walks the steps by position. `endwhile` sends it back to `while`; `break` sends it past `endwhile`. A failed step (with `onError` `continue`) sends it to `finally`, then the next pass. Nothing is copied.
@@ -510,26 +514,26 @@ step loop of this kind is in a terminal segment; for a browser or desktop step l
 2. In a **step loop**:
 
    ```json
-   { "action": "while", "parameters": { "maxIterations": "100000", "onError": "stop" } },
-   { "action": "shell.run", "parameters": { "shell": "cmd", "command": "set /a ${loop.index}+1", "storeAs": "row" } },
-   { "action": "break", "parameters": { "left": "${row.value}", "op": "gt", "right": "${last.value}" } },
-   { "action": "http.post", "parameters": { "url": "${param.sheetService}/cell",
+   { "action": "while", "description": "Repeat the steps of the loop", "parameters": { "maxIterations": "100000", "onError": "stop" } },
+   { "action": "shell.run", "description": "Work out the next row number", "parameters": { "shell": "cmd", "command": "set /a ${loop.index}+1", "storeAs": "row" } },
+   { "action": "break", "description": "Leave the loop after the last row", "parameters": { "left": "${row.value}", "op": "gt", "right": "${last.value}" } },
+   { "action": "http.post", "description": "Read one cell of the row", "parameters": { "url": "${param.sheetService}/cell",
        "body": "{\"source\":{\"path\":\"${param.workFolder}/Data/Items.xlsx\",\"sheet\":\"Sheet1\"},\"row\":${row.value},\"column\":\"Id\"}",
        "storeAs": "id" } },
    { "action": "...the work for one row, reading ${id.value}..." },
-   { "action": "endwhile" }
+   { "action": "endwhile", "description": "End of the loop" }
    ```
 
 3. In a **segment loop**, the first segment of the loop takes the next row, and says when none is
    left:
 
    ```json
-   { "action": "shell.run", "parameters": { "shell": "cmd", "command": "set /a ${param.loop.index}+1", "storeAs": "row" } },
-   { "action": "if", "parameters": { "left": "${row.value}", "op": "lte", "right": "${param.last.value}" } },
+   { "action": "shell.run", "description": "Work out the next row number", "parameters": { "shell": "cmd", "command": "set /a ${param.loop.index}+1", "storeAs": "row" } },
+   { "action": "if", "description": "Check whether row.value is at most last.value", "parameters": { "left": "${row.value}", "op": "lte", "right": "${param.last.value}" } },
    { "action": "...the /cell calls, then a step that stores state..." },
-   { "action": "else" },
-   { "action": "shell.run", "parameters": { "shell": "cmd", "command": "echo none", "storeAs": "state" } },
-   { "action": "endif" }
+   { "action": "else", "description": "Otherwise" },
+   { "action": "shell.run", "description": "Set the starting state", "parameters": { "shell": "cmd", "command": "echo none", "storeAs": "state" } },
+   { "action": "endif", "description": "End of the condition" }
    ```
 
    with `"breakWhen": { "left": "${param.state.value}", "op": "equals", "right": "none" }`, and a

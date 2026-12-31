@@ -62,6 +62,9 @@ Choosing the design, or a task that needs something no action or service does: t
 
 A flat script has `"targetRuntime": "terminal"`; in a segmented script the segment has
 `"runtime": "terminal"`. Steps number from 1. Every parameter value is a string.
+**Every step needs a `description`**, in desktop, browser and terminal segments, also `else`,
+`endif`, `finally` and `endwhile`: the Designer rejects a script without one (`VAL-011`), and so does
+the validator.
 
 ```json
 { "id": "nightly-checks", "name": "Nightly Checks", "version": "1.0.0", "targetRuntime": "terminal",

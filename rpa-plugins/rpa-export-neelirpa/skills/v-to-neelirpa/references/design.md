@@ -72,7 +72,7 @@ The row number needs `shell.run`, so a step loop of this kind is in a terminal s
 The command for a row number:
 
 ```json
-{ "action": "shell.run", "parameters": { "shell": "cmd", "command": "set /a ${loop.index}+1", "storeAs": "row" } }
+{ "action": "shell.run", "description": "Work out the next row number", "parameters": { "shell": "cmd", "command": "set /a ${loop.index}+1", "storeAs": "row" } }
 ```
 
 ## 5. Errors and reruns

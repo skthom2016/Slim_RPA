@@ -55,7 +55,7 @@ Ran to `SUCCEEDED` on a live browser worker; the heading reached a later desktop
   "parameters": { "css": "#b_results .b_algo h2 >> nth=0", "waitMs": "4000", "storeAs": "results" } },
 { "stepNumber": 6, "action": "break", "description": "They did",
   "parameters": { "left": "${results.found}", "op": "equals", "right": "true" } },
-{ "stepNumber": 7, "action": "endwhile" },
+{ "stepNumber": 7, "action": "endwhile", "description": "End of the loop" },
 { "stepNumber": 8, "action": "getText", "description": "Read the first heading",
   "parameters": { "css": "#b_results .b_algo h2 >> nth=0", "storeAs": "headline" } }
 ```
@@ -375,13 +375,13 @@ Each `_PASSWORD` variable points at its own secret. Use the number shown on the 
 
 ```json
 { "name": "Sign in to one portal", "runtime": "browser", "steps": [
-  { "stepNumber": 1, "action": "navigate", "parameters": { "url": "${param.url}" } },
-  { "stepNumber": 2, "action": "fill",
+  { "stepNumber": 1, "action": "navigate", "description": "Open the page", "parameters": { "url": "${param.url}" } },
+  { "stepNumber": 2, "action": "fill", "description": "Enter the user name",
     "parameters": { "label": "User ID", "value": "${env:GP100_${param.site}_USERNAME}" } },
-  { "stepNumber": 3, "action": "fill",
+  { "stepNumber": 3, "action": "fill", "description": "Enter the password",
     "parameters": { "label": "Password", "value": "${env:GP100_${param.site}_PASSWORD}" } },
-  { "stepNumber": 4, "action": "click", "parameters": { "role": "button", "name": "Sign in" } },
-  { "stepNumber": 5, "action": "assert",
+  { "stepNumber": 4, "action": "click", "description": "Click Sign in", "parameters": { "role": "button", "name": "Sign in" } },
+  { "stepNumber": 5, "action": "assert", "description": "Check that the status reads Signed in",
     "parameters": { "kind": "textEquals", "css": "#status", "expected": "Signed in" } }
 ] }
 ```

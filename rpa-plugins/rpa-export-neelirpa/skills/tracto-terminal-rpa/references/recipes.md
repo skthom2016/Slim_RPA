@@ -143,7 +143,7 @@ $list
 ```
 
 ```json
-{ "stepNumber": 8, "action": "if", "parameters": { "left": "${done.value}", "op": "contains", "right": "|${id.value}|" } }
+{ "stepNumber": 8, "action": "if", "description": "Check whether done.value contains |id.value|", "parameters": { "left": "${done.value}", "op": "contains", "right": "|${id.value}|" } }
 ```
 
 A step keeps 100,000 characters of output and cuts the rest, hence the length check.

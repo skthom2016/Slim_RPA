@@ -98,7 +98,7 @@ Choosing the design, or a task that needs something no action or service does: t
           "parameters": { "css": "#b_results .b_algo h2 >> nth=0", "waitMs": "4000", "storeAs": "results" } },
         { "stepNumber": 6, "action": "break", "description": "They did",
           "parameters": { "left": "${results.found}", "op": "equals", "right": "true" } },
-        { "stepNumber": 7, "action": "endwhile" },
+        { "stepNumber": 7, "action": "endwhile", "description": "End of the loop" },
         { "stepNumber": 8, "action": "getText", "description": "Read the first heading",
           "parameters": { "css": "#b_results .b_algo h2 >> nth=0", "storeAs": "headline" } }
       ]
@@ -212,7 +212,7 @@ choice for a search or any public page and lets several runs go at once.
    before writing anything that repeats or branches, and pick **inline flow** or **main-child
    architecture** (above).
    - **Inline flow:** branch with `if`, usually on the `exists` probe:
-     `{ "action": "exists", "parameters": { "role": "button", "name": "Accept", "waitMs": "2000", "storeAs": "banner" } }`
+     `{ "action": "exists", "description": "Look for the Accept button", "parameters": { "role": "button", "name": "Accept", "waitMs": "2000", "storeAs": "banner" } }`
      stores `found` (`true`/`false`) and `count`, and never fails when the element is missing.
      A `when` on the segment runs or skips it as a whole. A rule too hard for `if` is asked of a
      Go API with an `http.post` step (here or in an earlier segment); branch on its answer. Always

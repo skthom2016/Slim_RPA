@@ -30,17 +30,17 @@ Open File Explorer on a folder: `"executable": "explorer.exe", "args": "C:\\User
 ```json
 { "stepNumber": 1, "action": "key",   "description": "Open the Run dialog", "parameters": { "key": "{LWIN}r" } },
 { "stepNumber": 2, "action": "while", "description": "Check every half second until the Run dialog is in front (30 s limit)", "parameters": { "maxIterations": "60", "onError": "stop" } },
-{ "stepNumber": 3, "action": "window.exists", "parameters": { "window": "Run", "storeAs": "run" } },
+{ "stepNumber": 3, "action": "window.exists", "description": "Look for the Run window", "parameters": { "window": "Run", "storeAs": "run" } },
 { "stepNumber": 4, "action": "break", "description": "The title is exactly Run", "parameters": { "left": "${run.title}", "op": "equals", "right": "Run" } },
-{ "stepNumber": 5, "action": "delay", "parameters": { "ms": "500" } },
-{ "stepNumber": 6, "action": "endwhile" },
+{ "stepNumber": 5, "action": "delay", "description": "Wait 500 ms", "parameters": { "ms": "500" } },
+{ "stepNumber": 6, "action": "endwhile", "description": "End of the loop" },
 { "stepNumber": 7, "action": "type",  "description": "Command to run", "parameters": { "value": "cmd /c mkdir C:\\Users\\me\\Documents\\archive" } },
 { "stepNumber": 8, "action": "key",   "description": "Run it", "parameters": { "key": "Enter" } },
 { "stepNumber": 9, "action": "while", "description": "Check until the folder exists (30 s limit)", "parameters": { "maxIterations": "60", "onError": "stop" } },
-{ "stepNumber": 10, "action": "file.exists", "parameters": { "path": "C:\\Users\\me\\Documents\\archive", "type": "folder", "storeAs": "made" } },
-{ "stepNumber": 11, "action": "break", "parameters": { "left": "${made.found}", "op": "equals", "right": "true" } },
-{ "stepNumber": 12, "action": "delay", "parameters": { "ms": "500" } },
-{ "stepNumber": 13, "action": "endwhile" }
+{ "stepNumber": 10, "action": "file.exists", "description": "Check whether the folder exists", "parameters": { "path": "C:\\Users\\me\\Documents\\archive", "type": "folder", "storeAs": "made" } },
+{ "stepNumber": 11, "action": "break", "description": "Leave the loop once it is there", "parameters": { "left": "${made.found}", "op": "equals", "right": "true" } },
+{ "stepNumber": 12, "action": "delay", "description": "Wait 500 ms", "parameters": { "ms": "500" } },
+{ "stepNumber": 13, "action": "endwhile", "description": "End of the loop" }
 ```
 
 The loop on the Run dialog compares the whole title: `window.exists` matches part of a title, and
@@ -58,8 +58,8 @@ Rules:
 **Verified.**
 
 ```json
-{ "stepNumber": 1, "action": "app.launch",   "parameters": { "executable": "notepad.exe" } },
-{ "stepNumber": 2, "action": "delay",        "parameters": { "ms": "1500" } },
+{ "stepNumber": 1, "action": "app.launch", "description": "Open Notepad",   "parameters": { "executable": "notepad.exe" } },
+{ "stepNumber": 2, "action": "delay", "description": "Wait 1500 ms",        "parameters": { "ms": "1500" } },
 { "stepNumber": 3, "action": "notepad.type", "description": "Content", "parameters": { "text": "Hello from Tracto ${now.local}" } },
 { "stepNumber": 4, "action": "file.saveAs",  "description": "Save it", "parameters": { "filePath": "C:\\Users\\me\\Documents\\note1.txt" } }
 ```
@@ -91,11 +91,11 @@ Multi-line text: `"text": "Line 1\r\nLine 2\r\nLine 3"`.
 **Verified** on a Windows 11 machine. Use when you want Recycle Bin behaviour or a visible, human-like flow.
 
 ```json
-{ "stepNumber": 1, "action": "app.launch", "parameters": { "executable": "explorer.exe", "args": "C:\\data" } },
-{ "stepNumber": 2, "action": "delay",      "parameters": { "ms": "2500" } },
+{ "stepNumber": 1, "action": "app.launch", "description": "Open File Explorer", "parameters": { "executable": "explorer.exe", "args": "C:\\data" } },
+{ "stepNumber": 2, "action": "delay", "description": "Wait 2500 ms",      "parameters": { "ms": "2500" } },
 { "stepNumber": 3, "action": "navigate",   "description": "Window is titled with the folder name", "parameters": { "window": "data" } },
 { "stepNumber": 4, "action": "type",       "description": "Typing a file name selects it", "parameters": { "value": "a.txt" } },
-{ "stepNumber": 5, "action": "key",        "parameters": { "key": "Ctrl+C" } },
+{ "stepNumber": 5, "action": "key", "description": "Copy the selected text",        "parameters": { "key": "Ctrl+C" } },
 { "stepNumber": 6, "action": "key",        "description": "Pasting in the same folder makes 'a - Copy.txt'", "parameters": { "key": "Ctrl+V" } }
 ```
 
@@ -158,9 +158,9 @@ When a script opens a PDF it can still: show it on screen, print it (`key Ctrl+P
 
 ```json
 { "stepNumber": 1, "action": "http.get", "description": "Call the API", "parameters": { "url": "http://localhost:3000/api/hello", "storeAs": "api" } },
-{ "stepNumber": 2, "action": "app.launch", "parameters": { "executable": "notepad.exe" } },
-{ "stepNumber": 3, "action": "delay", "parameters": { "ms": "1500" } },
-{ "stepNumber": 4, "action": "notepad.type", "parameters": { "text": "${now.local}: ${api.body}" } }
+{ "stepNumber": 2, "action": "app.launch", "description": "Open Notepad", "parameters": { "executable": "notepad.exe" } },
+{ "stepNumber": 3, "action": "delay", "description": "Wait 1500 ms", "parameters": { "ms": "1500" } },
+{ "stepNumber": 4, "action": "notepad.type", "description": "Type the result into Notepad", "parameters": { "text": "${now.local}: ${api.body}" } }
 ```
 
 POST with a JSON body (inner quotes escaped):
@@ -249,17 +249,17 @@ One file, two segments. The desktop segment reads the text; the browser segment 
   "params": { "notePath": "C:\\data\\search-text.txt", "noteName": "search-text.txt" },
   "segments": [
     { "name": "Read the note", "runtime": "desktop", "steps": [
-      { "stepNumber": 1, "action": "app.launch", "parameters": { "executable": "notepad.exe", "args": "${param.notePath}" } },
-      { "stepNumber": 2, "action": "delay", "parameters": { "ms": "2000" } },
-      { "stepNumber": 3, "action": "key", "parameters": { "key": "Ctrl+A", "window": "${param.noteName} - Notepad" } },
-      { "stepNumber": 4, "action": "key", "parameters": { "key": "Ctrl+C", "window": "${param.noteName} - Notepad" } },
-      { "stepNumber": 5, "action": "delay", "parameters": { "ms": "500" } },
-      { "stepNumber": 6, "action": "clipboard.get", "parameters": { "storeAs": "note" } },
-      { "stepNumber": 7, "action": "key", "parameters": { "key": "Alt+F4", "window": "${param.noteName} - Notepad" } }
+      { "stepNumber": 1, "action": "app.launch", "description": "Open Notepad", "parameters": { "executable": "notepad.exe", "args": "${param.notePath}" } },
+      { "stepNumber": 2, "action": "delay", "description": "Wait 2000 ms", "parameters": { "ms": "2000" } },
+      { "stepNumber": 3, "action": "key", "description": "Select all the text", "parameters": { "key": "Ctrl+A", "window": "${param.noteName} - Notepad" } },
+      { "stepNumber": 4, "action": "key", "description": "Copy the selected text", "parameters": { "key": "Ctrl+C", "window": "${param.noteName} - Notepad" } },
+      { "stepNumber": 5, "action": "delay", "description": "Wait 500 ms", "parameters": { "ms": "500" } },
+      { "stepNumber": 6, "action": "clipboard.get", "description": "Read the clipboard", "parameters": { "storeAs": "note" } },
+      { "stepNumber": 7, "action": "key", "description": "Close the window", "parameters": { "key": "Alt+F4", "window": "${param.noteName} - Notepad" } }
     ] },
     { "name": "Search Bing", "runtime": "browser", "steps": [
-      { "stepNumber": 1, "action": "navigate", "parameters": { "url": "https://www.bing.com/" } },
-      { "stepNumber": 2, "action": "fill", "parameters": { "css": "#sb_form_q", "value": "${param.note.firstLine}" } }
+      { "stepNumber": 1, "action": "navigate", "description": "Open Bing", "parameters": { "url": "https://www.bing.com/" } },
+      { "stepNumber": 2, "action": "fill", "description": "Enter the search text", "parameters": { "css": "#sb_form_q", "value": "${param.note.firstLine}" } }
     ] }
   ]
 }
@@ -328,10 +328,10 @@ skill), and its full path reaches the desktop segment as `${param.<storeAs>.path
 
 ```json
 { "name": "Fetch the report", "runtime": "browser", "steps": [
-  { "stepNumber": 2, "action": "download", "parameters": { "role": "link", "name": "Download report", "storeAs": "report" } }
+  { "stepNumber": 2, "action": "download", "description": "Download the report", "parameters": { "role": "link", "name": "Download report", "storeAs": "report" } }
 ] },
 { "name": "Use the report", "runtime": "desktop", "steps": [
-  { "stepNumber": 1, "action": "file.read", "parameters": { "path": "${param.report.path}", "storeAs": "doc" } }
+  { "stepNumber": 1, "action": "file.read", "description": "Read the file", "parameters": { "path": "${param.report.path}", "storeAs": "doc" } }
 ] }
 ```
 

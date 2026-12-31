@@ -123,9 +123,9 @@ loop with `onError` `continue` that pass ends and `finally` runs. A value that m
 from a page) is guarded, and the field keeps what it had (**verified** with `fill` and `select`):
 
 ```json
-{ "stepNumber": 2, "action": "if",    "parameters": { "left": "${param.name.value}", "op": "notEmpty" } },
-{ "stepNumber": 3, "action": "fill",  "parameters": { "css": "#name", "value": "${param.name.value}" } },
-{ "stepNumber": 4, "action": "endif" }
+{ "stepNumber": 2, "action": "if", "description": "Check that name.value has a value",    "parameters": { "left": "${param.name.value}", "op": "notEmpty" } },
+{ "stepNumber": 3, "action": "fill", "description": "Enter the name",  "parameters": { "css": "#name", "value": "${param.name.value}" } },
+{ "stepNumber": 4, "action": "endif", "description": "End of the condition" }
 ```
 
 ## press

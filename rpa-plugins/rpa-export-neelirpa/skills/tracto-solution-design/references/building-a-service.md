@@ -122,7 +122,7 @@ test the count and fail the run from a terminal segment.
   "parameters": { "left": "${run.failed}", "op": "gt", "right": "0" } },
 { "stepNumber": 3, "action": "shell.run", "description": "Fail the run",
   "parameters": { "command": "[Console]::Error.WriteLine('${run.failed} row(s) failed'); exit 1" } },
-{ "stepNumber": 4, "action": "endif" }
+{ "stepNumber": 4, "action": "endif", "description": "End of the condition" }
 ```
 
 `/rows/process` stands for the call that is built. In a desktop or browser script the last three

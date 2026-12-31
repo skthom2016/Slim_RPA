@@ -16,6 +16,9 @@ several of them.
 A Tracto SAP script is an ordinary Tracto script. Write its desktop segments with the rules of the
 `tracto-desktop-rpa` skill (format, `stepNumber`, all values as strings, `${param.x}`, `storeAs`,
 the validator). This skill adds what is particular to SAP.
+**Every step needs a `description`**, in desktop, browser and terminal segments, also `else`,
+`endif`, `finally` and `endwhile`: the Designer rejects a script without one (`VAL-011`), and so does
+the validator.
 
 Values worked out from exported data, looking a row up in a sheet, report rows (`/append`) and mail
 (`integration-service`) follow `../tracto-terminal-rpa/references/recipes.md`; choosing the design, and anything no action or
@@ -107,11 +110,11 @@ A screen change takes as long as the SAP system needs, which changes with its lo
 fixed `delay`, check for the screen every half second, up to a limit:
 
 ```json
-{ "action": "while",         "parameters": { "maxIterations": "120", "onError": "stop" } },
-{ "action": "window.exists", "parameters": { "window": "SAP Easy Access", "storeAs": "screen3" } },
-{ "action": "break",         "parameters": { "left": "${screen3.found}", "op": "equals", "right": "true" } },
-{ "action": "delay",         "parameters": { "ms": "500" } },
-{ "action": "endwhile" }
+{ "action": "while", "description": "Repeat the steps of the loop",         "parameters": { "maxIterations": "120", "onError": "stop" } },
+{ "action": "window.exists", "description": "Look for the SAP Easy Access window", "parameters": { "window": "SAP Easy Access", "storeAs": "screen3" } },
+{ "action": "break", "description": "Leave the loop once it is there",         "parameters": { "left": "${screen3.found}", "op": "equals", "right": "true" } },
+{ "action": "delay", "description": "Wait 500 ms",         "parameters": { "ms": "500" } },
+{ "action": "endwhile", "description": "End of the loop" }
 ```
 
 - The run goes on as soon as the screen is there. If it never comes, the loop ends after
@@ -133,10 +136,10 @@ fixed `delay`, check for the screen every half second, up to a limit:
 rather than trusting where the cursor is.
 
 ```json
-{ "action": "key",  "parameters": { "key": "^/", "window": "SAP Easy Access" } },
-{ "action": "type", "parameters": { "value": "/n${param.tcode}" } },
-{ "action": "key",  "parameters": { "key": "{ENTER}" } },
-{ "action": "delay", "parameters": { "ms": "5000" } }
+{ "action": "key", "description": "Go to the command field",  "parameters": { "key": "^/", "window": "SAP Easy Access" } },
+{ "action": "type", "description": "Type the transaction code", "parameters": { "value": "/n${param.tcode}" } },
+{ "action": "key", "description": "Press Enter",  "parameters": { "key": "{ENTER}" } },
+{ "action": "delay", "description": "Wait 5000 ms", "parameters": { "ms": "5000" } }
 ```
 
 `/n` ends the transaction that is open and starts the new one, so the step works from any screen.
