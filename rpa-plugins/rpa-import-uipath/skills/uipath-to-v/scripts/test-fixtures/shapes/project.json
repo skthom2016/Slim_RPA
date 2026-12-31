@@ -1,0 +1,2 @@
+{ "name": "Shapes", "projectVersion": "0.0.1", "main": "Main.xaml", "expressionLanguage": "CSharp", "targetFramework": "Windows",
+  "dependencies": { "UiPath.System.Activities": "[24.10.3]", "Acme.Activities": "1.2.0" } }

@@ -16,3 +16,14 @@ Each folder holds:
   older packages, compiled files, backup files and a screenshot are left out.
 - `analysis.md`: everything the bot contains.
 - The `.nupkg` file: the same files as one package, the input for testing the conversion.
+- `documents/`: a sample PDD that differs from the bot in known places.
+- `*.v.json`: V documents written by hand, the reference for testing the skill.
+
+| V document | Made from |
+|---|---|
+| `expense-approval.v.json`, `employee-onboarding.v.json` | The package |
+| `expense-approval-with-pdd.v.json` | The package and the PDD, all questions open |
+| `expense-approval-with-pdd-answered.v.json` | The same, with some questions answered |
+| `employee-onboarding-from-pdd.v.json` | The PDD only |
+
+`expected/` holds what was changed or left out in the PDDs on purpose. It is never given to the skill.

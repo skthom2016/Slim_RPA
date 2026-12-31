@@ -48,7 +48,7 @@ client can export from Orchestrator.
 
 | | ExpenseApproval | EmployeeOnboarding |
 |---|---|---|
-| Used | First | Second |
+| Used | First: the skill is built with it | Second: the skill is tested with it |
 | Does | Reads expense claims from Excel, routes each by amount, sends mails, writes a report | Reads employees from Excel, creates folders, fills a web form in Edge, writes a report |
 | Workflows | `Main`, `SendMail`, `AppendReport` | `Main`, `OnboardEmployee`, `AppendChecklist` |
 | Named activities | 63 | 44 |
@@ -87,9 +87,9 @@ generated from the JSON for people to review; it is never edited by hand.
 | Sprint | Stories | Status | Missing, and why |
 |---|---|---|---|
 | 1. Understand the two bots | UV1 to UV4 | Completed | |
-| 2. The V document | UV5, UV6, UV16, UV17, UV18, UV7 | In progress | |
-| 3. The parts the skill needs | UV8 to UV10 | Not started | Waits for sprint 2 |
-| 4. The skill | UV11, UV12, UV19, UV20, UV13 | Not started | Waits for sprint 3. UV13 needs a real package not used before |
+| 2. The V document | UV5, UV6, UV16, UV17, UV18, UV7 | Completed | |
+| 3. The parts the skill needs | UV8 to UV10 | In progress | UV10 is done; UV8 and UV9 are running |
+| 4. The skill | UV11, UV12, UV19, UV20, UV13 | Not started | Waits for sprint 3 |
 | 5. The plugin | UV14, UV15 | Not started | Waits for sprint 4 |
 
 ## Sprint board
@@ -100,15 +100,15 @@ generated from the JSON for people to review; it is never edited by hand.
 | UV2 | Analyse ExpenseApproval | 1 | UV1 | Done |
 | UV3 | Analyse EmployeeOnboarding | 1 | UV1 | Done |
 | UV4 | Correct the UiPath study from the real projects | 1 | UV2, UV3 | Done |
-| UV5 | V document for ExpenseApproval, by hand | 2 | UV2 | To do |
-| UV6 | V document for EmployeeOnboarding, by hand | 2 | UV3, UV5 | To do |
-| UV16 | Study of PDDs and other documents | 2 | none | In progress |
-| UV17 | Sample documents for both bots | 2 | UV2, UV3, UV16 | To do |
-| UV18 | V documents from documents, by hand | 2 | UV6, UV17 | To do |
-| UV7 | V specification 0.1 | 2 | UV4, UV18 | To do |
-| UV8 | Schema and validator | 3 | UV7 | To do |
-| UV9 | Activity reference: UiPath to V | 3 | UV7 | To do |
-| UV10 | Project reader script | 3 | UV4 | To do |
+| UV5 | V document for ExpenseApproval, by hand | 2 | UV2 | Done |
+| UV6 | V document for EmployeeOnboarding, by hand | 2 | UV3 | Done |
+| UV16 | Study of PDDs and other documents | 2 | none | Done |
+| UV17 | Sample documents for both bots | 2 | UV2, UV3, UV16 | Done |
+| UV18 | V documents from documents, by hand | 2 | UV6, UV17 | Done |
+| UV7 | V specification 0.1 | 2 | UV4, UV18 | Done |
+| UV8 | Schema and validator | 3 | UV7 | In progress |
+| UV9 | Activity reference: UiPath to V | 3 | UV7 | In progress |
+| UV10 | Project reader script | 3 | UV4 | Done |
 | UV11 | Skill: UiPath to V | 4 | UV8, UV9, UV10 | To do |
 | UV12 | Test the skill on both bots | 4 | UV11 | To do |
 | UV19 | Skill: documents, differences and questions | 4 | UV11 | To do |
@@ -125,9 +125,7 @@ separate subagents:
 - **UV2 and UV3:** one bot each, no shared files.
 - **UV16:** needs nothing from the other stories, so it can run beside sprint 1.
 - **UV8, UV9 and UV10:** each writes its own files, once UV7 is done.
-
-UV5 and UV6 stay in order, because the second document tests and changes the format the first one
-sets.
+- **UV5 and UV6:** both analyses are finished, so the format already takes both bots into account.
 
 ---
 
@@ -224,7 +222,7 @@ not built on assumptions.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | UV2 |
 
 **User story.** As a developer, I want a complete V document for the first bot, so that the format
@@ -244,8 +242,8 @@ is shaped by a real case.
 
 | Field | Value |
 |---|---|
-| Status | To do |
-| Depends on | UV3, UV5 |
+| Status | Done |
+| Depends on | UV3 |
 
 **User story.** As a developer, I want a V document for a bot with browser steps, so that targets
 and selectors are proven as well.
@@ -264,7 +262,7 @@ and selectors are proven as well.
 
 | Field | Value |
 |---|---|
-| Status | In progress |
+| Status | Done |
 | Depends on | none |
 
 **User story.** As a developer, I want to know what bot documents usually contain and how they go
@@ -283,7 +281,7 @@ wrong, so that the skill reads them well.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | UV2, UV3, UV16 |
 
 **User story.** As a developer, I want documents with known mistakes, so that finding them can be
@@ -306,7 +304,7 @@ tested.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | UV6, UV17 |
 
 **User story.** As a developer, I want V documents made with a PDD, so that sources, differences and
@@ -325,7 +323,7 @@ questions are proven in the format.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | UV4, UV18 |
 
 **User story.** As a developer, I want the format written down as the two documents use it, so that
@@ -347,7 +345,7 @@ the validator and the skill follow one definition.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | In progress |
 | Depends on | UV7 |
 
 **User story.** As a developer, I want a V document checked by a program, so that mistakes are found
@@ -368,7 +366,7 @@ before an exporter reads it.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | In progress |
 | Depends on | UV7 |
 
 **User story.** As a developer, I want a table from each UiPath activity to its V action, so that the
@@ -386,7 +384,7 @@ same activity is always converted the same way.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | UV4 |
 
 **User story.** As a developer, I want a script that lists everything in a UiPath project, so that
@@ -424,6 +422,8 @@ it, so that conversion does not depend on who does it.
   asked for.
 - Put the study, the activity reference, the specification, the scripts and an example inside the
   skill folder. The skill points to nothing outside it.
+- Use only ExpenseApproval for examples and for trying the skill while it is written. EmployeeOnboarding
+  is kept for the test.
 
 **Acceptance**
 - From a `.nupkg` it writes the V document, the readable summary and the import report without
@@ -444,7 +444,10 @@ it, so that conversion does not depend on who does it.
 documents, so that the result shows what the skill can do.
 
 **Tasks**
-- Give a fresh subagent only the skill and one `.nupkg`; repeat for the other bot.
+- Level 1: give a fresh subagent only the skill and the ExpenseApproval `.nupkg`. Correct the skill
+  until it passes.
+- Level 2: give another fresh subagent the skill and the EmployeeOnboarding `.nupkg`. Write down the
+  first result before anything is corrected, because it shows how the skill does on a new bot.
 - Validate each result, check its completeness, and compare it with the hand-written document.
 - Correct the skill and repeat until it passes.
 
@@ -453,8 +456,8 @@ documents, so that the result shows what the skill can do.
 - Every difference from the hand-written document is explained or fixed.
 - The result of each run is written down, including failed ones.
 
-These two bots also shaped the skill, so passing here does not show that it works in general. UV13
-covers that.
+EmployeeOnboarding helped to shape the V format, but not the skill itself, so level 2 is a fair test of
+the skill and not of the format. UV13 covers other kinds of package.
 
 ### UV19: Skill: documents, differences and questions
 
@@ -516,8 +519,8 @@ so that it can be trusted with a client's package.
 - Make small test packages, one per feature the samples lack: flowchart, state machine, Try Catch
   and Retry Scope, C# expressions, queue and asset activities, the modern Use Application/Browser
   activities, an activity from an unknown package, a missing invoked workflow, compiled files only.
-- Convert at least one real package that had no part in building the skill, ideally one built on the
-  REFramework.
+- Convert real packages of other versions from the two zips, such as EmployeeOnboarding 1.0.6 and
+  ExpenseApproval 1.0.7, whose workflows differ from the ones used so far.
 - Extend the reference, V or the reader where a package shows a gap, then run every earlier test
   again.
 
@@ -525,8 +528,8 @@ so that it can be trusted with a client's package.
 - No package makes the skill stop without a clear report.
 - No activity is lost: each one is a step, an `opaque` step or a line in the report.
 - Features checked only on hand-made packages are marked so in the reference.
-- If no unseen real package is available, the story stays `Blocked` and the plugin is described as
-  tested on the samples only.
+- The guide of the plugin states what it was tested on, and that a REFramework bot and a bot from an
+  older Studio version have not been tried until a real one has been.
 
 ---
 

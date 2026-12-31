@@ -1,0 +1,20 @@
+<Activity x:Class="States" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <StateMachine DisplayName="Machine" InitialState="{x:Reference __ReferenceID0}">
+    <State x:Name="__ReferenceID0" DisplayName="Init">
+      <State.Entry><Sequence DisplayName="Enter init" /></State.Entry>
+      <State.Exit><Sequence DisplayName="Leave init" /></State.Exit>
+      <State.Transitions>
+        <Transition DisplayName="Ready">
+          <Transition.Trigger><Delay DisplayName="Wait" /></Transition.Trigger>
+          <Transition.Condition>[ok]</Transition.Condition>
+          <Transition.Action><Assign DisplayName="On ready" /></Transition.Action>
+          <Transition.To>
+            <State x:Name="__ReferenceID1" DisplayName="End" IsFinal="True"><State.Variables><Variable x:TypeArguments="x:Int32" Name="left" /></State.Variables></State>
+          </Transition.To>
+        </Transition>
+        <Transition DisplayName="Again" To="{x:Reference __ReferenceID0}" />
+      </State.Transitions>
+    </State>
+    <x:Reference>__ReferenceID1</x:Reference>
+  </StateMachine>
+</Activity>

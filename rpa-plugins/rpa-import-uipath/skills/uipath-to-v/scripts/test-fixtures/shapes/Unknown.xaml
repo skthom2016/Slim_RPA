@@ -1,0 +1,12 @@
+<Activity x:Class="Unknown" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:a="clr-namespace:Acme.Tools;assembly=Acme.Activities" xmlns:scg="clr-namespace:System.Collections.Generic;assembly=System.Private.CoreLib" xmlns:sco="clr-namespace:System.Collections.ObjectModel;assembly=System.Private.CoreLib" xmlns:sap2010="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Sequence sap2010:WorkflowViewState.IdRef="Sequence_1">
+    <a:Stamp Paper="A4" />
+    <a:Scope sap2010:WorkflowViewState.IdRef="Scope_1">
+      <a:Scope.Options><a:ScopeOptions Speed="[fast]"><a:ScopeOptions.Names><scg:List x:TypeArguments="x:String"><x:String>[one]</x:String></scg:List></a:ScopeOptions.Names></a:ScopeOptions></a:Scope.Options>
+      <a:Scope.OnDone><a:Ring sap2010:WorkflowViewState.IdRef="Ring_1" /></a:Scope.OnDone>
+      <a:Scope.Extra><a:Named DisplayName="Perhaps" /></a:Scope.Extra>
+      <a:Scope.Parts><a:Part Condition="[a]"><a:Part.Then><Sequence DisplayName="Inside a part" /></a:Part.Then></a:Part></a:Scope.Parts>
+      <a:Scope.Steps><sco:Collection x:TypeArguments="Activity"><a:Plain /></sco:Collection></a:Scope.Steps>
+    </a:Scope>
+  </Sequence>
+</Activity>

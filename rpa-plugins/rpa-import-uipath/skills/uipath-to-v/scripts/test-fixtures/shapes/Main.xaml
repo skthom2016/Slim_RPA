@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A sequence under unusual prefixes: comments, CDATA, entities and child-element values. -->
+<wf:Activity x:Class="Main" xmlns:wf="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:q="http://schemas.uipath.com/workflow/activities"
+  xmlns:v="http://schemas.microsoft.com/netfx/2010/xaml/activities/presentation" xmlns:cs="clr-namespace:Microsoft.CSharp.Activities;assembly=System.Activities"
+  xmlns:this="clr-namespace:" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" this:Main.in_Limit="5">
+  <x:Members>
+    <x:Property Name="in_Limit" Type="InArgument(x:Int32)" v:Annotation.AnnotationText="Highest &amp; last" />
+    <x:Property Name="io_State" Type="InOutArgument(x:String)" />
+    <x:Property Name="out_Text" Type="OutArgument(x:String)" />
+  </x:Members>
+  <this:Main.io_State><wf:InOutArgument x:TypeArguments="x:String"><cs:CSharpReference x:TypeArguments="x:String">start</cs:CSharpReference></wf:InOutArgument></this:Main.io_State>
+  <wf:Sequence DisplayName="Main &#x2014; &quot;A&quot;">
+    <v:WorkflowViewState.IdRef>Sequence_9</v:WorkflowViewState.IdRef>
+    <v:Annotation.AnnotationText>Note as an element</v:Annotation.AnnotationText>
+    <wf:Sequence.Variables>
+      <wf:Variable x:TypeArguments="x:String" Name="text" Default="a[1]" />
+      <wf:Variable x:TypeArguments="x:Int32" Name="count"><wf:Variable.Default><wf:Literal x:TypeArguments="x:Int32" Value="3" /></wf:Variable.Default></wf:Variable>
+    </wf:Sequence.Variables>
+    <!-- <wf:Sequence DisplayName="Commented out in the XML" /> -->
+    <wf:Assign DisplayName="Set text">
+      <wf:Assign.To><wf:OutArgument x:TypeArguments="x:String"><cs:CSharpReference x:TypeArguments="x:String">text</cs:CSharpReference></wf:OutArgument></wf:Assign.To>
+      <wf:Assign.Value><wf:InArgument x:TypeArguments="x:String"><cs:CSharpValue x:TypeArguments="x:String"><![CDATA[a < b && c ? "x" : "y"]]></cs:CSharpValue></wf:InArgument></wf:Assign.Value>
+    </wf:Assign>
+    <q:LogMessage Level="{x:Null}" Message="[text]" />
+    <q:InvokeWorkflowFile WorkflowFileName="Flow.xaml" />
+    <q:InvokeWorkflowFile DisplayName="Gone" WorkflowFileName="Sub\Gone.xaml" />
+    <q:InvokeWorkflowFile DisplayName="Computed" WorkflowFileName="[folder + name]" />
+    <q:CommentOut DisplayName="Off"><q:CommentOut.Body><wf:Sequence DisplayName="Ignored"><wf:Delay Duration="00:00:01" /></wf:Sequence></q:CommentOut.Body></q:CommentOut>
+  </wf:Sequence>
+</wf:Activity>

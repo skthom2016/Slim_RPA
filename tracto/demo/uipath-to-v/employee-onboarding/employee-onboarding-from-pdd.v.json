@@ -1,0 +1,2552 @@
+{
+  "vVersion": "0.1",
+  "process": {
+    "id": "employee-onboarding",
+    "name": "Employee Onboarding",
+    "description": "For each new employee in the employee list who starts soon, the robot creates folders on the HR file share, forms a company email address and a temporary password, registers the employee in the HR Onboarding Portal, records the result in a report and informs the IT Service Desk when a laptop is requested."
+  },
+  "sources": [
+    {
+      "id": "pdd",
+      "kind": "pdd",
+      "file": "Employee Onboarding PDD.pdf",
+      "version": "1.1",
+      "date": "2026-10-02",
+      "status": "approved"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "kind": "unclear",
+      "group": "Which employees",
+      "blocks": true,
+      "about": [
+        "s8"
+      ],
+      "question": "How long before the start date is an employee registered, and is that counted in calendar days or working days?",
+      "found": [
+        {
+          "source": "pdd",
+          "where": "section 4.1, step 3, page 3",
+          "says": "Only employees who start soon are handled. No number of days is given."
+        },
+        {
+          "source": "pdd",
+          "where": "section 1.2, page 2",
+          "says": "Everything is in place before the first working day."
+        }
+      ],
+      "status": "open"
+    },
+    {
+      "id": "q2",
+      "kind": "gap",
+      "group": "Which employees",
+      "blocks": true,
+      "about": [
+        "s8"
+      ],
+      "question": "An employee is added to the list late and the start date has already passed. Is the employee still registered?",
+      "found": [
+        {
+          "source": "pdd",
+          "where": "section 4.1, step 3, page 3",
+          "says": "Only employees who start soon are handled, the others stay in the list. A start date in the past is not mentioned."
+        }
+      ],
+      "status": "open"
+    },
+    {
+      "id": "q3",
+      "kind": "gap",
+      "group": "Equipment",
+      "blocks": true,
+      "about": [
+        "s35",
+        "r4",
+        "laptopCategories"
+      ],
+      "question": "Which categories of employee include a laptop?",
+      "found": [
+        {
+          "source": "pdd",
+          "where": "section 4.1, step 9, page 3",
+          "says": "Laptop is ticked if the category includes one."
+        },
+        {
+          "source": "pdd",
+          "where": "section 4.2, rule BR4, page 4",
+          "says": "The category decides. No list of categories is given."
+        },
+        {
+          "source": "pdd",
+          "where": "section 5.2, Category and example, page 5",
+          "says": "Category is a text filled in by HR Operations. The example employee has category B2."
+        },
+        {
+          "source": "pdd",
+          "where": "figure 1, page 4",
+          "says": "The message for the same example employee lists Laptop and Access Card."
+        }
+      ],
+      "status": "open"
+    },
+    {
+      "id": "q4",
+      "kind": "gap",
+      "group": "Portal form",
+      "blocks": true,
+      "about": [
+        "s32"
+      ],
+      "question": "What should the robot do when the employee's department is not in the Department list of the form?",
+      "found": [
+        {
+          "source": "pdd",
+          "where": "section 4.1, step 8, page 3",
+          "says": "If it is in the list, the robot selects it. Nothing is said for the other case."
+        },
+        {
+          "source": "pdd",
+          "where": "section 6, page 5",
+          "says": "EX2 covers an empty department only."
+        }
+      ],
+      "status": "open"
+    },
+    {
+      "id": "q5",
+      "kind": "difference",
+      "group": "Refused requests",
+      "blocks": true,
+      "about": [
+        "s52",
+        "e3"
+      ],
+      "question": "When the portal does not accept a request, does the robot go on with the next employee, or stop the run and inform HR Operations?",
+      "found": [
+        {
+          "source": "pdd",
+          "where": "section 4.1, step 10, page 3",
+          "says": "Sets the status to Failed, writes the row and goes on with the next employee."
+        },
+        {
+          "source": "pdd",
+          "where": "section 6, EX3, page 5",
+          "says": "Stops the run and informs HR Operations; the remaining employees are handled after the cause has been found."
+        }
+      ],
+      "status": "open"
+    },
+    {
+      "id": "q6",
+      "kind": "unclear",
+      "group": "Refused requests",
+      "blocks": true,
+      "about": [
+        "s12",
+        "s16",
+        "s52",
+        "s27",
+        "s49",
+        "r5"
+      ],
+      "question": "An employee's folder was created, but the request was refused or the run stopped before the registration was complete. Should a later run handle this employee again?",
+      "found": [
+        {
+          "source": "pdd",
+          "where": "section 4.1, step 4, and rule BR5, pages 3 and 4",
+          "says": "An employee whose folder exists has been registered and is skipped."
+        },
+        {
+          "source": "pdd",
+          "where": "section 4.1, steps 6, 7 and 10, page 3",
+          "says": "The folder is created before the portal is opened and the form is submitted."
+        },
+        {
+          "source": "pdd",
+          "where": "section 6, EX3, page 5",
+          "says": "The remaining employees are handled later. The refused employee is not mentioned."
+        }
+      ],
+      "status": "open"
+    },
+    {
+      "id": "q7",
+      "kind": "gap",
+      "group": "Email address",
+      "blocks": true,
+      "about": [
+        "s14",
+        "r1"
+      ],
+      "question": "Two employees have the same name, so the rule gives both the same company email address. What address does the second one get?",
+      "found": [
+        {
+          "source": "pdd",
+          "where": "section 4.2, rule BR1 and footnote 1, page 4",
+          "says": "The address is formed from the full name only. Equal names are not mentioned."
+        }
+      ],
+      "status": "open"
+    },
+    {
+      "id": "q8",
+      "kind": "gap",
+      "group": "Refused requests",
+      "blocks": false,
+      "about": [
+        "s40",
+        "s43"
+      ],
+      "question": "How does the portal show that a request was not accepted, and what counts when no message appears at all?",
+      "found": [
+        {
+          "source": "pdd",
+          "where": "figure 1, page 4",
+          "says": "An accepted request shows a message that starts with SUCCESS:."
+        },
+        {
+          "source": "pdd",
+          "where": "section 4.1, step 10, page 3",
+          "says": "The robot waits for the message. No waiting time and no message of a refusal are given."
+        }
+      ],
+      "status": "open"
+    },
+    {
+      "id": "q9",
+      "kind": "gap",
+      "group": "Which employees",
+      "blocks": false,
+      "about": [
+        "s9",
+        "s8",
+        "s35",
+        "e2"
+      ],
+      "question": "What should happen with a row in which the start date or the category is empty?",
+      "found": [
+        {
+          "source": "pdd",
+          "where": "section 6, EX2, page 5",
+          "says": "Only an empty employee name, employee ID or department is covered."
+        }
+      ],
+      "status": "open"
+    },
+    {
+      "id": "q10",
+      "kind": "gap",
+      "group": "Messages",
+      "blocks": false,
+      "about": [
+        "s54",
+        "itServiceDeskAddress"
+      ],
+      "question": "To which address does the message to the IT Service Desk go?",
+      "found": [
+        {
+          "source": "pdd",
+          "where": "section 4.1, step 13, page 3",
+          "says": "Informs the IT Service Desk by email. No address is given."
+        },
+        {
+          "source": "pdd",
+          "where": "section 1.3, page 2",
+          "says": "The IT Service Desk is not among the contacts."
+        }
+      ],
+      "status": "open"
+    },
+    {
+      "id": "q11",
+      "kind": "gap",
+      "group": "Messages",
+      "blocks": false,
+      "about": [
+        "s54",
+        "s52",
+        "s5",
+        "s26",
+        "s48"
+      ],
+      "question": "What should the messages to the IT Service Desk, HR Operations and HR Systems Support say?",
+      "found": [
+        {
+          "source": "pdd",
+          "where": "section 4.1, step 13, and section 6, pages 3 and 5",
+          "says": "The receivers are informed. No subject or text is given."
+        }
+      ],
+      "status": "open"
+    }
+  ],
+  "observations": [
+    {
+      "about": [
+        "report",
+        "s47"
+      ],
+      "text": "The temporary password is stored in readable form in the report column Temp Password. Section 7.3 keeps it out of the log only.",
+      "inferred": false,
+      "trace": [
+        {
+          "source": "pdd",
+          "section": "5.3",
+          "page": 5
+        },
+        {
+          "source": "pdd",
+          "section": "7.3",
+          "page": 6
+        }
+      ]
+    },
+    {
+      "about": [
+        "s15",
+        "r2"
+      ],
+      "text": "The temporary password can be worked out by anyone who knows the employee ID, until the employee changes it.",
+      "inferred": true,
+      "trace": {
+        "source": "pdd",
+        "section": "4.2",
+        "page": 4,
+        "where": "rule BR2"
+      }
+    },
+    {
+      "about": [
+        "HR-Share-Access"
+      ],
+      "text": "The document contains the password of the file share account in readable form. It is not recorded here; the password should be changed.",
+      "inferred": false,
+      "trace": {
+        "source": "pdd",
+        "section": "7.1",
+        "page": 6,
+        "where": "prerequisites table, File share account"
+      }
+    },
+    {
+      "about": [
+        "s2"
+      ],
+      "text": "All Edge windows on the robot computer are closed, not only those of the robot. The document assumes that nobody uses the computer during the run.",
+      "inferred": false,
+      "trace": [
+        {
+          "source": "pdd",
+          "section": "4.1",
+          "page": 3,
+          "where": "step 1"
+        },
+        {
+          "source": "pdd",
+          "section": "7.4",
+          "page": 6
+        }
+      ]
+    }
+  ],
+  "features": [
+    "excel-file",
+    "folder-create",
+    "web-form",
+    "email-send",
+    "table-loop",
+    "conditional-routing",
+    "retry",
+    "logging",
+    "schedule"
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "text": "The company email address is the full name in small letters, with a dot in place of each space, followed by @example.com. Accented letters are replaced by the plain letter.",
+      "steps": [
+        "s14"
+      ],
+      "trace": [
+        {
+          "source": "pdd",
+          "section": "4.2",
+          "page": 4,
+          "where": "rule BR1"
+        },
+        {
+          "source": "pdd",
+          "section": "4.2",
+          "page": 4,
+          "where": "footnote 1"
+        }
+      ]
+    },
+    {
+      "id": "r2",
+      "text": "The temporary password is the text Wel@ followed by the employee ID. The employee changes it at the first sign-in.",
+      "steps": [
+        "s15"
+      ],
+      "trace": {
+        "source": "pdd",
+        "section": "4.2",
+        "page": 4,
+        "where": "rule BR2"
+      },
+      "sensitive": true
+    },
+    {
+      "id": "r3",
+      "text": "Every new employee gets an access card.",
+      "steps": [
+        "s34"
+      ],
+      "trace": {
+        "source": "pdd",
+        "section": "4.2",
+        "page": 4,
+        "where": "rule BR3"
+      }
+    },
+    {
+      "id": "r4",
+      "text": "The category of the employee decides whether a laptop is requested.",
+      "steps": [
+        "s35"
+      ],
+      "trace": [
+        {
+          "source": "pdd",
+          "section": "4.2",
+          "page": 4,
+          "where": "rule BR4"
+        },
+        {
+          "source": "pdd",
+          "section": "4.1",
+          "page": 3,
+          "where": "step 9"
+        }
+      ]
+    },
+    {
+      "id": "r5",
+      "text": "The employee's folder is named with the employee ID, an underscore and the full name with underscores in place of spaces. An employee whose folder exists has been registered and is skipped.",
+      "steps": [
+        "s11",
+        "s12"
+      ],
+      "trace": {
+        "source": "pdd",
+        "section": "4.2",
+        "page": 4,
+        "where": "rule BR5"
+      }
+    },
+    {
+      "id": "r6",
+      "text": "Only employees who start soon are handled. The others stay in the list for a later run.",
+      "steps": [
+        "s8"
+      ],
+      "trace": {
+        "source": "pdd",
+        "section": "4.1",
+        "page": 3,
+        "where": "step 3"
+      }
+    },
+    {
+      "id": "r7",
+      "text": "The temporary password is never written to the log.",
+      "steps": [
+        "s42"
+      ],
+      "trace": {
+        "source": "pdd",
+        "section": "7.3",
+        "page": 6
+      }
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "e1",
+      "case": "The employee is already registered.",
+      "kind": "business",
+      "action": "Skip the row and write a message to the log.",
+      "steps": [
+        "s12",
+        "s13"
+      ],
+      "trace": {
+        "source": "pdd",
+        "section": "6",
+        "page": 5,
+        "where": "exception EX1"
+      }
+    },
+    {
+      "id": "e2",
+      "case": "The employee name, employee ID or department is empty.",
+      "kind": "business",
+      "action": "Skip the row, write a message to the log and go on with the next row. No folder is created.",
+      "steps": [
+        "s9",
+        "s10"
+      ],
+      "trace": {
+        "source": "pdd",
+        "section": "6",
+        "page": 5,
+        "where": "exception EX2"
+      }
+    },
+    {
+      "id": "e3",
+      "case": "The portal does not accept the request.",
+      "kind": "business",
+      "action": "The status is Failed and the row is written to the report. Whether the run then goes on or stops with a message to HR Operations is open (question q5).",
+      "steps": [
+        "s43",
+        "s45",
+        "s47",
+        "s52"
+      ],
+      "trace": [
+        {
+          "source": "pdd",
+          "section": "6",
+          "page": 5,
+          "where": "exception EX3"
+        },
+        {
+          "source": "pdd",
+          "section": "4.1",
+          "page": 3,
+          "where": "step 10"
+        }
+      ]
+    },
+    {
+      "id": "e4",
+      "case": "The portal does not open within 60 seconds.",
+      "kind": "system",
+      "action": "Close the browser and try once more. If it fails again, stop the run and inform HR Systems Support.",
+      "steps": [
+        "s19",
+        "s20",
+        "s26",
+        "s27"
+      ],
+      "trace": {
+        "source": "pdd",
+        "section": "6",
+        "page": 5,
+        "where": "exception EX4"
+      }
+    },
+    {
+      "id": "e5",
+      "case": "The employee list or the onboarding report cannot be opened.",
+      "kind": "system",
+      "action": "Stop the run and inform HR Systems Support.",
+      "steps": [
+        "s5",
+        "s6",
+        "s48",
+        "s49"
+      ],
+      "trace": {
+        "source": "pdd",
+        "section": "6",
+        "page": 5,
+        "where": "exception EX5"
+      }
+    }
+  ],
+  "scope": {
+    "in": [
+      "Creating the employee's folders on the HR file share",
+      "Filling in and submitting the form in the HR Onboarding Portal",
+      "Updating the onboarding report and informing the IT Service Desk about laptops"
+    ],
+    "out": [
+      "Filling in the employee list",
+      "Setting up the mailbox itself",
+      "Payroll registration and handing over the equipment"
+    ],
+    "manual": [
+      "Before: the HR Administrator fills in the employee list when a contract is signed; it is complete by 18:00 on the day before a run",
+      "After: IT sets up the mailbox after the registration",
+      "After: the employee changes the temporary password at the first sign-in"
+    ],
+    "trace": [
+      {
+        "source": "pdd",
+        "section": "2.1",
+        "page": 2
+      },
+      {
+        "source": "pdd",
+        "section": "2.2",
+        "page": 2
+      },
+      {
+        "source": "pdd",
+        "section": "7.4",
+        "page": 6
+      },
+      {
+        "source": "pdd",
+        "section": "4.2",
+        "page": 4,
+        "where": "rule BR2"
+      }
+    ]
+  },
+  "run": {
+    "volume": "About 15 employees a week, up to 60 a week in September",
+    "deadline": "Before the first working day of each employee. The portal is available from 06:00 to 20:00",
+    "attended": false,
+    "needsDesktop": true,
+    "trace": [
+      {
+        "source": "pdd",
+        "section": "2",
+        "page": 2,
+        "where": "overview table"
+      },
+      {
+        "source": "pdd",
+        "section": "1.2",
+        "page": 2
+      },
+      {
+        "source": "pdd",
+        "section": "5.1",
+        "page": 4,
+        "where": "remarks on the portal"
+      },
+      {
+        "source": "pdd",
+        "section": "7.1",
+        "page": 6
+      },
+      {
+        "source": "pdd",
+        "section": "7.4",
+        "page": 6
+      }
+    ]
+  },
+  "requirements": [
+    {
+      "text": "Windows 11 and Microsoft Edge",
+      "kind": "program",
+      "trace": {
+        "source": "pdd",
+        "section": "7.1",
+        "page": 6
+      }
+    },
+    {
+      "text": "The computer is signed in and unlocked during the run, and nobody uses it",
+      "kind": "setting",
+      "trace": [
+        {
+          "source": "pdd",
+          "section": "7.1",
+          "page": 6
+        },
+        {
+          "source": "pdd",
+          "section": "7.4",
+          "page": 6
+        }
+      ]
+    },
+    {
+      "text": "The robot computer can reach the portal",
+      "kind": "network",
+      "trace": {
+        "source": "pdd",
+        "section": "7.1",
+        "page": 6
+      }
+    },
+    {
+      "text": "Read and write access to the HR file share",
+      "kind": "access",
+      "trace": {
+        "source": "pdd",
+        "section": "7.1",
+        "page": 6
+      }
+    },
+    {
+      "text": "The right to send from the shared mailbox hr.robot@example.com",
+      "kind": "access",
+      "trace": {
+        "source": "pdd",
+        "section": "7.1",
+        "page": 6
+      }
+    },
+    {
+      "text": "The report workbook exists with its headings",
+      "kind": "file",
+      "trace": {
+        "source": "pdd",
+        "section": "5.3",
+        "page": 5
+      }
+    }
+  ],
+  "triggers": [
+    {
+      "id": "schedule",
+      "kind": "schedule",
+      "days": "every working day",
+      "time": "07:00",
+      "trace": {
+        "source": "pdd",
+        "section": "2",
+        "page": 2,
+        "where": "overview table"
+      }
+    }
+  ],
+  "settings": [
+    {
+      "name": "startWindow",
+      "usedFor": "How soon an employee must start to be handled",
+      "trace": {
+        "source": "pdd",
+        "section": "4.1",
+        "page": 3,
+        "where": "step 3"
+      }
+    },
+    {
+      "name": "laptopCategories",
+      "usedFor": "The categories that include a laptop",
+      "trace": {
+        "source": "pdd",
+        "section": "4.2",
+        "page": 4,
+        "where": "rule BR4"
+      }
+    },
+    {
+      "name": "itServiceDeskAddress",
+      "usedFor": "Receiver of the laptop message",
+      "trace": {
+        "source": "pdd",
+        "section": "4.1",
+        "page": 3,
+        "where": "step 13"
+      }
+    },
+    {
+      "name": "hrOperationsAddress",
+      "value": "hr.operations@example.com",
+      "usedFor": "Receiver of the message about a refused request",
+      "trace": {
+        "source": "pdd",
+        "section": "6",
+        "page": 5,
+        "where": "exception EX3"
+      }
+    },
+    {
+      "name": "hrSystemsSupportAddress",
+      "value": "hr.systems@example.com",
+      "usedFor": "Receiver of the messages about system errors",
+      "trace": {
+        "source": "pdd",
+        "section": "1.3",
+        "page": 2,
+        "where": "contacts table"
+      }
+    }
+  ],
+  "credentials": [
+    {
+      "name": "HR-Share-Access",
+      "kind": "account",
+      "usedFor": "File share account, for the HR file share",
+      "from": "Credential store, kept by HR Systems Support",
+      "trace": {
+        "source": "pdd",
+        "section": "7.2",
+        "page": 6
+      }
+    },
+    {
+      "name": "HR-Robot-Mailbox",
+      "kind": "account",
+      "usedFor": "Sending from the shared mailbox",
+      "from": "Credential store, kept by HR Systems Support",
+      "trace": {
+        "source": "pdd",
+        "section": "7.2",
+        "page": 6
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "mail",
+      "connector": "outlook",
+      "usedFor": "Messages sent by the robot from the shared mailbox hr.robot@example.com",
+      "from": "Credential HR-Robot-Mailbox",
+      "trace": [
+        {
+          "source": "pdd",
+          "section": "5.1",
+          "page": 4
+        },
+        {
+          "source": "pdd",
+          "section": "7.2",
+          "page": 6
+        }
+      ]
+    }
+  ],
+  "applications": [
+    {
+      "id": "portal",
+      "kind": "web",
+      "title": "HR Onboarding Portal",
+      "url": "https://hr-portal.example.com/onboarding",
+      "trace": [
+        {
+          "source": "pdd",
+          "section": "5.1",
+          "page": 4
+        },
+        {
+          "source": "pdd",
+          "section": "4.1",
+          "page": 4,
+          "where": "figure 1"
+        }
+      ]
+    },
+    {
+      "id": "edge",
+      "kind": "browser",
+      "title": "Microsoft Edge",
+      "trace": {
+        "source": "pdd",
+        "section": "4.1",
+        "page": 3,
+        "where": "step 1"
+      }
+    },
+    {
+      "id": "share",
+      "kind": "fileShare",
+      "title": "HR file share",
+      "path": "\\\\files.example.com\\hr\\onboarding",
+      "trace": {
+        "source": "pdd",
+        "section": "5.1",
+        "page": 4
+      }
+    },
+    {
+      "id": "excel",
+      "kind": "desktop",
+      "title": "Microsoft Excel",
+      "trace": {
+        "source": "pdd",
+        "section": "5.1",
+        "page": 4
+      }
+    },
+    {
+      "id": "outlook",
+      "kind": "email",
+      "title": "Microsoft 365 Outlook",
+      "trace": {
+        "source": "pdd",
+        "section": "5.1",
+        "page": 4
+      }
+    }
+  ],
+  "files": [
+    {
+      "id": "employees",
+      "role": [
+        "input"
+      ],
+      "path": "\\\\files.example.com\\hr\\onboarding\\Data\\Employees.xlsx",
+      "base": "absolute",
+      "sheet": "Sheet1",
+      "headers": true,
+      "columns": [
+        {
+          "name": "Employee Name",
+          "type": "text"
+        },
+        {
+          "name": "Employee ID",
+          "type": "text",
+          "format": "EMP and four digits"
+        },
+        {
+          "name": "Department",
+          "type": "text",
+          "format": "Finance, IT, HR, Operations or Sales"
+        },
+        {
+          "name": "Start Date",
+          "type": "date",
+          "format": "dd/mm/yyyy"
+        },
+        {
+          "name": "Category",
+          "type": "text"
+        }
+      ],
+      "trace": [
+        {
+          "source": "pdd",
+          "section": "5.2",
+          "page": 5
+        },
+        {
+          "source": "pdd",
+          "section": "5.1",
+          "page": 4
+        }
+      ]
+    },
+    {
+      "id": "report",
+      "role": [
+        "output"
+      ],
+      "path": "\\\\files.example.com\\hr\\onboarding\\Reports\\OnboardingReport.xlsx",
+      "base": "absolute",
+      "sheet": "Sheet1",
+      "headers": true,
+      "columns": [
+        "Employee Name",
+        "Employee ID",
+        "Department",
+        "Company Email",
+        {
+          "name": "Temp Password",
+          "sensitive": true
+        },
+        "Portal Confirmation",
+        "Status"
+      ],
+      "trace": [
+        {
+          "source": "pdd",
+          "section": "5.3",
+          "page": 5
+        },
+        {
+          "source": "pdd",
+          "section": "5.1",
+          "page": 4
+        }
+      ]
+    },
+    {
+      "id": "employeeFolder",
+      "role": [
+        "output",
+        "state"
+      ],
+      "path": "\\\\files.example.com\\hr\\onboarding\\Onboarded\\{Employee ID}_{Employee Name with underscores}",
+      "base": "absolute",
+      "trace": [
+        {
+          "source": "pdd",
+          "section": "4.2",
+          "page": 4,
+          "where": "rule BR5"
+        },
+        {
+          "source": "pdd",
+          "section": "5.3",
+          "page": 5
+        },
+        {
+          "source": "pdd",
+          "section": "5.1",
+          "page": 4
+        }
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "id": "Main",
+      "entry": true,
+      "type": "sequence",
+      "variables": [
+        {
+          "name": "employees",
+          "type": "table",
+          "columns": [
+            "Employee Name",
+            "Employee ID",
+            "Department",
+            "Start Date",
+            "Category"
+          ]
+        },
+        {
+          "name": "employeeFolderPath",
+          "type": "text"
+        },
+        {
+          "name": "companyEmail",
+          "type": "text"
+        },
+        {
+          "name": "tempPassword",
+          "type": "text",
+          "sensitive": true
+        },
+        {
+          "name": "laptopRequested",
+          "type": "boolean"
+        },
+        {
+          "name": "portalMessage",
+          "type": "text"
+        },
+        {
+          "name": "status",
+          "type": "text"
+        }
+      ],
+      "steps": [
+        {
+          "id": "s1",
+          "kind": "action",
+          "intent": "Log that the run has started.",
+          "impl": {
+            "action": "run.log",
+            "args": {
+              "message": {
+                "expr": {
+                  "intent": "A message saying that the run has started."
+                }
+              }
+            }
+          },
+          "trace": {
+            "source": "pdd",
+            "section": "7.3",
+            "page": 6,
+            "where": "first bullet"
+          }
+        },
+        {
+          "id": "s2",
+          "kind": "action",
+          "intent": "Close all open Microsoft Edge windows, so that the robot starts with a clean browser.",
+          "impl": {
+            "action": "app.close",
+            "args": {
+              "app": "edge"
+            }
+          },
+          "trace": {
+            "source": "pdd",
+            "section": "4.1",
+            "page": 3,
+            "where": "step 1"
+          }
+        },
+        {
+          "id": "s3",
+          "kind": "try",
+          "intent": "Read the employee list, and stop with a message to support when it cannot be opened.",
+          "steps": [
+            {
+              "id": "s4",
+              "kind": "action",
+              "intent": "Read all rows of the employee list.",
+              "impl": {
+                "action": "excel.readRange",
+                "args": {
+                  "file": "employees",
+                  "path": "\\\\files.example.com\\hr\\onboarding\\Data\\Employees.xlsx",
+                  "sheet": "Sheet1",
+                  "headers": true
+                },
+                "result": "employees"
+              },
+              "trace": [
+                {
+                  "source": "pdd",
+                  "section": "4.1",
+                  "page": 3,
+                  "where": "step 2"
+                },
+                {
+                  "source": "pdd",
+                  "section": "5.2",
+                  "page": 5
+                }
+              ]
+            }
+          ],
+          "catch": [
+            {
+              "errorKind": "system",
+              "intent": "The employee list cannot be opened.",
+              "steps": [
+                {
+                  "id": "s5",
+                  "kind": "action",
+                  "intent": "Inform HR Systems Support that the employee list cannot be opened.",
+                  "impl": {
+                    "action": "email.send",
+                    "args": {
+                      "connection": "mail",
+                      "to": {
+                        "ref": "hrSystemsSupportAddress"
+                      }
+                    }
+                  },
+                  "note": "The document says informs without naming the channel. Email is taken from section 5.1, where Outlook is used for the messages sent by the robot.",
+                  "trace": [
+                    {
+                      "source": "pdd",
+                      "section": "6",
+                      "page": 5,
+                      "where": "exception EX5"
+                    },
+                    {
+                      "source": "pdd",
+                      "section": "1.3",
+                      "page": 2,
+                      "where": "contacts table"
+                    }
+                  ]
+                },
+                {
+                  "id": "s6",
+                  "kind": "throw",
+                  "intent": "Stop the run, because the employee list cannot be opened.",
+                  "errorKind": "system",
+                  "message": {
+                    "expr": {
+                      "intent": "The employee list cannot be opened."
+                    }
+                  },
+                  "trace": {
+                    "source": "pdd",
+                    "section": "6",
+                    "page": 5,
+                    "where": "exception EX5"
+                  }
+                }
+              ]
+            }
+          ],
+          "trace": [
+            {
+              "source": "pdd",
+              "section": "4.1",
+              "page": 3,
+              "where": "step 2"
+            },
+            {
+              "source": "pdd",
+              "section": "6",
+              "page": 5,
+              "where": "exception EX5"
+            }
+          ]
+        },
+        {
+          "id": "s7",
+          "kind": "forEach",
+          "intent": "Handle the rows of the employee list one by one, from top to bottom.",
+          "item": "employee",
+          "in": {
+            "ref": "employees"
+          },
+          "steps": [
+            {
+              "id": "s8",
+              "kind": "if",
+              "intent": "Handle only employees who start soon; the others stay in the list for a later run.",
+              "condition": {
+                "intent": "The employee starts soon"
+              },
+              "then": [
+                {
+                  "id": "s9",
+                  "kind": "if",
+                  "intent": "Skip a row without employee name, employee ID or department; no folder is created for it.",
+                  "condition": {
+                    "any": [
+                      {
+                        "left": {
+                          "ref": "employee.Employee Name"
+                        },
+                        "op": "isEmpty"
+                      },
+                      {
+                        "left": {
+                          "ref": "employee.Employee ID"
+                        },
+                        "op": "isEmpty"
+                      },
+                      {
+                        "left": {
+                          "ref": "employee.Department"
+                        },
+                        "op": "isEmpty"
+                      }
+                    ]
+                  },
+                  "then": [
+                    {
+                      "id": "s10",
+                      "kind": "action",
+                      "intent": "Log that the row is skipped because the name, the ID or the department is missing.",
+                      "impl": {
+                        "action": "run.log",
+                        "args": {
+                          "message": {
+                            "expr": {
+                              "intent": "A message saying that the row is skipped because employee name, employee ID or department is empty."
+                            }
+                          }
+                        }
+                      },
+                      "trace": {
+                        "source": "pdd",
+                        "section": "6",
+                        "page": 5,
+                        "where": "exception EX2"
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "id": "s11",
+                      "kind": "action",
+                      "intent": "Form the path of the employee's folder.",
+                      "impl": {
+                        "action": "var.set",
+                        "args": {
+                          "value": {
+                            "expr": {
+                              "intent": "The folder Onboarded on the HR file share, and in it the employee ID, an underscore and the full name with underscores in place of spaces."
+                            }
+                          }
+                        },
+                        "result": "employeeFolderPath"
+                      },
+                      "trace": [
+                        {
+                          "source": "pdd",
+                          "section": "4.2",
+                          "page": 4,
+                          "where": "rule BR5"
+                        },
+                        {
+                          "source": "pdd",
+                          "section": "5.3",
+                          "page": 5,
+                          "where": "Folders"
+                        },
+                        {
+                          "source": "pdd",
+                          "section": "5.1",
+                          "page": 4,
+                          "where": "applications table"
+                        }
+                      ]
+                    },
+                    {
+                      "id": "s12",
+                      "kind": "if",
+                      "intent": "Skip an employee whose folder already exists, because the employee was registered before.",
+                      "condition": {
+                        "what": "folder",
+                        "left": {
+                          "ref": "employeeFolderPath"
+                        },
+                        "op": "exists"
+                      },
+                      "then": [
+                        {
+                          "id": "s13",
+                          "kind": "action",
+                          "intent": "Log that the employee was registered before and is skipped.",
+                          "impl": {
+                            "action": "run.log",
+                            "args": {
+                              "message": {
+                                "expr": {
+                                  "intent": "A message saying that the employee is already registered and the row is skipped."
+                                }
+                              }
+                            }
+                          },
+                          "trace": [
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 3,
+                              "where": "step 4"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "6",
+                              "page": 5,
+                              "where": "exception EX1"
+                            }
+                          ]
+                        }
+                      ],
+                      "else": [
+                        {
+                          "id": "s14",
+                          "kind": "action",
+                          "intent": "Form the company email address from the full name.",
+                          "impl": {
+                            "action": "var.set",
+                            "args": {
+                              "value": {
+                                "expr": {
+                                  "intent": "The full name in small letters, accented letters replaced by the plain letter, a dot in place of each space, followed by @example.com."
+                                }
+                              }
+                            },
+                            "result": "companyEmail"
+                          },
+                          "trace": [
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 3,
+                              "where": "step 5"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "4.2",
+                              "page": 4,
+                              "where": "rule BR1"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "4.2",
+                              "page": 4,
+                              "where": "footnote 1"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "s15",
+                          "kind": "action",
+                          "intent": "Form the temporary password from the employee ID.",
+                          "impl": {
+                            "action": "var.set",
+                            "args": {
+                              "value": {
+                                "expr": {
+                                  "intent": "The text Wel@ followed by the employee ID."
+                                },
+                                "sensitive": true
+                              }
+                            },
+                            "result": "tempPassword"
+                          },
+                          "trace": [
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 3,
+                              "where": "step 5"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "4.2",
+                              "page": 4,
+                              "where": "rule BR2"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "s16",
+                          "kind": "action",
+                          "intent": "Create the employee's folder on the HR file share.",
+                          "impl": {
+                            "action": "folder.create",
+                            "args": {
+                              "file": "employeeFolder",
+                              "path": {
+                                "ref": "employeeFolderPath"
+                              }
+                            }
+                          },
+                          "trace": [
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 3,
+                              "where": "step 6"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "4.2",
+                              "page": 4,
+                              "where": "rule BR5"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "5.3",
+                              "page": 5,
+                              "where": "Folders"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "s17",
+                          "kind": "action",
+                          "intent": "Create the folder Documents inside the employee's folder.",
+                          "impl": {
+                            "action": "folder.create",
+                            "args": {
+                              "path": {
+                                "expr": {
+                                  "intent": "The folder Documents inside the employee's folder."
+                                }
+                              }
+                            }
+                          },
+                          "trace": [
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 3,
+                              "where": "step 6"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "5.3",
+                              "page": 5,
+                              "where": "Folders"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "s18",
+                          "kind": "action",
+                          "intent": "Create the folder Payroll inside the employee's folder.",
+                          "impl": {
+                            "action": "folder.create",
+                            "args": {
+                              "path": {
+                                "expr": {
+                                  "intent": "The folder Payroll inside the employee's folder."
+                                }
+                              }
+                            }
+                          },
+                          "trace": [
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 3,
+                              "where": "step 6"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "5.3",
+                              "page": 5,
+                              "where": "Folders"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "s19",
+                          "kind": "try",
+                          "intent": "Have the portal open, or stop the run with a message to support.",
+                          "steps": [
+                            {
+                              "id": "s20",
+                              "kind": "retry",
+                              "intent": "Try to open the portal at most twice.",
+                              "steps": [
+                                {
+                                  "id": "s21",
+                                  "kind": "try",
+                                  "intent": "Open the portal and close the browser again when it does not open in time.",
+                                  "steps": [
+                                    {
+                                      "id": "s22",
+                                      "kind": "action",
+                                      "intent": "Open the HR Onboarding Portal in Microsoft Edge.",
+                                      "impl": {
+                                        "action": "web.open",
+                                        "args": {
+                                          "app": "portal",
+                                          "browser": "Microsoft Edge",
+                                          "url": "https://hr-portal.example.com/onboarding"
+                                        }
+                                      },
+                                      "trace": [
+                                        {
+                                          "source": "pdd",
+                                          "section": "4.1",
+                                          "page": 3,
+                                          "where": "step 7"
+                                        },
+                                        {
+                                          "source": "pdd",
+                                          "section": "5.1",
+                                          "page": 4,
+                                          "where": "applications table"
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "id": "s23",
+                                      "kind": "action",
+                                      "intent": "Wait up to 60 seconds for the onboarding form.",
+                                      "impl": {
+                                        "action": "ui.waitFor",
+                                        "target": {
+                                          "app": "portal",
+                                          "label": "New Employee Onboarding Form",
+                                          "describe": "The heading New Employee Onboarding Form at the top of the form"
+                                        }
+                                      },
+                                      "timeoutMs": 60000,
+                                      "note": "That the portal is open is recognised by the heading in figure 1; the document names only the 60 seconds.",
+                                      "trace": [
+                                        {
+                                          "source": "pdd",
+                                          "section": "6",
+                                          "page": 5,
+                                          "where": "exception EX4"
+                                        },
+                                        {
+                                          "source": "pdd",
+                                          "section": "4.1",
+                                          "page": 4,
+                                          "where": "figure 1"
+                                        }
+                                      ]
+                                    }
+                                  ],
+                                  "catch": [
+                                    {
+                                      "errorKind": "system",
+                                      "intent": "The portal did not open within 60 seconds.",
+                                      "steps": [
+                                        {
+                                          "id": "s24",
+                                          "kind": "action",
+                                          "intent": "Close the browser after a failed attempt.",
+                                          "impl": {
+                                            "action": "web.close",
+                                            "args": {
+                                              "app": "portal"
+                                            }
+                                          },
+                                          "trace": {
+                                            "source": "pdd",
+                                            "section": "6",
+                                            "page": 5,
+                                            "where": "exception EX4"
+                                          }
+                                        },
+                                        {
+                                          "id": "s25",
+                                          "kind": "throw",
+                                          "intent": "Report the attempt as failed, so that the portal is opened once more or the run stops.",
+                                          "errorKind": "system",
+                                          "message": {
+                                            "expr": {
+                                              "intent": "The portal did not open within 60 seconds."
+                                            }
+                                          },
+                                          "trace": {
+                                            "source": "pdd",
+                                            "section": "6",
+                                            "page": 5,
+                                            "where": "exception EX4"
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ],
+                                  "trace": [
+                                    {
+                                      "source": "pdd",
+                                      "section": "4.1",
+                                      "page": 3,
+                                      "where": "step 7"
+                                    },
+                                    {
+                                      "source": "pdd",
+                                      "section": "6",
+                                      "page": 5,
+                                      "where": "exception EX4"
+                                    }
+                                  ]
+                                }
+                              ],
+                              "count": 2,
+                              "note": "count is the total number of attempts: the first and one more.",
+                              "trace": {
+                                "source": "pdd",
+                                "section": "6",
+                                "page": 5,
+                                "where": "exception EX4"
+                              }
+                            }
+                          ],
+                          "catch": [
+                            {
+                              "errorKind": "system",
+                              "intent": "Both attempts to open the portal failed.",
+                              "steps": [
+                                {
+                                  "id": "s26",
+                                  "kind": "action",
+                                  "intent": "Inform HR Systems Support that the portal does not open.",
+                                  "impl": {
+                                    "action": "email.send",
+                                    "args": {
+                                      "connection": "mail",
+                                      "to": {
+                                        "ref": "hrSystemsSupportAddress"
+                                      }
+                                    }
+                                  },
+                                  "note": "The document says informs without naming the channel. Email is taken from section 5.1.",
+                                  "trace": [
+                                    {
+                                      "source": "pdd",
+                                      "section": "6",
+                                      "page": 5,
+                                      "where": "exception EX4"
+                                    },
+                                    {
+                                      "source": "pdd",
+                                      "section": "1.3",
+                                      "page": 2,
+                                      "where": "contacts table"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "id": "s27",
+                                  "kind": "throw",
+                                  "intent": "Stop the run, because the portal does not open.",
+                                  "errorKind": "system",
+                                  "message": {
+                                    "expr": {
+                                      "intent": "The portal did not open in two attempts."
+                                    }
+                                  },
+                                  "trace": {
+                                    "source": "pdd",
+                                    "section": "6",
+                                    "page": 5,
+                                    "where": "exception EX4"
+                                  }
+                                }
+                              ]
+                            }
+                          ],
+                          "trace": [
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 3,
+                              "where": "step 7"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "6",
+                              "page": 5,
+                              "where": "exception EX4"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "s28",
+                          "kind": "action",
+                          "intent": "Enter the employee's full name in the portal form.",
+                          "impl": {
+                            "action": "ui.type",
+                            "args": {
+                              "text": {
+                                "ref": "employee.Employee Name"
+                              }
+                            },
+                            "target": {
+                              "app": "portal",
+                              "role": "textbox",
+                              "label": "Employee Full Name",
+                              "describe": "The text box below the label Employee Full Name in the New Employee Onboarding Form"
+                            }
+                          },
+                          "trace": [
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 3,
+                              "where": "step 7"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 4,
+                              "where": "figure 1"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "s29",
+                          "kind": "action",
+                          "intent": "Enter the employee ID in the portal form.",
+                          "impl": {
+                            "action": "ui.type",
+                            "args": {
+                              "text": {
+                                "ref": "employee.Employee ID"
+                              }
+                            },
+                            "target": {
+                              "app": "portal",
+                              "role": "textbox",
+                              "label": "Employee ID",
+                              "describe": "The text box below the label Employee ID in the New Employee Onboarding Form"
+                            }
+                          },
+                          "trace": [
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 3,
+                              "where": "step 7"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 4,
+                              "where": "figure 1"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "s30",
+                          "kind": "action",
+                          "intent": "Enter the company email address in the portal form.",
+                          "impl": {
+                            "action": "ui.type",
+                            "args": {
+                              "text": {
+                                "ref": "companyEmail"
+                              }
+                            },
+                            "target": {
+                              "app": "portal",
+                              "role": "textbox",
+                              "label": "Company Email",
+                              "describe": "The text box below the label Company Email in the New Employee Onboarding Form"
+                            }
+                          },
+                          "trace": [
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 3,
+                              "where": "step 7"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 4,
+                              "where": "figure 1"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "s31",
+                          "kind": "action",
+                          "intent": "Enter the temporary password in the portal form.",
+                          "impl": {
+                            "action": "ui.type",
+                            "args": {
+                              "text": {
+                                "ref": "tempPassword"
+                              }
+                            },
+                            "target": {
+                              "app": "portal",
+                              "role": "textbox",
+                              "label": "Temporary Password",
+                              "describe": "The text box below the label Temporary Password in the New Employee Onboarding Form"
+                            }
+                          },
+                          "trace": [
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 3,
+                              "where": "step 7"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 4,
+                              "where": "figure 1"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "s32",
+                          "kind": "if",
+                          "intent": "Check whether the employee's department is in the Department list of the form.",
+                          "condition": {
+                            "left": {
+                              "expr": {
+                                "intent": "The entries of the Department list of the form"
+                              }
+                            },
+                            "op": "contains",
+                            "right": {
+                              "ref": "employee.Department"
+                            }
+                          },
+                          "then": [
+                            {
+                              "id": "s33",
+                              "kind": "action",
+                              "intent": "Select the employee's department.",
+                              "impl": {
+                                "action": "ui.select",
+                                "args": {
+                                  "item": {
+                                    "ref": "employee.Department"
+                                  }
+                                },
+                                "target": {
+                                  "app": "portal",
+                                  "role": "combobox",
+                                  "label": "Department",
+                                  "describe": "The drop-down list below the label Department; it shows -- Select department -- until a choice is made"
+                                }
+                              },
+                              "trace": [
+                                {
+                                  "source": "pdd",
+                                  "section": "4.1",
+                                  "page": 3,
+                                  "where": "step 8"
+                                },
+                                {
+                                  "source": "pdd",
+                                  "section": "4.1",
+                                  "page": 4,
+                                  "where": "figure 1"
+                                }
+                              ]
+                            }
+                          ],
+                          "note": "The document does not say what happens when the department is not in the list; there is no else branch until question q4 is answered.",
+                          "trace": {
+                            "source": "pdd",
+                            "section": "4.1",
+                            "page": 3,
+                            "where": "step 8"
+                          }
+                        },
+                        {
+                          "id": "s34",
+                          "kind": "action",
+                          "intent": "Request an access card, which every employee gets.",
+                          "impl": {
+                            "action": "ui.check",
+                            "args": {
+                              "checked": true
+                            },
+                            "target": {
+                              "app": "portal",
+                              "role": "checkbox",
+                              "label": "Access Card",
+                              "describe": "The checkbox Access Card, to the right of Laptop, above the button Submit Onboarding"
+                            }
+                          },
+                          "trace": [
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 3,
+                              "where": "step 9"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "4.2",
+                              "page": 4,
+                              "where": "rule BR3"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 4,
+                              "where": "figure 1"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "s35",
+                          "kind": "if",
+                          "intent": "Request a laptop only when the employee's category includes one.",
+                          "condition": {
+                            "intent": "The employee's category includes a laptop"
+                          },
+                          "then": [
+                            {
+                              "id": "s36",
+                              "kind": "action",
+                              "intent": "Request a laptop.",
+                              "impl": {
+                                "action": "ui.check",
+                                "args": {
+                                  "checked": true
+                                },
+                                "target": {
+                                  "app": "portal",
+                                  "role": "checkbox",
+                                  "label": "Laptop",
+                                  "describe": "The checkbox Laptop, to the left of Access Card, above the button Submit Onboarding"
+                                }
+                              },
+                              "trace": [
+                                {
+                                  "source": "pdd",
+                                  "section": "4.1",
+                                  "page": 3,
+                                  "where": "step 9"
+                                },
+                                {
+                                  "source": "pdd",
+                                  "section": "4.1",
+                                  "page": 4,
+                                  "where": "figure 1"
+                                }
+                              ]
+                            },
+                            {
+                              "id": "s37",
+                              "kind": "action",
+                              "intent": "Remember that a laptop was requested, for the message to the IT Service Desk.",
+                              "impl": {
+                                "action": "var.set",
+                                "args": {
+                                  "value": true
+                                },
+                                "result": "laptopRequested"
+                              },
+                              "note": "Inferred: step 13 depends on whether step 9 requested a laptop.",
+                              "trace": [
+                                {
+                                  "source": "pdd",
+                                  "section": "4.1",
+                                  "page": 3,
+                                  "where": "step 9"
+                                },
+                                {
+                                  "source": "pdd",
+                                  "section": "4.1",
+                                  "page": 3,
+                                  "where": "step 13"
+                                }
+                              ]
+                            }
+                          ],
+                          "else": [
+                            {
+                              "id": "s38",
+                              "kind": "action",
+                              "intent": "Remember that no laptop was requested.",
+                              "impl": {
+                                "action": "var.set",
+                                "args": {
+                                  "value": false
+                                },
+                                "result": "laptopRequested"
+                              },
+                              "note": "Inferred: step 13 depends on whether step 9 requested a laptop.",
+                              "trace": [
+                                {
+                                  "source": "pdd",
+                                  "section": "4.1",
+                                  "page": 3,
+                                  "where": "step 9"
+                                },
+                                {
+                                  "source": "pdd",
+                                  "section": "4.1",
+                                  "page": 3,
+                                  "where": "step 13"
+                                }
+                              ]
+                            }
+                          ],
+                          "trace": [
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 3,
+                              "where": "step 9"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "4.2",
+                              "page": 4,
+                              "where": "rule BR4"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "s39",
+                          "kind": "action",
+                          "intent": "Submit the onboarding request.",
+                          "impl": {
+                            "action": "ui.click",
+                            "target": {
+                              "app": "portal",
+                              "role": "button",
+                              "label": "Submit Onboarding",
+                              "describe": "The button Submit Onboarding below the checkboxes"
+                            }
+                          },
+                          "trace": [
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 3,
+                              "where": "step 10"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 4,
+                              "where": "figure 1"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "s40",
+                          "kind": "action",
+                          "intent": "Wait for the message below the form.",
+                          "impl": {
+                            "action": "ui.waitFor",
+                            "target": {
+                              "app": "portal",
+                              "describe": "The message box below the button Submit Onboarding"
+                            }
+                          },
+                          "trace": [
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 3,
+                              "where": "step 10"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 4,
+                              "where": "figure 1"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "s41",
+                          "kind": "action",
+                          "intent": "Read the complete message of the portal.",
+                          "impl": {
+                            "action": "ui.readText",
+                            "result": "portalMessage",
+                            "target": {
+                              "app": "portal",
+                              "describe": "The message box below the button Submit Onboarding"
+                            }
+                          },
+                          "trace": [
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 3,
+                              "where": "step 10"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 4,
+                              "where": "figure 1"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "5.3",
+                              "page": 5,
+                              "where": "Portal Confirmation"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "s42",
+                          "kind": "action",
+                          "intent": "Log the employee's name, ID, department and the message of the portal, without the temporary password.",
+                          "impl": {
+                            "action": "run.log",
+                            "args": {
+                              "message": {
+                                "expr": {
+                                  "intent": "The employee name, employee ID, department and the message of the portal."
+                                }
+                              }
+                            }
+                          },
+                          "trace": {
+                            "source": "pdd",
+                            "section": "7.3",
+                            "page": 6,
+                            "where": "first bullet"
+                          }
+                        },
+                        {
+                          "id": "s43",
+                          "kind": "if",
+                          "intent": "Judge from the message whether the portal has accepted the request.",
+                          "condition": {
+                            "left": {
+                              "ref": "portalMessage"
+                            },
+                            "op": "startsWith",
+                            "right": "SUCCESS:"
+                          },
+                          "then": [
+                            {
+                              "id": "s44",
+                              "kind": "action",
+                              "intent": "Set the status to Onboarded.",
+                              "impl": {
+                                "action": "var.set",
+                                "args": {
+                                  "value": "Onboarded"
+                                },
+                                "result": "status"
+                              },
+                              "trace": [
+                                {
+                                  "source": "pdd",
+                                  "section": "4.1",
+                                  "page": 3,
+                                  "where": "step 10"
+                                },
+                                {
+                                  "source": "pdd",
+                                  "section": "5.3",
+                                  "page": 5,
+                                  "where": "Status"
+                                }
+                              ]
+                            }
+                          ],
+                          "else": [
+                            {
+                              "id": "s45",
+                              "kind": "action",
+                              "intent": "Set the status to Failed.",
+                              "impl": {
+                                "action": "var.set",
+                                "args": {
+                                  "value": "Failed"
+                                },
+                                "result": "status"
+                              },
+                              "trace": [
+                                {
+                                  "source": "pdd",
+                                  "section": "4.1",
+                                  "page": 3,
+                                  "where": "step 10"
+                                },
+                                {
+                                  "source": "pdd",
+                                  "section": "5.3",
+                                  "page": 5,
+                                  "where": "Status"
+                                }
+                              ]
+                            }
+                          ],
+                          "note": "The text SUCCESS: is read from the example message in figure 1. The document shows no message of a request that was not accepted (question q8).",
+                          "trace": [
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 3,
+                              "where": "step 10"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 4,
+                              "where": "figure 1"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "s46",
+                          "kind": "try",
+                          "intent": "Record the result in the onboarding report, and stop with a message to support when the report cannot be opened.",
+                          "steps": [
+                            {
+                              "id": "s47",
+                              "kind": "action",
+                              "intent": "Add one row for the employee below the last row of the onboarding report.",
+                              "impl": {
+                                "action": "excel.appendRange",
+                                "args": {
+                                  "file": "report",
+                                  "path": "\\\\files.example.com\\hr\\onboarding\\Reports\\OnboardingReport.xlsx",
+                                  "sheet": "Sheet1",
+                                  "headers": true,
+                                  "table": {
+                                    "expr": {
+                                      "intent": "One row: Employee Name, Employee ID and Department as in the employee list, Company Email, Temp Password, Portal Confirmation (the complete message of the portal) and Status."
+                                    },
+                                    "sensitive": true
+                                  }
+                                }
+                              },
+                              "trace": [
+                                {
+                                  "source": "pdd",
+                                  "section": "4.1",
+                                  "page": 3,
+                                  "where": "step 11"
+                                },
+                                {
+                                  "source": "pdd",
+                                  "section": "4.1",
+                                  "page": 3,
+                                  "where": "step 10"
+                                },
+                                {
+                                  "source": "pdd",
+                                  "section": "5.3",
+                                  "page": 5
+                                }
+                              ]
+                            }
+                          ],
+                          "catch": [
+                            {
+                              "errorKind": "system",
+                              "intent": "The onboarding report cannot be opened.",
+                              "steps": [
+                                {
+                                  "id": "s48",
+                                  "kind": "action",
+                                  "intent": "Inform HR Systems Support that the onboarding report cannot be opened.",
+                                  "impl": {
+                                    "action": "email.send",
+                                    "args": {
+                                      "connection": "mail",
+                                      "to": {
+                                        "ref": "hrSystemsSupportAddress"
+                                      }
+                                    }
+                                  },
+                                  "note": "The document says informs without naming the channel. Email is taken from section 5.1.",
+                                  "trace": [
+                                    {
+                                      "source": "pdd",
+                                      "section": "6",
+                                      "page": 5,
+                                      "where": "exception EX5"
+                                    },
+                                    {
+                                      "source": "pdd",
+                                      "section": "1.3",
+                                      "page": 2,
+                                      "where": "contacts table"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "id": "s49",
+                                  "kind": "throw",
+                                  "intent": "Stop the run, because the onboarding report cannot be opened.",
+                                  "errorKind": "system",
+                                  "message": {
+                                    "expr": {
+                                      "intent": "The onboarding report cannot be opened."
+                                    }
+                                  },
+                                  "trace": {
+                                    "source": "pdd",
+                                    "section": "6",
+                                    "page": 5,
+                                    "where": "exception EX5"
+                                  }
+                                }
+                              ]
+                            }
+                          ],
+                          "trace": [
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 3,
+                              "where": "step 11"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "6",
+                              "page": 5,
+                              "where": "exception EX5"
+                            }
+                          ]
+                        },
+                        {
+                          "id": "s50",
+                          "kind": "action",
+                          "intent": "Close the portal.",
+                          "impl": {
+                            "action": "web.close",
+                            "args": {
+                              "app": "portal"
+                            }
+                          },
+                          "note": "Written for accepted and refused requests alike. For a refused request the document does not mention closing the portal; this is inferred.",
+                          "trace": {
+                            "source": "pdd",
+                            "section": "4.1",
+                            "page": 3,
+                            "where": "step 12"
+                          }
+                        },
+                        {
+                          "id": "s51",
+                          "kind": "if",
+                          "intent": "Decide what follows the report row: the handling of a refused request, or the message about a laptop.",
+                          "condition": {
+                            "left": {
+                              "ref": "status"
+                            },
+                            "op": "equals",
+                            "right": "Failed"
+                          },
+                          "then": [
+                            {
+                              "id": "s52",
+                              "kind": "action",
+                              "intent": "Deal with a request the portal has not accepted: go on with the next employee, or stop the run and inform HR Operations.",
+                              "note": "The document gives both. What is done here is left open in question q5.",
+                              "trace": [
+                                {
+                                  "source": "pdd",
+                                  "section": "4.1",
+                                  "page": 3,
+                                  "where": "step 10"
+                                },
+                                {
+                                  "source": "pdd",
+                                  "section": "6",
+                                  "page": 5,
+                                  "where": "exception EX3"
+                                }
+                              ]
+                            }
+                          ],
+                          "elseIf": [
+                            {
+                              "id": "s53",
+                              "intent": "A laptop was requested for an accepted employee.",
+                              "condition": {
+                                "left": {
+                                  "ref": "laptopRequested"
+                                },
+                                "op": "equals",
+                                "right": true
+                              },
+                              "steps": [
+                                {
+                                  "id": "s54",
+                                  "kind": "action",
+                                  "intent": "Inform the IT Service Desk by email that a laptop was requested.",
+                                  "impl": {
+                                    "action": "email.send",
+                                    "args": {
+                                      "connection": "mail",
+                                      "to": {
+                                        "ref": "itServiceDeskAddress"
+                                      }
+                                    }
+                                  },
+                                  "trace": [
+                                    {
+                                      "source": "pdd",
+                                      "section": "4.1",
+                                      "page": 3,
+                                      "where": "step 13"
+                                    },
+                                    {
+                                      "source": "pdd",
+                                      "section": "5.1",
+                                      "page": 4,
+                                      "where": "applications table"
+                                    }
+                                  ]
+                                }
+                              ],
+                              "trace": {
+                                "source": "pdd",
+                                "section": "4.1",
+                                "page": 3,
+                                "where": "step 13"
+                              }
+                            }
+                          ],
+                          "trace": [
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 3,
+                              "where": "step 10"
+                            },
+                            {
+                              "source": "pdd",
+                              "section": "4.1",
+                              "page": 3,
+                              "where": "step 13"
+                            }
+                          ]
+                        }
+                      ],
+                      "trace": [
+                        {
+                          "source": "pdd",
+                          "section": "4.1",
+                          "page": 3,
+                          "where": "step 4"
+                        },
+                        {
+                          "source": "pdd",
+                          "section": "4.2",
+                          "page": 4,
+                          "where": "rule BR5"
+                        },
+                        {
+                          "source": "pdd",
+                          "section": "6",
+                          "page": 5,
+                          "where": "exception EX1"
+                        }
+                      ]
+                    }
+                  ],
+                  "note": "The document does not say at which point this check is made. It is placed before the folder check, because the folder name needs these values.",
+                  "trace": {
+                    "source": "pdd",
+                    "section": "6",
+                    "page": 5,
+                    "where": "exception EX2"
+                  }
+                }
+              ],
+              "trace": {
+                "source": "pdd",
+                "section": "4.1",
+                "page": 3,
+                "where": "step 3"
+              }
+            }
+          ],
+          "trace": {
+            "source": "pdd",
+            "section": "4.1",
+            "page": 3,
+            "where": "step 3"
+          }
+        },
+        {
+          "id": "s55",
+          "kind": "action",
+          "intent": "Log that the run has ended.",
+          "impl": {
+            "action": "run.log",
+            "args": {
+              "message": {
+                "expr": {
+                  "intent": "A closing message."
+                }
+              }
+            }
+          },
+          "trace": [
+            {
+              "source": "pdd",
+              "section": "4.1",
+              "page": 3,
+              "where": "step 14"
+            },
+            {
+              "source": "pdd",
+              "section": "7.3",
+              "page": 6,
+              "where": "first bullet"
+            }
+          ]
+        }
+      ],
+      "trace": {
+        "source": "pdd",
+        "section": "4.1",
+        "page": 3
+      }
+    }
+  ],
+  "logging": {
+    "fields": [
+      "Employee Name",
+      "Employee ID",
+      "Department",
+      "Portal message"
+    ],
+    "excluded": [
+      "*password*"
+    ],
+    "trace": {
+      "source": "pdd",
+      "section": "7.3",
+      "page": 6
+    }
+  }
+}

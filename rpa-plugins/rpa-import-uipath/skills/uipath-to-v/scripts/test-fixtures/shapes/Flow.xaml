@@ -1,0 +1,22 @@
+<Activity x:Class="Flow" xmlns="http://schemas.microsoft.com/netfx/2009/xaml/activities" xmlns:ui="http://schemas.uipath.com/workflow/activities" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Flowchart DisplayName="Chart">
+    <Flowchart.StartNode><x:Reference>__ReferenceID0</x:Reference></Flowchart.StartNode>
+    <FlowStep x:Name="__ReferenceID0">
+      <Assign DisplayName="First" />
+      <FlowStep.Next>
+        <FlowDecision x:Name="__ReferenceID1" DisplayName="Enough?" Condition="[n &gt; 3]">
+          <FlowDecision.True>
+            <FlowSwitch x:TypeArguments="x:String" x:Name="__ReferenceID2" DisplayName="Which" Expression="[kind]">
+              <FlowSwitch.Default><FlowStep x:Name="__ReferenceID3"><ui:LogMessage DisplayName="Other" /></FlowStep></FlowSwitch.Default>
+              <FlowStep x:Key="A" x:Name="__ReferenceID4"><ui:LogMessage DisplayName="Kind A" /></FlowStep>
+              <x:Reference>__ReferenceID0<x:Key>B</x:Key></x:Reference>
+            </FlowSwitch>
+          </FlowDecision.True>
+          <FlowDecision.False><x:Reference>__ReferenceID0</x:Reference></FlowDecision.False>
+        </FlowDecision>
+      </FlowStep.Next>
+    </FlowStep>
+    <x:Reference>__ReferenceID1</x:Reference>
+    <x:Reference>__ReferenceID2</x:Reference>
+  </Flowchart>
+</Activity>
