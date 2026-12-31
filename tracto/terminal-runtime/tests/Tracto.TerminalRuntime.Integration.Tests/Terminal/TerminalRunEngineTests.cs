@@ -477,6 +477,37 @@ public sealed class TerminalRunEngineTests : IDisposable
             parameters = parameters.ToDictionary(p => p.Key, p => p.Value),
         });
 
+    // Step 1 produces the text; step 2 puts it between @' and '@.
+    [Theory]
+    [InlineData("39", "")]
+    [InlineData("39", "first$([char]10)")]
+    [InlineData("39", "first$([char]13)$([char]10)")]
+    [InlineData("0x2019", "first$([char]10)")]
+    public async Task A_value_that_would_end_a_here_string_is_refused(string quote, string before)
+    {
+        var bad = Path.Combine(_root, "bad.txt");
+        var produce = "Write-Output \"" + before + "$([char]" + quote + ")@; Set-Content '" + bad + "' x\"";
+        var r = await Run(
+            Step(1, ("command", produce), ("storeAs", "v")),
+            Step(2, ("command", "@'\n" + "$" + "{v}\n'@")));
+
+        r.TerminalState.Should().Be("Failed");
+        r.ErrorCategory.Should().Be("VALIDATION");
+        r.Message.Should().Contain("here-string").And.NotContain("Set-Content");
+        File.Exists(bad).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Quotes_and_signs_inside_a_here_string_stay_text()
+    {
+        var r = await Run(
+            Step(1, ("command", "Write-Output \"O$([char]39)Brien said $([char]39)@ costs $([char]36)(1+1) & more\""), ("storeAs", "v")),
+            Step(2, ("command", "Write-Output @'\n" + "$" + "{v}\n'@"), ("storeAs", "echoed")));
+
+        r.TerminalState.Should().Be("Succeeded", r.Message);
+        r.Outputs["echoed"].Should().Be(r.Outputs["v"]);
+    }
+
     private Task<Result> Run(params string[] steps) => Run(steps, null);
 
     private async Task<Result> Run(

@@ -57,6 +57,10 @@ public sealed partial class TerminalRunEngine(
     [GeneratedRegex(@"\$\{secret:([A-Za-z0-9_]+)\}", RegexOptions.IgnoreCase)]
     private static partial Regex WorkerSecretPattern();
 
+    // PowerShell ends a single-quoted here-string at a line starting with ' or a typographic single quote, then @.
+    [GeneratedRegex(@"(^|[\r\n])['\u2018\u2019\u201A\u201B]@")]
+    private static partial Regex HereStringEndPattern();
+
     [GeneratedRegex("^[A-Za-z_][A-Za-z0-9_]*$")]
     private static partial Regex StoreAsPattern();
 
@@ -549,7 +553,15 @@ public sealed partial class TerminalRunEngine(
                     return Hold(Shells.Reference(shell, WorkerSecretVariable(m.Groups[1].Value)));
                 });
 
-            v = VariablePattern().Replace(v, m => vars.TryGetValue(m.Groups[1].Value, out var val) ? val : m.Value);
+            var powerShellCode = shell is not ("cmd" or "wsl") && !key.Equals("env", StringComparison.OrdinalIgnoreCase) && shellText;
+            v = VariablePattern().Replace(v, m =>
+            {
+                if (!vars.TryGetValue(m.Groups[1].Value, out var val)) return m.Value;
+                if (powerShellCode && HereStringEndPattern().IsMatch(val))
+                    throw new ScriptValidationException(
+                        $"{stepId}: the value of '${{{m.Groups[1].Value}}}' has a line that starts with a quote and '@', which would end a PowerShell here-string and run the rest as commands. The command was not run.");
+                return val;
+            });
             result[key] = StandIn().Replace(v, m => standIns[int.Parse(m.Groups[1].Value)]);
         }
 

@@ -5,7 +5,7 @@ description: Use when asked to create, edit, clean, review or validate a Tracto 
 
 # Tracto terminal scripts
 
-Created: 2026-12-07 | Last updated: 2026-12-16
+Created: 2026-12-07 | Last updated: 2026-12-31
 
 A terminal segment is an ordered list of `shell.run` steps. The Terminal Runtime (a Windows worker)
 runs each command, waits for it, and stores its output. This skill has everything needed to
@@ -128,13 +128,20 @@ in logs; a worker secret (`${secret:...}`) may not.
 4. **Checked first.** Unknown actions or parameters (a step is `shell.run`, `http.get` or `http.post`), a missing `command`/`commandRef`, a shell the
    worker does not allow, a bad `timeoutMs` or `okExitCodes` fail the run before any step runs.
 5. **`${...}` is filled in before the command runs**: `${param.x}`, `${x.value}`, `${now.date}`
-   are inserted as text. A value with quotes in it can break the command's quoting. For text you
-   do not control (a web page title, a file's contents), put it in a PowerShell here-string, which
-   keeps quotes, `&`, `|`, `%` and `$` as they are. `@'` ends its line and `'@` starts its own:
+   are inserted as text, so a value can become part of the code. For text you do not control (a sheet
+   cell, a web page title, a file's contents), put it in a PowerShell single-quoted here-string and
+   nowhere else: not inside `'...'` or `"..."`, not in `@"..."@`, not bare, and not in `cmd` or bash.
+   `@'` ends its line and `'@` starts its own:
 
    ```json
    "command": "$title = @'\n${param.first.value}\n'@\nAdd-Content -LiteralPath 'C:\\Reports\\log.txt' -Value $title.Trim()"
    ```
+
+   A here-string keeps quotes, `&`, `|`, `%` and `$` as they are, but a value with a line that starts
+   with `'@` (or a curly quote and `@`) ends it, and the rest runs as commands. The Terminal Runtime
+   refuses to run a PowerShell step with such a value in `command` or `args` (`VALIDATION`). A worker built
+   before 2026-12-31 does not: there, check the value first with `if` … `contains` `'@`, or have the
+   command read the text itself from the file or the API.
 6. **Output is text.** Up to 100000 characters per stream are kept. For structured data print one
    value per line or JSON and read `firstLine`, or pass the whole `value` on.
 7. **Wait by checking, never by a fixed time.** How long a file, a service, a container or a
