@@ -253,7 +253,7 @@ choice for a search or any public page and lets several runs go at once.
    as an autocomplete or a recipient box; `fill` sets the value in one go and may open no
    suggestion list at all.
 6. **A browser `delay` caps at 60000 ms**, where a desktop one caps at 30000.
-   **`fill`, `type` and `select` refuse an empty value**, which ends the run even inside a loop. A
+   **`fill`, `type` and `select` refuse an empty value**, which fails the step. A
    value that may be empty is filled inside `if` … `notEmpty` (`references/actions.md`).
 7. **Only flat text comes back.** A read publishes a single `value`. There is no way to read a
    whole table into structured data; `getTexts` joins several elements into one string with a

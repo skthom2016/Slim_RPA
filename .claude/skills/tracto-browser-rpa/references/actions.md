@@ -118,8 +118,8 @@ Both put text in a field, and the difference matters.
 A password goes in as `"value": "${secret:NAME}"`, never as text. See `credentials.md`.
 
 **An empty value is refused.** When `value` is empty after filling in, `fill`, `type` or `select`
-ends the run (`Unknown`, `INTERNAL`, "needs 'value'"), also inside a loop with `onError`
-`continue`, and `finally` does not run. A value that may be empty (a sheet cell, something read
+fails the step (`VALIDATION`, "needs 'value'"), like any failed step: the run fails, or inside a
+loop with `onError` `continue` that pass ends and `finally` runs. A value that may be empty (a sheet cell, something read
 from a page) is guarded, and the field keeps what it had (**verified** with `fill` and `select`):
 
 ```json

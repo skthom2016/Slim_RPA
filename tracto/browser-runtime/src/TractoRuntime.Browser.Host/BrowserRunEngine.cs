@@ -304,16 +304,39 @@ public sealed partial class BrowserRunEngine(
                 // Variable references become stand-ins first, so that expanding the
                 // other variables (and ${secret:...}) never touches the real values.
                 var secretValues = new List<string>();
-                var forExpansion = secrets.IsEmpty ? flat.Parameters : secrets.Protect(flat.Parameters, vars, secretValues);
-                var expanded = ExpandVariables(forExpansion, vars);
+                Dictionary<string, string?> expanded;
                 string? bodyError = null;
-                if (HttpStep.IsPost(flat.Action) && JsonBody.IsJson(expanded.GetValueOrDefault("contentType")) &&
-                    forExpansion.GetValueOrDefault("body") is { } bodyTemplate)
-                    bodyError = JsonSafeBody(bodyTemplate, vars, secretValues, expanded);
-                ResolveSecrets(stepId, expanded, validateOnly: false);
-                RunSecrets.Reveal(expanded, secretValues);
-
-                var translated = StepTranslator.Translate(stepId, flat.Action, expanded, options.AllowCss, DownloadFolder);
+                TranslatedStep translated;
+                try
+                {
+                    var forExpansion = secrets.IsEmpty ? flat.Parameters : secrets.Protect(flat.Parameters, vars, secretValues);
+                    expanded = ExpandVariables(forExpansion, vars);
+                    if (HttpStep.IsPost(flat.Action) && JsonBody.IsJson(expanded.GetValueOrDefault("contentType")) &&
+                        forExpansion.GetValueOrDefault("body") is { } bodyTemplate)
+                        bodyError = JsonSafeBody(bodyTemplate, vars, secretValues, expanded);
+                    ResolveSecrets(stepId, expanded, validateOnly: false);
+                    RunSecrets.Reveal(expanded, secretValues);
+                    translated = StepTranslator.Translate(stepId, flat.Action, expanded, options.AllowCss, DownloadFolder);
+                }
+                catch (ScriptValidationException ex)
+                {
+                    // A step can be invalid only once its variables are filled in (an empty value,
+                    // say). It fails like any other step, so onError and finally still apply.
+                    var error = SecretMask.Apply(ex.Message);
+                    steps.Add(new StepOutcome(stepId, flat.Action, false, 0, "VALIDATION: " + error));
+                    _log.LogError("[{StepId}] FAILED VALIDATION: {Message}", stepId, error);
+                    await CaptureFailureEvidenceAsync(page, lease.RunId, stepId).ConfigureAwait(false);
+                    if (flow.Caught(position, error, out var why) is int caughtAt)
+                    {
+                        _log.LogWarning("[{StepId}] {Why}", stepId, why);
+                        position = caughtAt;
+                        continue;
+                    }
+                    terminal = "Failed";
+                    category = "VALIDATION";
+                    message  = $"{stepId} ({flat.Action}) failed: {error}";
+                    break;
+                }
                 var sw = Stopwatch.StartNew();
 
                 if (detailed)

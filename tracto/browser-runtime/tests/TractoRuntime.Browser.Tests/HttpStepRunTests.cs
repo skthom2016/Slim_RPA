@@ -71,7 +71,7 @@ public sealed class HttpStepRunTests : IDisposable
         using var loggers = LoggerFactory.Create(_ => { });
         var options = new BrowserHostOptions { Mode = "headless", FileRoots = _root, WorkerId = "w-test", PauseAfterRunMs = 0 };
         var engine = new BrowserRunEngine(options, playwright, client, loggers);
-        var lease = new JobLease("run-1", "att-1", "lease-1", "http-test", "1.0.0", "", new Dictionary<string, string> { ["row"] = "7" });
+        var lease = new JobLease("run-1", "att-1", "lease-1", "http-test", "1.0.0", "", new Dictionary<string, string> { ["row"] = "7", ["blank"] = "" });
         return await engine.RunAsync(lease, CancellationToken.None);
     }
 
@@ -152,6 +152,58 @@ public sealed class HttpStepRunTests : IDisposable
         using var second = JsonDocument.Parse(updates[1].Body);
         second.RootElement.GetProperty("id").GetString().Should().Be("B");
         second.RootElement.GetProperty("name").GetString().Should().Be(Tricky);
+    }
+
+private string Form()
+    {
+        var file = Path.Combine(_root, "form.html");
+        File.WriteAllText(file, "<!doctype html><html><body><input id=\"name\"></body></html>");
+        return new Uri(file).AbsoluteUri;
+    }
+
+    [Theory]
+    [InlineData("fill", "value")]
+    [InlineData("type", "value")]
+    [InlineData("press", "key")]
+    public async Task A_value_that_is_empty_once_filled_in_ends_only_that_pass_of_a_loop(string action, string parameter)
+    {
+        var queue = new Queue<string>(["", "Enter"]);
+        await using var api = new TinyApi
+        {
+            Reply = q => q.Path == "/next"
+                ? (200, queue.Count == 0 ? "{\"done\":true}" : "{\"done\":false,\"Value\":\"" + queue.Dequeue() + "\"}")
+                : (200, "{}")
+        };
+        var outcome = await RunAsync(Script(
+            Step(1, "navigate", new { url = Form() }),
+            Step(2, "while", new { maxIterations = "5" }),
+            Step(3, "http.post", new { url = api.Url + "/next", body = "{}", storeAs = "next" }),
+            Step(4, "break", new { left = "${next.done}", op = "equals", right = "true" }),
+            Step(5, action, new Dictionary<string, string> { ["css"] = "#name", [parameter] = "${next.Value}" }),
+            Step(6, "finally", new { }),
+            Step(7, "http.post", new { url = api.Url + "/done", body = "{}" }),
+            Step(8, "endwhile", new { })));
+        if (outcome is null) return;
+
+        outcome.TerminalState.Should().Be("Succeeded", outcome.Message);
+        api.Requests.Count(q => q.Path == "/done").Should().Be(2);
+        outcome.Steps.Where(x => !x.Succeeded).Should().ContainSingle()
+            .Which.Error.Should().StartWith("VALIDATION").And.Contain(parameter);
+    }
+
+    [Fact]
+    public async Task A_value_that_is_empty_once_filled_in_fails_the_run_outside_a_loop()
+    {
+        var outcome = await RunAsync(Script(
+            Step(1, "navigate", new { url = Form() }),
+            Step(2, "fill", new { css = "#name", value = "${param.blank}${param.blank}" }),
+            Step(3, "navigate", new { url = Form() })));
+        if (outcome is null) return;
+
+        outcome.TerminalState.Should().Be("Failed", outcome.Message);
+        outcome.ErrorCategory.Should().Be("VALIDATION");
+        outcome.Message.Should().Contain("step.2").And.Contain("needs 'value'");
+        outcome.Steps.Should().HaveCount(2);
     }
 
     [Fact]

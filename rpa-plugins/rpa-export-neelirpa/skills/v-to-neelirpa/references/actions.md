@@ -27,10 +27,10 @@ window titles first, pixel `offset` clicks last.
 | Action | NeeliRPA | Status |
 |---|---|---|
 | `ui.click` | Browser `click` (verified), `dblclick`. Desktop `key` route, else `click` with `window` and `offset`; no double click | verified |
-| `ui.type` | Browser `fill`, which replaces the content; `type` where the page reacts to keys. An empty value ends the run: put `if ... notEmpty` around the step. Desktop `type` or `notepad.type`; `clear` `true`: `Ctrl+A` first (desktop). A password: group variable, no `storeAs` | verified |
+| `ui.type` | Browser `fill`, which replaces the content; `type` where the page reacts to keys. An empty value fails the step: put `if ... notEmpty` around it. Desktop `type` or `notepad.type`; `clear` `true`: `Ctrl+A` first (desktop). A password: group variable, no `storeAs` | verified |
 | `ui.key` | Browser `press` (`Enter`, `Tab`, `Control+a`); desktop `key` (`{ENTER}`, `^a`). Translate the source's key codes; a hold or a key sequence becomes several steps | not run |
 | `ui.readText` | Browser `wait`, then `getText`, `getValue` or `getAttr` with `storeAs` (`getText` verified). Desktop: copy with keys, then `clipboard.get`; text that cannot be copied: see solution design | verified |
-| `ui.select` | Browser `select` with the option's value; desktop keys. An empty item ends the run: `if ... notEmpty` | verified |
+| `ui.select` | Browser `select` with the option's value; desktop keys. An empty item fails the step: `if ... notEmpty` | verified |
 | `ui.check` | Browser `check` or `uncheck` (sets the state; a source that only clicks would toggle). Also for a `ui.click` on a checkbox whose intent is that it ends ticked or not ticked; `click` only where the source means to toggle. Desktop: `{SPACE}` toggles and the state cannot be read; make sure of the start state or see solution design. `uncheck` and desktop not run | verified |
 | `ui.waitFor` | `state` `present`: browser `wait` (verified), desktop `window.wait` for a window. `gone`: check loop with `exists` or `window.exists` until `false`. `attribute`: check loop with `getAttr` | verified |
 | `ui.exists` | Browser `exists`; desktop `window.exists` (windows only; an element inside a window cannot be probed). Then `if` | not run |
