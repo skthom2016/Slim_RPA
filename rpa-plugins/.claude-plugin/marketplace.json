@@ -17,6 +17,11 @@
       "name": "rpa-export-neelirpa",
       "source": "./rpa-export-neelirpa",
       "description": "Builds a NeeliRPA (Tracto) script from a V document; holds the NeeliRPA script skills."
+    },
+    {
+      "name": "rpa-export-power-platform",
+      "source": "./rpa-export-power-platform",
+      "description": "Builds a Power Platform solution (Power Automate cloud and desktop flows) from a V document, pushes, runs and corrects it."
     }
   ]
 }

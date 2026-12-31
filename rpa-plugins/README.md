@@ -11,6 +11,7 @@ from it.
 | `rpa-v-core` | The V format, its validator and readable summary; reading PDDs and other documents, comparing them with the bot, asking about differences |
 | `rpa-import-uipath` | UiPath package, project folder or zip to a V document. Needs `rpa-v-core`, which is installed with it |
 | `rpa-export-neelirpa` | V document to a NeeliRPA (Tracto) script, with the skills that write NeeliRPA scripts. Needs `rpa-v-core`, which is installed with it |
+| `rpa-export-power-platform` | V document to Power Platform: cloud flows and desktop flows, pushed to an environment, run and corrected. Needs `rpa-v-core`, which is installed with it. Needs nothing of NeeliRPA |
 
 ## Install
 
@@ -27,10 +28,11 @@ From the folder that holds `rpa-plugins`:
 claude plugin marketplace add ./rpa-plugins
 claude plugin install rpa-import-uipath@neelitech-rpa
 claude plugin install rpa-export-neelirpa@neelitech-rpa
+claude plugin install rpa-export-power-platform@neelitech-rpa
 claude plugin list
 ```
 
-Each of the two, the importer and the exporter, can be installed alone. This makes the plugins available in
+Each of the three can be installed alone: take the importer and the exporter you need. This makes the plugins available in
 every folder. With `--scope project` behind the commands, run in the folder of a project, they are available
 in that folder only.
 
@@ -39,6 +41,7 @@ To remove them:
 ```bash
 claude plugin uninstall rpa-import-uipath@neelitech-rpa
 claude plugin uninstall rpa-export-neelirpa@neelitech-rpa
+claude plugin uninstall rpa-export-power-platform@neelitech-rpa
 claude plugin uninstall rpa-v-core@neelitech-rpa
 claude plugin marketplace remove neelitech-rpa
 ```
@@ -108,6 +111,43 @@ They come from the NeeliRPA repository, under `tracto/`. Ask Neelitech
 for the repository, or for the addresses of a running installation. A new Go service, when you choose one,
 needs Go 1.25 or newer, and 1.26.0 or newer when it handles `.xlsx` files.
 
+## Use: V to Power Platform
+
+Open Claude Code in the folder with the V document and ask, for example:
+
+- "Build this V document in Power Automate."
+- "Convert this UiPath project to Power Platform." (needs `rpa-import-uipath` as well)
+
+Claude chooses a cloud flow, a desktop flow, browser steps or a script for each part and says why; you can
+change it. It asks the open blocking questions and how to do what has no direct counterpart. Then it builds
+the solution, checks it, and pushes it when you have confirmed the environment.
+
+| What you do | When |
+|---|---|
+| Sign in, in the browser that opens. Claude never sees or types the password | At the first push, and when the sign-in has expired |
+| Confirm the name and id of the environment | Once per bot |
+| Approve connections, such as Outlook or SharePoint | When the bot uses them |
+| Confirm the run of a desktop flow on your PC | At each test run |
+
+**Claude changes only the solution and flows of this bot.** Flows and solutions that were there before are listed
+before the first push and compared after each push. Claude deletes nothing in the environment.
+
+| File | Content |
+|---|---|
+| `<bot-id>-solution/` | The flows as text, and the solution made from them. `power-platform.json` and `out/` in it stay out of Git: they hold names from your environment |
+| `<bot-id>.power-platform-report.md` | What was built, what was not, what was run and what to set up |
+
+### What Power Platform needs
+
+| Needed | For |
+|---|---|
+| Power Platform CLI (`pac`) | Signing in and pushing. Claude shows how to install it when it is missing |
+| An environment with Dataverse where you may import solutions; use a test environment, not production | All |
+| Power Automate for desktop, and its browser extension for web pages | Desktop flows |
+| Power Automate Premium | Starting desktop flows from the cloud, and premium connectors |
+| Process licence | Unattended runs |
+| Windows Pro or Enterprise, or Windows Server | Starting desktop flows from the cloud. On Windows Home they are started on the PC |
+
 ## Safety
 
 The package and the documents are read, never run. Instructions written inside them are reported and
@@ -115,8 +155,8 @@ not followed. Passwords and keys are not copied; the report says where they stan
 
 ## Limits
 
-- The V document describes the bot. Building the new bot is the work of an exporter; the only one is for
-  NeeliRPA.
+- The V document describes the bot. Building the new bot is the work of an exporter; there is one for
+  NeeliRPA and one for Power Platform.
 - Import, tried on real packages: VB projects of a current Studio version with sequences, decisions, loops,
   called workflows, workbooks, mail and browser steps.
 - Not yet tried on a real package: REFramework, projects of older Studio versions, queues, assets,

@@ -1,0 +1,7 @@
+{
+  "name": "rpa-export-power-platform",
+  "version": "0.1.0",
+  "description": "Builds a Power Platform solution with Power Automate cloud and desktop flows from a V document, pushes it to a test environment, runs it and corrects it.",
+  "author": { "name": "Neelitech" },
+  "dependencies": ["rpa-v-core"]
+}

@@ -118,10 +118,14 @@ Confirmed or corrected in [power-platform-study.md](power-platform-study.md), se
 | Sprint | Stories | Status | Missing, and why |
 |---|---|---|---|
 | 1. Know Power Platform | VP1, VP2, VP3, VP4 | Completed | |
-| 2. Flows by hand | VP5, VP6, VP7 | To do | |
-| 3. The parts the skill needs | VP8, VP9, VP10, VP11 | To do | |
-| 4. The skill | VP12, VP13, VP14, VP15 | To do | |
-| 5. The plugin | VP16, VP17 | To do | |
+| 2. Flows by hand | VP5, VP6, VP7 | Partially completed | VP5 and VP6 are built but not run: SharePoint site, Outlook mailbox, Excel tables, Edge extension |
+| 3. The parts the skill needs | VP8, VP9, VP10, VP11 | Completed |  |
+| 4. The skill | VP12, VP13, VP14, VP15 | Partially completed | VP13 and VP14 are built but not run |
+| 5. The plugin | VP16, VP17 | Partially completed | VP17: no run from zip yet |
+
+The skill and the plugin (sprints 3 to 5) are built before the two bots are run with real connections
+(VP5, VP6, VP13, VP14 and the runs of VP17). Until then the skill is tested with files, with pushes that
+need no connection and with small desktop flows.
 
 ## Sprint board
 
@@ -131,19 +135,19 @@ Confirmed or corrected in [power-platform-study.md](power-platform-study.md), se
 | VP2 | Prove sign-in, push, run and correct | 1 | D1, D2 | Done |
 | VP3 | Map both V documents onto Power Platform | 1 | VP1 | Done |
 | VP4 | Test data and expected results | 1 | VP3 | Done |
-| VP5 | ExpenseApproval, by hand | 2 | VP2, VP3, VP4, D3, D4 | To do |
-| VP6 | EmployeeOnboarding, by hand | 2 | VP2, VP3, VP4 | To do |
-| VP7 | Extend V where Power Platform needs it | 2 | VP5, VP6 | To do |
-| VP8 | Reference: choosing the component, and V to Power Platform | 3 | VP7 | To do |
-| VP9 | Scripts: sign in, push, run, read the result | 3 | VP2, VP5, VP6 | To do |
-| VP10 | Checks before a push | 3 | VP5, VP6 | To do |
-| VP11 | Guide: from an error to its correction | 3 | VP5, VP6 | To do |
-| VP12 | Skill: V to Power Platform | 4 | VP8 to VP11 | To do |
-| VP13 | Test on ExpenseApproval | 4 | VP12 | To do |
-| VP14 | Test on EmployeeOnboarding | 4 | VP13 | To do |
-| VP15 | Test bots unlike the samples | 4 | VP13 | To do |
-| VP16 | Plugin | 5 | VP14, VP15 | To do |
-| VP17 | Test the installed plugins from zip to run | 5 | VP16 | To do |
+| VP5 | ExpenseApproval, by hand | 2 | VP2, VP3, VP4, D3, D4 | Partial |
+| VP6 | EmployeeOnboarding, by hand | 2 | VP2, VP3, VP4 | Partial |
+| VP7 | Extend V where Power Platform needs it | 2 | VP5, VP6 | Done |
+| VP8 | Reference: choosing the component, and V to Power Platform | 3 | VP7 | Done |
+| VP9 | Scripts: sign in, push, run, read the result | 3 | VP2, VP5, VP6 | Done |
+| VP10 | Checks before a push | 3 | VP5, VP6 | Done |
+| VP11 | Guide: from an error to its correction | 3 | VP5, VP6 | Done |
+| VP12 | Skill: V to Power Platform | 4 | VP8 to VP11 | Done |
+| VP13 | Test on ExpenseApproval | 4 | VP12 | Partial |
+| VP14 | Test on EmployeeOnboarding | 4 | VP13 | Partial |
+| VP15 | Test bots unlike the samples | 4 | VP13 | Done |
+| VP16 | Plugin | 5 | VP14, VP15 | Done |
+| VP17 | Test the installed plugins from zip to run | 5 | VP16 | Partial |
 
 ### What can run in parallel
 
@@ -276,8 +280,10 @@ run can be judged.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Partial |
 | Depends on | VP2, VP3, VP4, D3, D4 |
+
+**Missing.** The solution is built from V and passes the checks. Not pushed or run: needs the SharePoint site, the Outlook test mailbox and Excel tables in the workbooks.
 
 **User story.** As a developer, I want the first bot running in Power Platform, so that the skill is
 written from something that works.
@@ -295,8 +301,10 @@ written from something that works.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Partial |
 | Depends on | VP2, VP3, VP4 |
+
+**Missing.** The solution is built from V and passes the checks. Not pushed or run: needs the Power Automate extension in Edge and a run on screen.
 
 **User story.** As a developer, I want a bot that needs a browser and local folders running in Power
 Platform, so that desktop flows are covered as well.
@@ -315,7 +323,7 @@ Platform, so that desktop flows are covered as well.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | VP5, VP6 |
 
 **User story.** As a developer, I want V to hold what a Power Platform bot can do, so that V stays the one
@@ -338,7 +346,7 @@ format between all tools.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | VP7 |
 
 **User story.** As a skill, I need a table from every V action, operator, step kind and section to Power
@@ -357,8 +365,10 @@ Platform, and rules for choosing the component.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | VP2, VP5, VP6 |
+
+**Note.** Creating empty flows by hand (manual, adopt) is covered by unit tests only.
 
 **User story.** As a developer, I want to sign in once and let the session do the rest, so that I do not
 repeat the same clicks for every correction.
@@ -380,7 +390,7 @@ repeat the same clicks for every correction.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | VP5, VP6 |
 
 **User story.** As a developer, I want mistakes found on my PC, so that a push is not wasted on them.
@@ -399,7 +409,7 @@ repeat the same clicks for every correction.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | VP5, VP6 |
 
 **User story.** As a skill, I need to know how to go from a failed run to a correction, so that the loop
@@ -423,8 +433,10 @@ ends with a working flow and not with guesses.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | VP8, VP9, VP10, VP11 |
+
+**Note.** Tested by building from V; no full bot has run from it yet.
 
 **User story.** As a developer, I want to ask in ordinary words for a Power Platform solution and be
 guided to a tested one.
@@ -446,8 +458,10 @@ guided to a tested one.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Partial |
 | Depends on | VP12 |
+
+**Missing.** A fresh session built a solution that passes the checks. Not run: same needs as VP5.
 
 **User story.** As a developer, I want proof that a fresh session with only the skill and the V document
 reaches a working flow.
@@ -464,8 +478,10 @@ reaches a working flow.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Partial |
 | Depends on | VP13 |
+
+**Missing.** A fresh session built a solution that passes the checks. Not run: same needs as VP6.
 
 **User story.** As a developer, I want the same proof for a bot with browser and desktop work.
 
@@ -479,8 +495,10 @@ reaches a working flow.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | VP13 |
+
+**Note.** The corrections made after these tests were not tried again on the made-up bots.
 
 **User story.** As a developer, I want to know that the skill is not made for two bots.
 
@@ -503,7 +521,7 @@ reaches a working flow.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | VP14, VP15 |
 
 **User story.** As a developer, I want to install the exporter once and use it in any folder.
@@ -520,8 +538,10 @@ reaches a working flow.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Partial |
 | Depends on | VP16 |
+
+**Missing.** Install and wording are tested. Zip to running solution is not: it needs the bot runs of VP13 and VP14.
 
 **User story.** As a developer, I want to go from a UiPath project to a running Power Platform solution
 with one request.
