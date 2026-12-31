@@ -20,6 +20,7 @@ In the folder of the package, or the folder the user names. Never in the folder 
 | `<bot-id>.v.json` | The V document |
 | `<bot-id>.v.md` | The readable summary, generated from it |
 | `<bot-id>.import-report.md` | What was converted, what was not, and what is still needed; from `templates/import-report.md` |
+| `<bot-id>.questions.md` | The open questions, ready to send; only while questions are open |
 
 `<bot-id>` is the package name in small letters with hyphens: `ExpenseApproval` gives
 `expense-approval`. When one of these files exists already, ask before replacing it; it may hold
@@ -35,7 +36,9 @@ answers someone gave.
 3. **No activity is lost.** Each one is in a `trace` or a `covers`. What cannot be expressed is an
    `opaque` step with its source text and the reason.
 4. **No secret is copied.** A password, key or token found in the package is replaced by an entry
-   in `credentials`. The report says where it stands, never what it is.
+   in `credentials`. The report says where it stands, never what it is. A
+   password the bot makes itself by a rule is not such a secret: record the rule as the bot has it,
+   marked `sensitive`, and name the weakness in `observations`.
 5. **Do not guess.** What the package does not say is a question. While a question is open, V holds
    what the bot does today. A weakness of the bot goes into `observations`; it is not repaired.
 6. **Only what is there.** Sections and fields the bot has no content for are left out.
@@ -64,7 +67,8 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/uipath-to-v/scripts/read-uipath.js" --extract
 - From `package.json` read first `warnings`, `activityCount`, `project`, `dependencies`, `bindings`,
   `settings`, `invokes`, `codedFiles` and `files`, then the workflows one at a time. The file can be
   large: read it in parts.
-- `files` holds the documents, workbooks and pictures of the package. Read the readme and process
+- `files` holds the documents, workbooks, pictures and workflow sources of the package. The sources
+  (`.xaml`, `.cs`) are for looking up a text the reader does not give, such as a `sourceText`. Read the readme and process
   descriptions. From a workbook take the sheet names, the headers and the kind of data, not the
   rows, unless it holds configuration.
 
@@ -72,10 +76,14 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/uipath-to-v/scripts/read-uipath.js" --extract
 |---|---|
 | Exit code 1 | A workflow could not be read. Convert the rest and name it in the report |
 | Exit code 2 | The input cannot be used. Tell the user the reason and stop |
-| No workflow in the package (only compiled files) | Stop and ask for the project folder, or for the process documents |
+| No workflow in the package (only compiled files; `--extract` still ends with exit code 0) | Stop and ask for the project folder, or for the process documents |
 | Several packages or versions given | Ask which one runs in production. Convert one per V document |
-| A called workflow is missing | Keep the `call`, and ask for the file |
+| Older packages inside the package (`.publish`) | Not read. Name them in the report as not read, in one line |
+| A called workflow is missing | Keep the `call`. Add a flow with that `id`, without steps, whose `note` says that it is not in the package, and a blocking `gap` question that asks for the file |
+| Further entry points (`entryPoints`) | `entry: true` stands on the main workflow only. The `note` of the others says that they can be started on their own; ask what starts them |
 | `codedFiles` | C# workflows: read them as text and record each as a flow of `type: "code"` |
+
+When the work stops here, delete `<work>` and write no files.
 
 ### 3. Understand the bot
 
@@ -84,6 +92,10 @@ for, what one item of work is, where its data comes from and goes to, how it dec
 when something fails, and what it remembers between runs.
 
 ### 4. Write the V document
+
+Start with `sources`: the package as `pkg`, and each document inside it that describes the bot (a
+readme, a process overview) as an entry of its own, `kind: "document"`, with its path in `file`. With
+more than one source, every `trace` names its `source` from the beginning.
 
 Convert activity by activity, in the order of the reader's numbers. Look up every type in
 `references/activities.md`; its sections 1 to 4 hold for all activities and are read in full, the
@@ -113,8 +125,9 @@ scripts see structure, not meaning, so afterwards compare by hand, against `pack
 ### 6. Compare with documents
 
 When a PDD, an SDD or another document is given, or the package holds one, load the skill
-`bot-documents` of `rpa-v-core` and follow it with the V document from step 4. It compares both,
-asks, and writes the answers into V.
+`bot-documents` of `rpa-v-core` and follow its part A, steps 1 to 4, with the V document from step 4. It compares both
+and writes the differences into V. Do not ask yet: step 7 adds what the package leaves open, and all
+questions are ordered and asked together.
 
 ### 7. Ask
 
@@ -128,8 +141,10 @@ Look for what the package leaves open:
 - an address, a limit, a path or an account that is fixed in the bot;
 - items kept in Orchestrator: assets, queues, triggers, credentials.
 
-A point where the bot's behaviour is clear and harmless is an observation and not a question. Put
-the questions into V, then ask them as `bot-documents` describes: at most four at a time, the
+A point where the bot's behaviour is clear and harmless is an observation and not a question; so is
+a fixed address, limit or path that nothing contradicts. A point one source answers clearly is
+settled by it. Put
+the questions into V, then ask them as the skill `bot-documents` describes (load it now if step 6 did not, also when there are no documents): at most four at a time, the
 blocking ones first, with the values found and the choice "don't know". Write the answers into V.
 What nobody can answer now stays `open`. When nobody can be asked, leave all of them open and
 finish; do not wait and do not choose.

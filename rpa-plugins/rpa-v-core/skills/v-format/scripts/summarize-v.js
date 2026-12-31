@@ -74,7 +74,7 @@ function summarize(doc) {
 
   // ---- values and conditions in words ----
 
-  const valueWords = (value, scope) => {
+  const valueWords = (value, scope = model.botScope) => {
     if (value === undefined) return '';
     if (Array.isArray(value)) return value.map((v) => valueWords(v, scope)).join(', ');
     if (!isObject(value)) return typeof value === 'string' ? (value === '' ? 'empty' : `"${esc(value)}"`) : value === null ? 'nothing' : esc(value);
@@ -139,7 +139,7 @@ function summarize(doc) {
     // The parts inside a step, in the order in which they run.
     const content = (s, depth, numbering, scope) => {
       if (s.entry && Array.isArray(s.entry) && s.entry.length) branch('On entering', s.entry, depth, numbering);
-      if (s.then !== undefined || (s.kind === 'if' && s.condition)) {
+      if (s.then !== undefined || (s.kind === 'if' && s.condition && !list(s.transitions).length)) {
         branch(decision(s, '', scope), s.then, depth, numbering);
         for (const [e] of objects(s.elseIf)) branch(decision(e, 'Otherwise', scope), e.steps, depth, numbering);
       }
@@ -201,6 +201,7 @@ function summarize(doc) {
       if (isObject(s.agreed)) changes(s, depth + 1, scope);
     };
     content({ ...flow, entry: undefined }, 0, { prefix: '', next: 0 }, scopeOf.get(flow) || model.botScope);
+    if (isObject(flow.agreed)) changes(flow, 0, scopeOf.get(flow) || model.botScope);
     return lines;
   };
 
@@ -254,9 +255,9 @@ function summarize(doc) {
   section('Rules', objects(doc.rules).map(([r]) => `- ${r.id ? `**${esc(r.id)}** ` : ''}${r.sensitive === true ? 'A rule marked sensitive; its text is not shown here.' : esc(r.text || 'No text')}${about(r.steps)}`));
 
   const run = isObject(doc.run) ? doc.run : {};
-  const TRIGGERS = { schedule: 'on a schedule', queue: 'when an item arrives in a queue', manual: 'by a person', api: 'by another program' };
+  const TRIGGERS = { schedule: 'on a schedule', queue: 'when an item arrives in a queue', manual: 'by a person', api: 'by another program', mail: 'when a mail arrives', file: 'when a file arrives' };
   section('How it runs', [
-    ...objects(doc.triggers).map(([t]) => `- Started ${join([TRIGGERS[t.kind], t.days && texts(t.days), t.time && `at ${esc(t.time)}`, t.queue && `queue ${esc(t.queue)}`, t.note && esc(t.note)])}`),
+    ...objects(doc.triggers).map(([t]) => `- Started ${join([TRIGGERS[t.kind], t.days && texts(t.days), t.time && `at ${esc(t.time)}`, t.queue && `queue ${esc(t.queue)}`])}${t.note ? `. ${esc(t.note)}` : ''}`),
     run.volume !== undefined && `- Volume: ${esc(run.volume)}`, run.deadline && `- To be finished: ${esc(run.deadline)}`,
     run.attended !== undefined && `- ${run.attended ? 'Runs with a person at the computer' : 'Runs without a person at the computer'}`,
     run.needsDesktop !== undefined && `- ${run.needsDesktop ? 'Needs a signed-in, unlocked desktop' : 'Needs no desktop'}`,
@@ -273,7 +274,7 @@ function summarize(doc) {
   section('Settings', objects(doc.settings).map(([s]) => {
     const show = (v) => (s.sensitive === true ? HIDDEN : valueWords(v));
     const values = [s.value !== undefined && show(s.value), ...objects(s.values).map(([v]) => `${esc(v.environment || 'other')}: ${v.value === undefined ? esc(v.from || 'not given') : show(v.value)}`)].filter(Boolean);
-    return `- ${detail(`${code(s.name || s.id || '?')}${values.length ? ` = ${values.join('; ')}` : ''}`, s.usedFor && noDot(esc(s.usedFor)), s.from && `From ${esc(s.from)}`)}`;
+    return `- ${detail(`${code(s.name || s.id || '?')}${values.length ? ` = ${values.join('; ')}` : ''}`, s.usedFor && noDot(esc(s.usedFor)), s.from && `From ${esc(s.from)}`, s.note && noDot(esc(s.note)))}`;
   }));
   section('Credentials', objects(doc.credentials).map(([c]) => `- ${detail(`**${esc(c.name || c.id || 'A credential without a name')}**${c.kind ? ` (${esc(c.kind)})` : ''}`, c.usedFor && noDot(esc(c.usedFor)), c.from && noDot(esc(c.from)), c.note && noDot(esc(c.note)))}`));
 
@@ -285,6 +286,13 @@ function summarize(doc) {
     }
   }
 
+  const agreedEntries = Object.entries(doc).filter(([key, list_]) => Array.isArray(list_) && !['flows', 'questions'].includes(key)).flatMap(([key, entries]) => objects(entries).filter(([e]) => isObject(e.agreed)).map(([e]) => {
+    const hide = e.sensitive === true || e.agreed.sensitive === true;
+    const fields = Object.entries(e.agreed).filter(([k]) => !['questions', 'add', 'remove', 'trace'].includes(k)).map(([k, v]) => `${esc(k)}: ${hide ? HIDDEN : typeof v === 'string' ? esc(v) : Array.isArray(v) && v.every((x) => typeof x === 'string') ? texts(v) : valueWords(v)}`);
+    const what = e.agreed.add === true ? 'new' : e.agreed.remove === true ? 'left out of the new bot' : '';
+    return `- ${esc(key)}, ${esc(e.name || e.id || e.case || e.kind || 'entry')}: ${by(e.agreed)}: ${[what, ...fields].filter(Boolean).join(', ')}`;
+  }));
+  section('Agreed changes outside the steps', agreedEntries);
   section('Exceptions', objects(doc.exceptions).map(([e]) => `- ${e.kind ? `*${e.kind === 'business' ? 'Business' : 'System'}:* ` : ''}${sentence(esc(e.case || 'Not described'))} ${e.action ? esc(e.action) : 'What is done is not described.'}${about(e.steps)}`));
   const scope = isObject(doc.scope) ? doc.scope : {};
   section('Scope', [['in', 'Done by the bot'], ['out', 'Not done by the bot'], ['manual', 'Done by a person']].flatMap(([k, words]) => (list(scope[k]).length ? [`- ${words}:`, ...scope[k].map((t) => `  - ${esc(t)}`)] : [])));

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Lists everything a UiPath project contains, as JSON. Needs only Node. The project is untrusted
 // input: it is read, never run, and nothing is written next to it. --extract writes only documents,
-// data files and pictures, into a folder that is new or empty.
+// data files, pictures and workflow sources, into a folder that is new or empty.
 // Usage:
 //   node read-uipath.js <package.nupkg | project.zip | project folder> [--out file.json]
 //   node read-uipath.js --extract <new folder> <package.nupkg | project.zip | project folder>
@@ -789,8 +789,8 @@ function openInput(input) {
   return stat.isDirectory() ? openFolder(input) : openZip(input);
 }
 
-// Files a person would read. Programs, scripts and compiled files are never written.
-const READABLE = new Set(words('.md .txt .rtf .pdf .doc .docx .xls .xlsx .xlsm .csv .tsv .json .xml .config .ini .yaml .yml .html .htm .eml .msg .ppt .pptx .vsdx .png .jpg .jpeg .gif .bmp'));
+// Files a person would read, workflow sources among them. Programs, scripts and compiled files are never written.
+const READABLE = new Set(words('.xaml .cs .vb .md .txt .rtf .pdf .doc .docx .xls .xlsx .xlsm .csv .tsv .json .xml .config .ini .yaml .yml .html .htm .eml .msg .ppt .pptx .vsdx .png .jpg .jpeg .gif .bmp'));
 // Names Windows would change, or take for a device or a hidden stream.
 const badPart = (p) => /[<>:"|?*\x00-\x1f]|[. ]$/.test(p) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(p);
 
@@ -799,8 +799,8 @@ function extract(input, to) {
   const source = openInput(input), extracted = [], notExtracted = [...source.ignored], written = new Set();
   for (const { name, size } of source.files) {
     const skip = (reason) => notExtracted.push({ file: name, reason });
-    if (/\.xaml$/i.test(name)) continue;
-    if (name.split('/').some(badPart)) skip('a name Windows does not allow');
+    if (name.split('/').slice(0, -1).some((p) => IGNORED_DIRS.has(p.toLowerCase()))) skip('not part of the project');
+    else if (name.split('/').some(badPart)) skip('a name Windows does not allow');
     else if (!READABLE.has(path.extname(name).toLowerCase())) skip('not a document or data file');
     else if (written.has(name.toLowerCase())) skip('a second file with the same name');
     else {

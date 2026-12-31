@@ -39,7 +39,7 @@ One JSON file per bot, named `<bot-id>.v.json`. JSON lets steps nest, a validato
 | `rules` | Business rules in plain words | `id`, `text`, `steps`, `trace` |
 | `exceptions` | What can go wrong with an item or the run, and what is done then | `case`, `kind` (`business`, `system`), `action`, `steps`, `trace` |
 | `scope` | What belongs to the bot, what does not, and what a person does before or after it | `in`, `out`, `manual` |
-| `run` | How the bot runs | `volume`, `deadline`, `attended`, `background` (as declared), `needsDesktop` (as the steps show), `longRunning` |
+| `run` | How the bot runs | `volume`, `deadline`, `attended`, `background` (as declared), `needsDesktop` (`true` when a step works on a visible screen: a desktop application or a browser window; `false` when none does), `longRunning` |
 | `requirements` | What the machine needs: programs, extensions, settings, closed programs | `text`, `kind` |
 | `triggers` | How the bot is started | `kind` (`schedule`, `queue`, `manual`, `api`, `mail`, `file`), `days`, `time`, `queue`, `note` |
 | `inputs`, `outputs` | Arguments of the bot | name, `type`, `default`, `note`, `sensitive` |
@@ -59,9 +59,10 @@ One JSON file per bot, named `<bot-id>.v.json`. JSON lets steps nest, a validato
 - **Types:** `text`, `number`, `boolean`, `date`, `list`, `table`, `row`, `dictionary`, `object`. `sourceType` keeps the source's own type where it matters.
 - **`base` of a path:** `workingDirectory`, `project` (the folder of the package) or `absolute`.
 - **Columns and keys:** a file or a table variable may list its `columns`, a dictionary its `keys`; each is a name, or an object with `name` and any of `type`, `format`, `note`, `sensitive`.
+- **`defaults`:** `for` is a group (`ui`), an action (`web.open`) or a step kind (`retry`). Only those that concern a step kind or action the bot uses and that change what it does: timeouts, delays, retries, input method, continue on error. The names in `values` are those of a step where V has one (`timeoutMs`, `continueOnError`), otherwise the source's own.
 - **`features`** are free words for a reader; an exporter does not depend on them.
 - **File roles:** `input`, `output`, `state` (memory of past runs), `shipped`; a file may have several. `path` may hold a pattern such as `Data/Onboarded/{id}_{name}`.
-- **`sensitive: true`** marks an argument, a variable, a file column, a dictionary key, a rule or a step argument whose value must not be shown or logged, including a value the bot makes itself, such as a temporary password.
+- **`sensitive: true`** marks an argument, a variable, a file column, a dictionary key, a rule or a step argument whose value must not be shown or logged, including a value the bot makes itself, such as a temporary password. Personal data that the bot shows or logs as a part of its work is not `sensitive`; a document that forbids it is a difference to ask about.
 
 ### Example
 
@@ -144,8 +145,10 @@ One JSON file per bot, named `<bot-id>.v.json`. JSON lets steps nest, a validato
 | `group` | The business subject, for asking related questions together |
 | `blocks` | True when the new bot cannot be built, or would do something wrong unnoticed, without the answer |
 | `about` | Ids of the steps, rules, files or other entries concerned. Empty means the whole bot |
+| `found` | One entry per place that says something: `source` (an id of `sources`), `where` and `says`. For a gap, where it was looked for |
 | `proposed` | For something only a document mentions: the step it would add, with all fields of a step, and its place: `after` (the step it would follow) or `around` (the steps it would enclose) |
-| `dependsOn` | Ids of questions to settle first |
+| `options` | The possible answers to offer, in plain words, without "don't know" |
+| `dependsOn` | Ids of questions to settle first. When only one answer, or any one of several questions, makes it necessary, the question says so |
 | `status` | `open`, `answered` or `dropped` (another source or answer settled it), then with a `reason` |
 | `asked` | Roles already asked without a result |
 | `confirmedBy` | The role that confirmed the answer, never a person's name |
@@ -154,7 +157,11 @@ One JSON file per bot, named `<bot-id>.v.json`. JSON lets steps nest, a validato
 
 **When questions are asked.** Questions about what the bot does or should do are asked while V is made, and the answers are kept in V, so every later export uses them without asking again. Before it builds anything, an exporter asks the questions that are still `open` and marked `blocks`, and writes the answers back into V. Beyond that it asks only what its own target needs, such as the group number of a credential in the target tool; those answers do not belong in V.
 
-**When an answer changes the bot**, the step keeps what the source bot does today and gains `agreed`: the `questions` that settled it and what the new bot does instead, written with the same fields as a step. A step to add is `{ "kind": ..., "agreed": { "questions": ["q2"], "add": true } }` in its place in the flow; a step to leave out has `"agreed": { "questions": ["q3"], "remove": true }`. An exporter builds what was agreed, and does not report an agreed change as an error when it compares the two bots.
+**When an answer changes the bot**, the step keeps what the source bot does today and gains `agreed`: the `questions` that settled it and what the new bot does instead, written with the same fields as a step. A step to add is `{ "kind": ..., "agreed": { "questions": ["q2"], "add": true } }` in its place in the flow; a step to leave out has `"agreed": { "questions": ["q3"], "remove": true }`. `agreed` also stands on an `elseIf`, a case, a branch, a catch, a node, a state or a transition. Where new steps enclose existing ones, the step that holds them, or the flow itself when they stand at its top level, gets `agreed` with its whole new `steps`; the enclosed steps keep their ids. Any entry outside the flows, such as a setting, a rule or a trigger, takes `agreed` in the same way, with the fields that change.
+
+With documents only there is no bot to differ from: an answer goes straight into the step or entry, with `{ "question": "q5" }` in its `trace`, and there is no `agreed`.
+
+An exporter builds what was agreed, and does not report an agreed change as an error when it compares the two bots.
 
 ### Trace
 
@@ -227,7 +234,7 @@ Every value (an argument, a result of an Assign, both sides of a condition, the 
 
 Operators: `equals`, `notEquals`, `contains`, `notContains`, `startsWith`, `endsWith`, `greaterThan`, `greaterOrEqual`, `lessThan`, `lessOrEqual`, `isEmpty`, `isNotEmpty`, `exists`, `notExists`, joined with `all` or `any`. `exists` and `notExists` have `what` (`file`, `folder`, `element`, `window`) and `left`.
 
-A rule known only in words is `{ "intent": "The invoice is large" }`, with an `unclear` question about it. A condition that does not fit the neutral form is an `expr`. Where it fits, the source's own text may be kept next to it as `sourceText`.
+A rule known only in words is `{ "intent": "The invoice is large" }`, with an `unclear` question when it does not say exactly what counts. "A laptop was requested" is exact and needs none. A condition that does not fit the neutral form is an `expr`. Where it fits, the source's own text may be kept next to it as `sourceText`.
 
 ### Actions
 

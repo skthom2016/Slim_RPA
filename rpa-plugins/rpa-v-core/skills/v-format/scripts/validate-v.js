@@ -162,7 +162,10 @@ function buildModel(doc) {
   };
   const proposals = objects(doc.questions).filter(([q]) => isObject(q.proposed)).map(([q, i]) => ({ question: q, step: q.proposed, at: ['questions', i, 'proposed'] }));
 
-  const eachInFlows = (visit) => flows.forEach(([f, i], n) => walkContent(f, ['flows', i], scopes[n], visit));
+  const eachInFlows = (visit) => flows.forEach(([f, i], n) => {
+    walkContent(f, ['flows', i], scopes[n], visit);
+    if (isObject(f.agreed)) walkAgreed(f, ['flows', i], scopes[n], visit);
+  });
   eachInFlows((node, at, scope) => addResults(node, scope.names));
 
   const byId = new Map();
@@ -401,6 +404,10 @@ function validate(doc, lines = new Map()) {
   listed(stepIds, 'exceptions', 'steps', 'unknown-step', 'id of a step');
   listed(entries, 'observations', 'about', 'unknown-entry', 'id or name of a step or other entry');
   listed(questions, 'questions', 'dependsOn', 'unknown-question', 'id of a question');
+  // Agreed changes of entries outside the flows; those inside are checked with their steps.
+  for (const section of Object.keys(doc)) if (section !== 'flows' && section !== 'questions') for (const [e, i] of objects(doc[section])) {
+    list(e.agreed?.questions).forEach((id, n) => { if (typeof id === 'string' && !questions.has(id)) error('unknown-question', [section, i, 'agreed', 'questions', n], `The agreed change names question "${id}", but the document has no question with this id.`); });
+  }
 
   // Origins, in any entry of any section. The block of a source tool is not looked into.
   const tools = new Set(['uipath', doc.process?.source?.tool]);

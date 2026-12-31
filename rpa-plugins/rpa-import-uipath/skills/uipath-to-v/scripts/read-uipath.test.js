@@ -349,20 +349,21 @@ test('usage errors give exit code 2', () => {
   assert.strictEqual(run('--nope', EXPENSE_PKG).code, 2);
 });
 
-test('--extract writes documents and data into a new folder, and nothing else', () => {
+test('--extract writes documents, data and sources into a new folder, and nothing else', () => {
   const p = zip('extract.nupkg', [
     ['T.nuspec', '<package/>'], ['content/project.json', project('T')], ['content/Main.xaml', SMALL],
-    ['content/readme.md', 'hello'], ['content/Data/In%20put.xlsx', 'cells'], ['content/tool.exe', 'MZ'], ['content/run.ps1', 'x'],
+    ['content/readme.md', 'hello'], ['content/Coded.cs', 'class A {}'], ['content/Data/In%20put.xlsx', 'cells'], ['content/tool.exe', 'MZ'], ['content/run.ps1', 'x'],
     ['../out.md', 'no'], ['content/a.txt:hidden.txt', 'no'], ['content/CON.txt', 'no'], ['content/readme.MD', 'other'],
+    ['content/.project/design.json', '{}'], ['content/.publish/old.json', '{}'],
   ]);
   const to = path.join(tmp, 'extracted');
   const r = run('--extract', to, p);
   assert.strictEqual(r.code, 0, r.err);
-  assert.deepStrictEqual(r.json.extracted.map((f) => f.file).sort(), ['content/Data/In put.xlsx', 'content/project.json', 'content/readme.md']);
+  assert.deepStrictEqual(r.json.extracted.map((f) => f.file).sort(), ['content/Coded.cs', 'content/Data/In put.xlsx', 'content/Main.xaml', 'content/project.json', 'content/readme.md']);
   assert.strictEqual(fs.readFileSync(path.join(to, 'content', 'readme.md'), 'utf8'), 'hello');
   assert.strictEqual(fs.readFileSync(path.join(to, 'content', 'Data', 'In put.xlsx'), 'utf8'), 'cells');
   assert.ok(!fs.existsSync(path.join(tmp, 'out.md')));
-  assert.deepStrictEqual(r.json.notExtracted.map((f) => f.file).sort(), ['../out.md', 'T.nuspec', 'content/CON.txt', 'content/a.txt:hidden.txt', 'content/readme.MD', 'content/run.ps1', 'content/tool.exe']);
+  assert.deepStrictEqual(r.json.notExtracted.map((f) => f.file).sort(), ['../out.md', 'T.nuspec', 'content/.project/design.json', 'content/.publish/old.json', 'content/CON.txt', 'content/a.txt:hidden.txt', 'content/readme.MD', 'content/run.ps1', 'content/tool.exe']);
 });
 
 test('--extract refuses a folder that holds files, the input itself and --check beside it', () => {

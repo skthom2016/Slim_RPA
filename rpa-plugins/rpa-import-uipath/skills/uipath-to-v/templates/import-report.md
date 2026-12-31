@@ -21,6 +21,8 @@ Created: {{date}} | Last updated: {{date}}
 |---|---|
 | {{kind}} | {{number}} |
 
+The sum differs from the number of activities. A Sequence that only holds a branch or a loop body, and activities written together as one step, are counted with that step; an activity that needs two steps, such as one that opens and closes an application, is counted more than once. An `elseIf` counts with its `if`.
+
 ## Not converted
 
 {{Each `opaque` step, workflow that could not be read, missing called workflow. "Nothing" when there is none.}}

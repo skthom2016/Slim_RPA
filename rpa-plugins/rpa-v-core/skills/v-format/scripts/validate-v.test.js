@@ -230,3 +230,12 @@ test('triggers by mail and file, and the trigger of a transition, are accepted',
   assert.deepEqual(rules(doc([], { triggers: [{ kind: 'mail' }, { kind: 'file' }] }, flow)), []);
   assert.ok(rules(doc([], {}, { ...flow, states: [{ id: 'a', transitions: [{ to: 'a', trigger: 5 }] }] })).some((r) => r.startsWith('shape')));
 });
+
+test('a flow, a setting, a rule or a trigger may have an agreed change; its questions must exist', () => {
+  const q = { id: 'q1', question: 'Which?', status: 'answered', answer: 'x', confirmedBy: 'process owner' };
+  const good = { questions: [q], settings: [{ name: 'Limit', value: 5000, agreed: { questions: ['q1'], value: 2500 } }] };
+  const around = { agreed: { questions: ['q1'], steps: [step('r', { kind: 'retry', count: 3, steps: [step('s1')] })] } };
+  assert.deepEqual(rules(doc([step('s1')], good, around)), []);
+  const bad = rules(doc([step('s1')], { questions: [q], triggers: [{ id: 't', kind: 'manual', agreed: { questions: ['q9'], kind: 'schedule' } }] }, { agreed: { questions: ['q8'], steps: [] } }));
+  assert.deepEqual(bad.map((r) => r.split(' ')[0]), ['unknown-question', 'unknown-question']);
+});

@@ -94,3 +94,26 @@ test('hand-written documents are summarized without leaking the password rule', 
     assert.equal((text.match(/^ *- \*\*[\d.]+\*\* /gm) || []).length, v.flows.reduce((n, f) => n + count(f.steps), 0), file);
   }
 });
+
+test('agreed changes of a flow and of entries outside the steps are shown, sensitive ones without their value', () => {
+  const text = summarize(doc([step('s1')], {
+    triggers: [{ kind: 'mail' }, { kind: 'manual', agreed: { questions: ['q2'], kind: 'schedule', time: '08:00' } }],
+    settings: [{ name: 'Limit', value: 5000, agreed: { questions: ['q1'], value: 2500 } }, { name: 'Code', sensitive: true, agreed: { questions: ['q1'], value: 'abc-xyz' } }],
+  }, { agreed: { questions: ['q3'], steps: [step('r', { kind: 'retry', count: 3, intent: 'Try the whole flow again.', steps: [step('s1')] })] } }));
+  inOrder(text, 'when a mail arrives', 'q3', 'Try the whole flow again.', '## Agreed changes outside the steps', 'q2', '08:00', 'Limit', 'q1', '2500');
+  assert.ok(!text.includes('abc-xyz'));
+});
+
+test('a decision of a flowchart shows its ways out, not an empty branch', () => {
+  const text = summarize(doc([], {}, { type: 'flowchart', nodes: [step('n1', { kind: 'if', condition: { left: { ref: 'ok' }, op: 'equals', right: true }, transitions: [{ to: 'n2', intent: 'It is fine.' }] }), step('n2')] }));
+  assert.ok(!text.includes('nothing is done'), text);
+  inOrder(text, 'Does n1.', 'It is fine', 'Does n2.');
+});
+
+test('expressions in applications, files and settings, and the note of a setting, are shown', () => {
+  const expr = { expr: { language: 'vbnet', text: '"file:///" + FullPath + "/portal.html"', intent: 'The page in the bot folder' } };
+  const text = summarize(doc([step('s1')], { applications: [{ id: 'a', title: 'Portal', url: expr, path: expr }], files: [{ id: 'f', path: expr }], settings: [{ name: 'Limit', value: expr, note: 'Read once.' }] }));
+  inOrder(text, 'Portal', 'The page in the bot folder', '## Files', 'The page in the bot folder', '## Settings', 'The page in the bot folder', 'Read once');
+  const bare = { expr: { language: 'vbnet', text: '"a" + b' } };
+  assert.ok(summarize(doc([step('s1')], { applications: [{ id: 'a', url: bare, path: bare }], files: [{ id: 'f', path: bare }], settings: [{ name: 'L', value: bare }] })).includes('## Settings'));
+});

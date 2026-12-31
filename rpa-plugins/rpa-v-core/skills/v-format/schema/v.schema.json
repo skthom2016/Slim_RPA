@@ -51,6 +51,7 @@
             "items": { "type": "object", "properties": { "source": { "type": "string" }, "where": { "type": "string" }, "says": { "type": "string" } } }
           },
           "proposed": { "$ref": "#/$defs/proposed" },
+          "options": { "type": "array", "items": { "type": "string" } },
           "dependsOn": { "type": "array", "items": { "type": "string" } },
           "status": { "enum": [ "open", "answered", "dropped" ] },
           "reason": { "type": "string" },
@@ -270,6 +271,7 @@
           "id": { "type": "string" },
           "entry": { "type": "boolean" },
           "type": { "enum": [ "sequence", "flowchart", "stateMachine", "code" ] },
+          "agreed": { "$ref": "#/$defs/agreed" },
           "inputs": { "type": "array", "items": { "$ref": "#/$defs/declaration" } },
           "outputs": { "type": "array", "items": { "$ref": "#/$defs/declaration" } },
           "variables": { "type": "array", "items": { "$ref": "#/$defs/declaration" } },

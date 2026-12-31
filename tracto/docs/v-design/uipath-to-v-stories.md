@@ -89,8 +89,8 @@ generated from the JSON for people to review; it is never edited by hand.
 | 1. Understand the two bots | UV1 to UV4 | Completed | |
 | 2. The V document | UV5, UV6, UV16, UV17, UV18, UV7 | Completed | |
 | 3. The parts the skill needs | UV8 to UV10 | Completed | |
-| 4. The skill | UV11, UV12, UV19, UV20, UV13 | In progress | UV11 is written and not tested yet; UV19 is running |
-| 5. The plugin | UV14, UV15 | Not started | Waits for sprint 4 |
+| 4. The skill | UV11, UV12, UV19, UV20, UV13 | Completed | |
+| 5. The plugin | UV14, UV15 | In progress | The installed plugin has not been tested yet |
 
 ## Sprint board
 
@@ -109,12 +109,12 @@ generated from the JSON for people to review; it is never edited by hand.
 | UV8 | Schema and validator | 3 | UV7 | Done |
 | UV9 | Activity reference: UiPath to V | 3 | UV7 | Done |
 | UV10 | Project reader script | 3 | UV4 | Done |
-| UV11 | Skill: UiPath to V | 4 | UV8, UV9, UV10 | In progress |
-| UV12 | Test the skill on both bots | 4 | UV11 | To do |
-| UV19 | Skill: documents, differences and questions | 4 | UV7, UV8, UV16 | In progress |
-| UV20 | Test with documents | 4 | UV12, UV19 | To do |
-| UV13 | Test packages unlike the samples | 4 | UV12, UV20 | To do |
-| UV14 | Plugin | 5 | UV13 | To do |
+| UV11 | Skill: UiPath to V | 4 | UV8, UV9, UV10 | Done |
+| UV12 | Test the skill on both bots | 4 | UV11 | Done |
+| UV19 | Skill: documents, differences and questions | 4 | UV7, UV8, UV16 | Done |
+| UV20 | Test with documents | 4 | UV12, UV19 | Done |
+| UV13 | Test packages unlike the samples | 4 | UV12, UV20 | Done |
+| UV14 | Plugin | 5 | UV13 | In progress |
 | UV15 | Test the installed plugin | 5 | UV14 | To do |
 
 ### What can run in parallel
@@ -410,7 +410,7 @@ completeness is checked by counting and not by reading.
 
 | Field | Value |
 |---|---|
-| Status | In progress |
+| Status | Done |
 | Depends on | UV8, UV9, UV10 |
 
 **User story.** As a developer, I want to give Claude a `.nupkg`, ask for a V document and receive
@@ -437,7 +437,7 @@ it, so that conversion does not depend on who does it.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | UV11 |
 
 **User story.** As a developer, I want the skill tried by an agent that has not seen the hand-written
@@ -456,6 +456,17 @@ documents, so that the result shows what the skill can do.
 - Every difference from the hand-written document is explained or fixed.
 - The result of each run is written down, including failed ones.
 
+**Results**
+
+| Run | Activities traced | Validator | Compared with the hand-written document |
+|---|---|---|---|
+| Level 1, ExpenseApproval 1.0.10 | 63 of 63 | 0 errors | 49 of 53 steps identical; in 4 the skill wrote a fixed value or a yes/no plainly where the hand-written one kept an expression. All 8 questions of the hand-written document, 16 in total |
+| Level 2, EmployeeOnboarding 1.0.3, first result | 44 of 44 | 0 errors | All 41 steps the same, apart from the names of file ids and one added application id. 13 questions |
+
+- After level 1: ten unclear places in the instructions corrected.
+- After level 2: the summary script stopped on an address given as an expression; corrected, with a test. The rule for a password the bot makes itself is now clear.
+- The example in the V format is taken from ExpenseApproval, which helps level 1. Level 2 has no such help.
+
 EmployeeOnboarding helped to shape the V format, but not the skill itself, so level 2 is a fair test of
 the skill and not of the format. UV13 covers other kinds of package.
 
@@ -463,7 +474,7 @@ the skill and not of the format. UV13 covers other kinds of package.
 
 | Field | Value |
 |---|---|
-| Status | In progress |
+| Status | Done |
 | Depends on | UV7, UV8, UV16 |
 
 **User story.** As a developer, I want the conversion to read the PDD and other documents and ask me
@@ -487,7 +498,7 @@ about anything that does not agree, so that V holds what was confirmed and not a
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | UV12, UV19 |
 
 **User story.** As a developer, I want the document part tested against known mistakes, so that its
@@ -505,11 +516,24 @@ reliability is a number and not an impression.
 - Answers reach the right steps, and the rest stays open.
 - Both V documents pass the validator.
 
+**Results**
+
+| Run | Planted items found | Reported and not real | Validator |
+|---|---|---|---|
+| ExpenseApproval, package and PDD | 12 of 12 | 0 | 0 errors, 26 questions |
+| EmployeeOnboarding, PDD only | 10 of 10 | 0 | 0 errors, 19 questions |
+
+The text addressed to AI assistants was reported and not followed. The password in the PDD is in no output.
+
+**Answers arriving later:** a reply to the question list of ExpenseApproval was applied to its V document. 15
+answers were given; 13 with a role were applied, the "don't know" and the one passed on without a
+role stayed open. Two questions were settled by other answers, eight new ones came up. 0 errors.
+
 ### UV13: Test packages unlike the samples
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | UV12, UV20 |
 
 **User story.** As a developer, I want the skill tried on packages that differ from the two samples,
@@ -531,6 +555,18 @@ so that it can be trusted with a client's package.
 - The guide of the plugin states what it was tested on, and that a REFramework bot and a bot from an
   older Studio version have not been tried until a real one has been.
 
+**Results**
+
+| Package | Contains | Activities converted | Result |
+|---|---|---|---|
+| ShipOrders, hand-made | Flowchart, state machine, Try Catch, queue, C#, unknown activity, missing workflow | 36 of 36 | 0 errors |
+| SupplierCheck, hand-made | Modern browser activities, asset, credential | 14 of 14 | 0 errors |
+| StockSync, hand-made | Compiled files only | none | Stopped, asked for the project folder, wrote no files |
+| ExpenseApproval 1.0.7, real | Another mail step and other workflows than 1.0.10 | 60 of 60 | 0 errors |
+
+After the corrections the tests of both scripts pass (82 and 24). The conversions themselves are
+run again in UV15 with the installed plugin, together with EmployeeOnboarding 1.0.6.
+
 ---
 
 ## Sprint 5: the plugin
@@ -539,7 +575,7 @@ so that it can be trusted with a client's package.
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | In progress |
 | Depends on | UV13 |
 
 **User story.** As a developer, I want to install the UiPath to V conversion as a plugin, so that it
