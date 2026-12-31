@@ -1,0 +1,27 @@
+{
+  "report": [
+    { "Employee Name": "Rowan Sample", "Employee ID": "EMP1002", "Department": "IT", "Company Email": "rowan.sample@example.com", "Temp Password": "Wel@EMP1002", "Portal Confirmation": "SUCCESS: Onboarding request submitted for Rowan Sample (EMP1002) - IT - rowan.sample@example.com - equipment: Laptop, Access Card.", "Status": "Onboarded" }
+  ],
+  "mails": [],
+  "folders": [
+    "Data/Onboarded/EMP1002_Rowan_Sample",
+    "Data/Onboarded/EMP1002_Rowan_Sample/Documents",
+    "Data/Onboarded/EMP1002_Rowan_Sample/Payroll"
+  ],
+  "form": [
+    { "Employee Full Name": "Rowan Sample", "Employee ID": "EMP1002", "Department": "IT", "Company Email": "rowan.sample@example.com", "Temporary Password": "Wel@EMP1002", "Laptop": true, "Access Card": true }
+  ],
+  "log": [
+    "EmployeeOnboarding started. Reading employee list...",
+    "Onboarding: Rowan Sample (EMP1002) - IT",
+    "Portal confirmation: SUCCESS: Onboarding request submitted for Rowan Sample (EMP1002) - IT - rowan.sample@example.com - equipment: Laptop, Access Card.",
+    "Onboarded Rowan Sample - portal says: SUCCESS: Onboarding request submitted for Rowan Sample (EMP1002) - IT - rowan.sample@example.com - equipment: Laptop, Access Card.",
+    "EmployeeOnboarding finished. Report: {root}\\Reports\\OnboardingReport.xlsx"
+  ],
+  "secondRun": { "report": [], "mails": [], "folders": [], "form": [], "log": [
+    "EmployeeOnboarding started. Reading employee list...",
+    "Onboarding: Rowan Sample (EMP1002) - IT",
+    "Rowan Sample (EMP1002) is already onboarded - skipping.",
+    "EmployeeOnboarding finished. Report: {root}\\Reports\\OnboardingReport.xlsx"
+  ] }
+}

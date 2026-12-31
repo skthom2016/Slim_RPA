@@ -1,0 +1,38 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Workflow WorkflowId="{39b6c6aa-309b-47f1-8923-74d2b843eae3}" Name="VDesign Proof Desktop" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <JsonFileName>/Workflows/VDesignProofDesktop-39B6C6AA-309B-47F1-8923-74D2B843EAE3.json</JsonFileName>
+  <Type>1</Type>
+  <Subprocess>0</Subprocess>
+  <Category>6</Category>
+  <Mode>0</Mode>
+  <Scope>4</Scope>
+  <OnDemand>0</OnDemand>
+  <TriggerOnCreate>0</TriggerOnCreate>
+  <TriggerOnDelete>0</TriggerOnDelete>
+  <AsyncAutodelete>0</AsyncAutodelete>
+  <SyncWorkflowLogOnFailure>0</SyncWorkflowLogOnFailure>
+  <StateCode>1</StateCode>
+  <StatusCode>2</StatusCode>
+  <RunAs>1</RunAs>
+  <IsTransacted>1</IsTransacted>
+  <IntroducedVersion>1.0</IntroducedVersion>
+  <IsCustomizable>1</IsCustomizable>
+  <BusinessProcessType>0</BusinessProcessType>
+  <UIFlowType>2</UIFlowType>
+  <IsCustomProcessingStepAllowedForOtherPublishers>1</IsCustomProcessingStepAllowedForOtherPublishers>
+  <ModernFlowType>0</ModernFlowType>
+  <Metadata>{"clientversion":"2.75.00152.26342","isvalid":true,"$schema":"https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#","schemaVersion":"ROBIN_20211012","containsActiveConnections":false,"containsGptPredictActions":false,"containsActiveCopilotActions":false,"containsActiveWorkQueuesActions":false,"containsActiveLogMessageActions":false,"containsActiveRepairWithAIActions":false,"containsActiveCredentialsActions":false,"multipleRequestsState":0,"scriptType":0,"disableScreenshotCaptureOnError":false,"missingUiElementRepairType":null,"repairDiagnosticsEnabled":null,"flowTimeout":null,"screenResolution":null,"flowLogsVerbosity":null,"flowGeneratedBy":"PADDesigner","saveId":"bacc62e5-899e-412a-8fd5-fa23e99fa5b2"}</Metadata>
+  <Inputs>{"schema":null}</Inputs>
+  <Outputs>{"schema":{"properties":{"ProofResult":{"default":"","description":"","format":null,"title":"ProofResult","type":"string","value":null}},"type":"object"}}</Outputs>
+  <Dependencies>{"childFlows":[],"workQueues":[],"environmentVariableSchemaNames":[],"aiModels":[],"requiredBinaries":["2f8d4b24-5fcd-49ba-a9d7-a40fc47e97a8","aee7f318-f1d4-4f64-b963-b3f55ecf3df9","2f8a1744-5a09-43ae-935a-a65841e76d59","a4923a4b-4eed-4970-a12c-4296c5c57851"],"canvasApps":[]}</Dependencies>
+  <ConnectionReferences>[]</ConnectionReferences>
+  <Definition>"@@ConnectionString: ''\r\n@@Type: 'Local'\r\n@@DesktopType: 'local'\r\n@@DisplayName: 'Local computer'\r\nIMPORT 'controlRepo.appmask' AS appmask\r\nIMPORT 'imageRepo.imgrepo' AS imgrepo\r\n@SENSITIVE: []\r\n@OUTPUT ProofResult : { 'Description': '', 'FriendlyName': 'ProofResult', 'Type': 'String' }\r\nSET Result TO 2\r\nSET ProofResult TO $'''changed from outside: %Result%'''\r\n"</Definition>
+  <SchemaVersion>2022.07</SchemaVersion>
+  <Claims>[]</Claims>
+  <DesktopFlowModules>[]</DesktopFlowModules>
+  <Credentials>[]</Credentials>
+  <PrimaryEntity>none</PrimaryEntity>
+  <LocalizedNames>
+    <LocalizedName languagecode="1033" description="VDesign Proof Desktop" />
+  </LocalizedNames>
+</Workflow>

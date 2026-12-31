@@ -1,0 +1,80 @@
+{
+  "properties": {
+    "connectionReferences": {},
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        },
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        }
+      },
+      "triggers": {
+        "Recurrence": {
+          "type": "Recurrence",
+          "recurrence": {
+            "frequency": "Minute",
+            "interval": 5,
+            "endTime": "2026-12-31T18:13:43Z"
+          }
+        }
+      },
+      "actions": {
+        "Main": {
+          "type": "Scope",
+          "runAfter": {},
+          "actions": {
+            "Amount": {
+              "type": "Compose",
+              "runAfter": {},
+              "inputs": "1200"
+            },
+            "Check_amount": {
+              "type": "Compose",
+              "runAfter": {
+                "Amount": [
+                  "Succeeded"
+                ]
+              },
+              "inputs": "@if(greater(int(outputs('Amount')),1000),'needs approval','approved')"
+            }
+          }
+        },
+        "Failed_actions": {
+          "type": "Query",
+          "runAfter": {
+            "Main": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "inputs": {
+            "from": "@result('Main')",
+            "where": "@equals(item()?['status'],'Failed')"
+          }
+        },
+        "Report_error": {
+          "type": "Terminate",
+          "runAfter": {
+            "Failed_actions": [
+              "Succeeded"
+            ]
+          },
+          "inputs": {
+            "runStatus": "Failed",
+            "runError": {
+              "code": "@{first(body('Failed_actions'))?['name']}",
+              "message": "@{coalesce(first(body('Failed_actions'))?['error']?['message'], string(first(body('Failed_actions'))))}"
+            }
+          }
+        }
+      }
+    }
+  },
+  "schemaVersion": "1.0.0.0"
+}

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HR Onboarding Portal</title>
+<style>
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #eef2f7; margin: 0; }
+  .header { background: #1f4e79; color: #fff; padding: 18px 32px; font-size: 22px; font-weight: 600; }
+  .card { background: #fff; max-width: 640px; margin: 40px auto; padding: 32px 40px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+  h2 { color: #1f4e79; margin-top: 0; }
+  label { display: block; margin: 14px 0 4px; font-weight: 600; color: #333; }
+  input[type=text], input[type=password], select { width: 100%; padding: 9px 10px; border: 1px solid #bbb; border-radius: 5px; font-size: 15px; box-sizing: border-box; }
+  .checks { margin: 14px 0; }
+  .checks label { display: inline-block; margin-right: 24px; font-weight: 400; }
+  button { margin-top: 20px; background: #1f4e79; color: #fff; border: 0; padding: 12px 28px; font-size: 16px; border-radius: 5px; cursor: pointer; }
+  button:hover { background: #16395c; }
+  #confirmPanel { display: none; margin-top: 24px; background: #e6f6e9; border: 1px solid #34a853; color: #0b6b2c; padding: 16px; border-radius: 6px; font-size: 15px; }
+</style>
+</head>
+<body>
+  <div class="header">GlobalCorp — HR Onboarding Portal</div>
+  <div class="card">
+    <h2>New Employee Onboarding Form</h2>
+    <form id="onbForm" onsubmit="return submitForm()">
+      <label>Employee Full Name</label>
+      <input type="text" id="empName" name="empName">
+      <label>Employee ID</label>
+      <input type="text" id="empId" name="empId">
+      <label>Department</label>
+      <select id="dept" name="dept">
+        <option value="">-- Select department --</option>
+        <option>Finance</option>
+        <option>IT</option>
+        <option>HR</option>
+        <option>Operations</option>
+        <option>Sales</option>
+      </select>
+      <label>Company Email</label>
+      <input type="text" id="empEmail" name="empEmail">
+      <label>Temporary Password</label>
+      <input type="password" id="empPassword" name="empPassword">
+      <div class="checks">
+        <label><input type="checkbox" id="chkLaptop"> Laptop</label>
+        <label><input type="checkbox" id="chkCard"> Access Card</label>
+      </div>
+      <button type="submit" id="btnSubmit">Submit Onboarding</button>
+      <div id="confirmPanel"></div>
+    </form>
+  </div>
+  <script>
+    function submitForm() {
+      var name = document.getElementById('empName').value.trim();
+      var email = document.getElementById('empEmail').value.trim();
+      var dept = document.getElementById('dept').value;
+      var panel = document.getElementById('confirmPanel');
+      if (!name || !email || !dept) {
+        panel.style.display = 'block';
+        panel.style.background = '#fdecea'; panel.style.borderColor = '#d93025'; panel.style.color = '#a50e0e';
+        panel.textContent = 'ERROR: Please fill Employee Name, Department and Company Email.';
+        return false;
+      }
+      var pwd = document.getElementById('empPassword').value;
+      var id = document.getElementById('empId').value;
+      var equip = [];
+      if (document.getElementById('chkLaptop').checked) equip.push('Laptop');
+      if (document.getElementById('chkCard').checked) equip.push('Access Card');
+      panel.style.display = 'block';
+      panel.style.background = '#e6f6e9'; panel.style.borderColor = '#34a853'; panel.style.color = '#0b6b2c';
+      document.getElementById('onbForm').reset();
+        panel.textContent = 'SUCCESS: Onboarding request submitted for ' + name + ' (' + id + ') - ' + dept +
+        ' - ' + email + ' - equipment: ' + (equip.join(', ') || 'none') + '.';
+      return false;
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+{
+  "report": [
+    { "Claim ID": "EXP3003", "Employee Name": "Nina Sample", "Amount": "1,000.00", "Category": "Meals", "Status": "Approved", "Decision By": "Policy", "Reason": "Category: Meals | Cost center: CC-200" },
+    { "Claim ID": "EXP3004", "Employee Name": "Omar Example", "Amount": "1,000.01", "Category": "Travel", "Status": "Approved", "Decision By": "Manager", "Reason": "Manager approved the claim" },
+    { "Claim ID": "EXP3005", "Employee Name": "Grace Specimen", "Amount": "5,000.00", "Category": "Equipment", "Status": "Approved", "Decision By": "Manager", "Reason": "Manager approved the claim" },
+    { "Claim ID": "EXP3006", "Employee Name": "Grace Specimen", "Amount": "5,000.01", "Category": "Equipment", "Status": "Rejected", "Decision By": "Director", "Reason": "Director rejected the claim" },
+    { "Claim ID": "EXP3010", "Employee Name": "Nina Sample", "Amount": "249.13", "Category": "Meals", "Status": "Approved", "Decision By": "Policy", "Reason": "Category: Meals | Cost center: CC-200" },
+    { "Claim ID": "EXP3011", "Employee Name": "Omar Example", "Amount": "850.00", "Category": "travel", "Status": "Approved", "Decision By": "Policy", "Reason": "Category: travel | Cost center: CC-000" },
+    { "Claim ID": "EXP3011", "Employee Name": "Omar Example", "Amount": "850.00", "Category": "travel", "Status": "Approved", "Decision By": "Policy", "Reason": "Category: travel | Cost center: CC-000" },
+    { "Claim ID": "EXP3012", "Employee Name": "Grace Specimen", "Amount": "4,999.99", "Category": "Meals", "Status": "Rejected", "Decision By": "Manager", "Reason": "Manager rejected the claim" },
+    { "Claim ID": "EXP3013", "Employee Name": "Nina Sample", "Amount": "12,500.00", "Category": "Equipment", "Status": "Approved", "Decision By": "Director", "Reason": "Director approved the claim" },
+    { "Claim ID": "EXP3013", "Employee Name": "Nina Sample", "Amount": "12,500.00", "Category": "Travel", "Status": "Approved", "Decision By": "Director", "Reason": "Director approved the claim" },
+    { "Claim ID": "exp3001", "Employee Name": "Omar Example", "Amount": "120.00", "Category": "Meals", "Status": "Approved", "Decision By": "Policy", "Reason": "Category: Meals | Cost center: CC-200" },
+    { "Claim ID": "EXP3014", "Employee Name": "Grace Specimen", "Amount": "75.50", "Category": "", "Status": "Approved", "Decision By": "Policy", "Reason": "Category:  | Cost center: CC-000" },
+    { "Claim ID": "EXP3015", "Employee Name": "", "Amount": "1,500.00", "Category": "Travel", "Status": "Approved", "Decision By": "Manager", "Reason": "Manager approved the claim" },
+    { "Claim ID": "EXP3016", "Employee Name": "Omar Example", "Amount": "-45.50", "Category": "Office", "Status": "Approved", "Decision By": "Policy", "Reason": "Category: Office | Cost center: CC-000" },
+    { "Claim ID": "EXP3017", "Employee Name": "Grace Specimen", "Amount": "99,999.99", "Category": "Travel", "Status": "Approved", "Decision By": "Director", "Reason": "Director approved the claim" }
+  ],
+  "mails": [
+    { "to": "employee.a@example.com", "subject": "Claim EXP3003 - Approved", "bodyContains": ["Your expense claim EXP3003 (1,000.00) status: Approved. Reason: Category: Meals | Cost center: CC-200"] },
+    { "to": "manager.a@example.com", "subject": "Approval request: Manager - Claim EXP3004 (1,000.01)", "bodyContains": ["Approval needed for claim EXP3004 - Omar Example - Amount: 1,000.01 - Category: Travel."] },
+    { "to": "employee.b@example.com", "subject": "Claim EXP3004 - Approved", "bodyContains": ["Your expense claim EXP3004 (1,000.01) status: Approved. Reason: Manager approved the claim"] },
+    { "to": "manager.b@example.com", "subject": "Approval request: Manager - Claim EXP3005 (5,000.00)", "bodyContains": ["Approval needed for claim EXP3005 - Grace Specimen - Amount: 5,000.00 - Category: Equipment."] },
+    { "to": "employee.c@example.com", "subject": "Claim EXP3005 - Approved", "bodyContains": ["Your expense claim EXP3005 (5,000.00) status: Approved. Reason: Manager approved the claim"] },
+    { "to": "manager.b@example.com", "subject": "Approval request: Director - Claim EXP3006 (5,000.01)", "bodyContains": ["Approval needed for claim EXP3006 - Grace Specimen - Amount: 5,000.01 - Category: Equipment."] },
+    { "to": "employee.c@example.com", "subject": "Claim EXP3006 - Rejected", "bodyContains": ["Your expense claim EXP3006 (5,000.01) status: Rejected. Reason: Director rejected the claim"] },
+    { "to": "manager.a@example.com", "subject": "Approval request: Manager - Claim EXP3007 (1,250.50)", "bodyContains": ["Approval needed for claim EXP3007 - Nina Sample - Amount: 1,250.50 - Category: Travel."] },
+    { "to": "manager.b@example.com", "subject": "Approval request: Director - Claim EXP3008 (7,500.00)", "bodyContains": ["Approval needed for claim EXP3008 - Omar Example - Amount: 7,500.00 - Category: Equipment."] },
+    { "to": "manager.a@example.com", "subject": "Approval request: Manager - Claim EXP3009 (2,000.00)", "bodyContains": ["Approval needed for claim EXP3009 - Grace Specimen - Amount: 2,000.00 - Category: Meals."] },
+    { "to": "employee.a@example.com", "subject": "Claim EXP3010 - Approved", "bodyContains": ["Your expense claim EXP3010 (249.13) status: Approved. Reason: Category: Meals | Cost center: CC-200"] },
+    { "to": "employee.b@example.com", "subject": "Claim EXP3011 - Approved", "bodyContains": ["Your expense claim EXP3011 (850.00) status: Approved. Reason: Category: travel | Cost center: CC-000"] },
+    { "to": "employee.b@example.com", "subject": "Claim EXP3011 - Approved", "bodyContains": ["Your expense claim EXP3011 (850.00) status: Approved. Reason: Category: travel | Cost center: CC-000"] },
+    { "to": "manager.b@example.com", "subject": "Approval request: Manager - Claim EXP3012 (4,999.99)", "bodyContains": ["Approval needed for claim EXP3012 - Grace Specimen - Amount: 4,999.99 - Category: Meals."] },
+    { "to": "employee.c@example.com", "subject": "Claim EXP3012 - Rejected", "bodyContains": ["Your expense claim EXP3012 (4,999.99) status: Rejected. Reason: Manager rejected the claim"] },
+    { "to": "manager.a@example.com", "subject": "Approval request: Director - Claim EXP3013 (12,500.00)", "bodyContains": ["Approval needed for claim EXP3013 - Nina Sample - Amount: 12,500.00 - Category: Equipment."] },
+    { "to": "employee.a@example.com", "subject": "Claim EXP3013 - Approved", "bodyContains": ["Your expense claim EXP3013 (12,500.00) status: Approved. Reason: Director approved the claim"] },
+    { "to": "manager.a@example.com", "subject": "Approval request: Director - Claim EXP3013 (12,500.00)", "bodyContains": ["Approval needed for claim EXP3013 - Nina Sample - Amount: 12,500.00 - Category: Travel."] },
+    { "to": "employee.a@example.com", "subject": "Claim EXP3013 - Approved", "bodyContains": ["Your expense claim EXP3013 (12,500.00) status: Approved. Reason: Director approved the claim"] },
+    { "to": "employee.b@example.com", "subject": "Claim exp3001 - Approved", "bodyContains": ["Your expense claim exp3001 (120.00) status: Approved. Reason: Category: Meals | Cost center: CC-200"] },
+    { "to": "employee.c@example.com", "subject": "Claim EXP3014 - Approved", "bodyContains": ["Your expense claim EXP3014 (75.50) status: Approved. Reason: Category:  | Cost center: CC-000"] },
+    { "to": "manager.a@example.com", "subject": "Approval request: Manager - Claim EXP3015 (1,500.00)", "bodyContains": ["Approval needed for claim EXP3015 -  - Amount: 1,500.00 - Category: Travel."] },
+    { "to": "employee.a@example.com", "subject": "Claim EXP3015 - Approved", "bodyContains": ["Your expense claim EXP3015 (1,500.00) status: Approved. Reason: Manager approved the claim"] },
+    { "to": "employee.b@example.com", "subject": "Claim EXP3016 - Approved", "bodyContains": ["Your expense claim EXP3016 (-45.50) status: Approved. Reason: Category: Office | Cost center: CC-000"] },
+    { "to": "manager.b@example.com", "subject": "Approval request: Director - Claim EXP3017 (99,999.99)", "bodyContains": ["Approval needed for claim EXP3017 - Grace Specimen - Amount: 99,999.99 - Category: Travel."] },
+    { "to": "employee.c@example.com", "subject": "Claim EXP3017 - Approved", "bodyContains": ["Your expense claim EXP3017 (99,999.99) status: Approved. Reason: Director approved the claim"] }
+  ],
+  "folders": [],
+  "form": [],
+  "secondRun": {
+    "report": [],
+    "mails": [
+      { "to": "manager.a@example.com", "subject": "Approval request: Manager - Claim EXP3007 (1,250.50)", "bodyContains": ["Approval needed for claim EXP3007 - Nina Sample - Amount: 1,250.50 - Category: Travel."] },
+      { "to": "manager.b@example.com", "subject": "Approval request: Director - Claim EXP3008 (7,500.00)", "bodyContains": ["Approval needed for claim EXP3008 - Omar Example - Amount: 7,500.00 - Category: Equipment."] },
+      { "to": "manager.a@example.com", "subject": "Approval request: Manager - Claim EXP3009 (2,000.00)", "bodyContains": ["Approval needed for claim EXP3009 - Grace Specimen - Amount: 2,000.00 - Category: Meals."] }
+    ],
+    "folders": [],
+    "form": []
+  }
+}
