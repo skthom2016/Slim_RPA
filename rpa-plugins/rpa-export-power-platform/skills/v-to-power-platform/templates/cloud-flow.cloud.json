@@ -1,0 +1,64 @@
+{
+  "triggers": {
+    "manual": {
+      "type": "Request",
+      "kind": "Button",
+      "description": "added: started by hand",
+      "inputs": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "title": "Text",
+              "description": "Example input",
+              "x-ms-dynamically-added": true,
+              "x-ms-content-hint": "TEXT"
+            }
+          },
+          "required": []
+        }
+      }
+    }
+  },
+  "actions": {
+    "Main": {
+      "type": "Scope",
+      "description": "added: all work, so that its error can be read",
+      "runAfter": {},
+      "actions": {
+        "Input_text": {
+          "type": "Compose",
+          "description": "added: replace with the first step of V",
+          "runAfter": {},
+          "inputs": "@trim(coalesce(triggerBody()?['text'], ''))"
+        }
+      }
+    },
+    "Failed_actions": {
+      "type": "Query",
+      "description": "added: actions that failed in Main",
+      "runAfter": {
+        "Main": ["Failed", "TimedOut"]
+      },
+      "inputs": {
+        "from": "@result('Main')",
+        "where": "@equals(item()?['status'], 'Failed')"
+      }
+    },
+    "Report_error": {
+      "type": "Terminate",
+      "description": "added: end the run with name and message of the error",
+      "runAfter": {
+        "Failed_actions": ["Succeeded"]
+      },
+      "inputs": {
+        "runStatus": "Failed",
+        "runError": {
+          "code": "@{first(body('Failed_actions'))?['name']}",
+          "message": "@{coalesce(first(body('Failed_actions'))?['error']?['message'], string(first(body('Failed_actions'))))}"
+        }
+      }
+    }
+  }
+}

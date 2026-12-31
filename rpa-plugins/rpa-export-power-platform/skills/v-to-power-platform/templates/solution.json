@@ -1,0 +1,36 @@
+{
+  "uniqueName": "BotName",
+  "displayName": "Bot Name",
+  "version": "1.0.0.1",
+  "publisher": {
+    "uniqueName": "VExport",
+    "displayName": "V Export",
+    "prefix": "vexp",
+    "optionValuePrefix": 72100
+  },
+  "flows": [
+    {
+      "key": "main",
+      "type": "cloud",
+      "name": "Bot Name",
+      "file": "flows/main.cloud.json",
+      "description": ""
+    },
+    {
+      "key": "desk",
+      "type": "desktop",
+      "name": "Bot Name Desktop",
+      "file": "flows/desk.robin",
+      "description": "",
+      "inputs": [
+        { "name": "RootFolder", "type": "text", "description": "Folder the flow works in", "default": "", "sensitive": false }
+      ],
+      "outputs": [
+        { "name": "Result", "type": "text", "description": "OK or ERROR, and the details", "sensitive": false }
+      ],
+      "sensitiveVariables": []
+    }
+  ],
+  "connectionReferences": [],
+  "environmentVariables": []
+}

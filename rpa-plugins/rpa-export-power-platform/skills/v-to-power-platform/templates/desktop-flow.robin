@@ -1,0 +1,28 @@
+# added: start values, so that every variable and output has one
+SET Result TO $'''not finished'''
+SET Failed TO False
+# added: all work, so that the clean-up also runs after an error
+BLOCK Main
+ON BLOCK ERROR all
+    SET Failed TO True
+END
+    CALL DoWork
+END
+# added: read the error, clean up, end as failed
+IF Failed = True THEN
+    ERROR => LastError Reset: True
+    SET Result TO $'''ERROR: %LastError%'''
+    CALL CleanUp
+    FlowControl.ThrowCustomError CustomErrorCode: $'''FlowFailed''' CustomErrorMessage: Result
+END
+# added: clean up after success
+CALL CleanUp
+FUNCTION DoWork GLOBAL
+    # added: replace with the steps of V
+    File.ReadTextFromFile.ReadText File: $'''%RootFolder%\\input.txt''' Encoding: File.TextFileEncoding.UTF8 Content=> Content
+    SET Result TO $'''OK: %Content%'''
+END FUNCTION
+FUNCTION CleanUp GLOBAL
+    # added: close what the flow opened
+    SET IsCleanedUp TO True
+END FUNCTION
