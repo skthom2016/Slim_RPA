@@ -215,10 +215,10 @@ func (g *graphSource) Write(ctx context.Context, updates []CellUpdate) error {
 	for _, u := range updates {
 		c, ok := cols[u.Column]
 		if !ok {
-			return fmt.Errorf("column %q not found in header", u.Column)
+			return invalidf("column %q not found in header", u.Column)
 		}
 		if u.Row <= g.cfg.HeaderRow {
-			return fmt.Errorf("row %d is not a data row", u.Row)
+			return invalidf("row %d is not a data row", u.Row)
 		}
 		if cells[u.Row] == nil {
 			cells[u.Row] = map[int]string{}

@@ -1,6 +1,6 @@
 # Loops and conditions
 
-Created: 2026-11-11 | Last updated: 2026-12-16
+Created: 2026-11-11 | Last updated: 2026-12-31
 
 Tracto has two ways to build a process that decides or repeats. Use these names; a developer who names one gets that one.
 
@@ -460,6 +460,7 @@ A loop does not read a sheet or a folder itself. Each pass asks a Go API for the
 | Call | Body | Reply |
 |---|---|---|
 | `POST /row/reset` | `{"source":{"path":"…xlsx","sheet":"Invoices"}}` | `{"reset": 3}`; clears `Working` left by a run that stopped. Call it **once, before the loop** |
+| `POST /append` | `{"source":{…},"rows":[{"Id":"1","Result":"Sent"}]}` | `{"rows":1,"row":12,"lastRow":12}`; adds rows after the data, for a report sheet. An unknown column is a `400` and nothing is written. Run on `.xlsx` only |
 | `POST /row/next` | the same, optionally `"status": {"column":"Status","doneValues":["Done","Failed"],"working":"Working"}` | `{"done":false,"row":5,"Id":"494559",…}`, one field per column, and the row is marked `Working`; `{"done":true}` when no row is left |
 | `POST /update` | `{"source":{…},"rows":[{"row":${next.row},"values":{"Status":"Done",…}}]}` | writes the cells |
 

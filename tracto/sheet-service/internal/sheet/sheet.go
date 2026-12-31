@@ -83,6 +83,8 @@ type Source interface {
 	ReadRows(ctx context.Context, start, end int) (*Batch, error)
 	// Write sets the given cells. It is all-or-nothing for invalid input.
 	Write(ctx context.Context, updates []CellUpdate) error
+	// Append adds rows, given by column name, after the data and returns the first row number.
+	Append(ctx context.Context, rows []map[string]string) (int, error)
 }
 
 var googleSheetURL = regexp.MustCompile(`^https://docs\.google\.com/spreadsheets/d/([A-Za-z0-9_-]+)`)

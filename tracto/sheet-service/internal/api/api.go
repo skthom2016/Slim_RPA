@@ -106,6 +106,19 @@ func (r UpdateRequest) rowCount(cells []sheet.CellUpdate) int {
 	return len(seen)
 }
 
+// AppendRequest adds rows, each given by column name, after the data of a sheet.
+type AppendRequest struct {
+	Source sheet.Config        `json:"source"`
+	Rows   []map[string]string `json:"rows"`
+}
+
+// AppendResponse says where the rows went. It is flat, so a script can read each field.
+type AppendResponse struct {
+	Rows    int `json:"rows"`
+	Row     int `json:"row"`     // row number of the first row written
+	LastRow int `json:"lastRow"` // row number of the last row written
+}
+
 // ApplyRequest finds the first Limit pending rows at or after StartRow and sets the same Set
 // values on each of them, in one call. It is the read-decide-write step of a typical flow.
 type ApplyRequest struct {
@@ -153,6 +166,7 @@ func NewWithProcess(pm *process.Manager) http.Handler {
 	mux.HandleFunc("POST /batch", batch)
 	mux.HandleFunc("POST /update", update)
 	mux.HandleFunc("POST /apply", apply)
+	mux.HandleFunc("POST /append", appendRows)
 	mux.HandleFunc("POST /cell", cell)
 	mux.HandleFunc("POST /row/next", rowNext)
 	mux.HandleFunc("POST /row/reset", rowReset)
@@ -322,14 +336,39 @@ func update(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, UpdateResponse{Rows: req.rowCount(cells), Cells: len(cells)})
 }
 
+func appendRows(w http.ResponseWriter, r *http.Request) {
+	var req AppendRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	if len(req.Rows) == 0 || len(req.Rows) > maxBatchSize {
+		fail(w, http.StatusBadRequest, errors.New("append needs 1 to "+strconv.Itoa(maxBatchSize)+" rows"))
+		return
+	}
+	src, err := sheet.Open(req.Source)
+	if err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	first, err := src.Append(r.Context(), req.Rows)
+	if err != nil {
+		fail(w, statusFor(err), err)
+		return
+	}
+	writeJSON(w, http.StatusOK, AppendResponse{Rows: len(req.Rows), Row: first, LastRow: first + len(req.Rows) - 1})
+}
+
 // statusFor maps a source error to an HTTP status: 401 when the Microsoft sign-in must be
-// repeated, 409 when the file changed after it was read, 502 for anything else.
+// repeated, 409 when the file changed after it was read, 400 when the request does not fit the
+// sheet, 502 for anything else.
 func statusFor(err error) int {
 	switch {
 	case errors.Is(err, msauth.ErrLoginRequired):
 		return http.StatusUnauthorized
 	case errors.Is(err, sheet.ErrConflict):
 		return http.StatusConflict
+	case errors.Is(err, sheet.ErrInvalid):
+		return http.StatusBadRequest
 	default:
 		return http.StatusBadGateway
 	}

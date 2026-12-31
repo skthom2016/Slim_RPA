@@ -1,0 +1,429 @@
+{
+  "id": "expense-approval",
+  "name": "Expense Approval",
+  "version": "1.0.0",
+  "params": {
+    "workFolder": "C:\\Users\\TNT\\AppData\\Local\\Temp\\neelirpa-bench\\work\\expense-approval",
+    "culture": "en-US",
+    "sheetService": "http://127.0.0.1:5191",
+    "mailService": "http://127.0.0.1:5210",
+    "smtpHost": "127.0.0.1",
+    "smtpPort": "2525",
+    "smtpTls": "none"
+  },
+  "segments": [
+    {
+      "name": "Decide the expense claims",
+      "runtime": "terminal",
+      "steps": [
+        {
+          "stepNumber": 1,
+          "action": "shell.run",
+          "description": "main-2, main-3: log the start",
+          "parameters": {
+            "command": "$l = @'\nExpenseApproval started. Reading claims...\n'@\n$work = @'\n${param.workFolder}\n'@\nAdd-Content -LiteralPath (Join-Path $work 'expense-approval.log') -Encoding UTF8 -Value (\"{0:yyyy-MM-dd HH:mm:ss}  {1}\" -f (Get-Date), $l)\n$l"
+          }
+        },
+        {
+          "stepNumber": 2,
+          "action": "shell.run",
+          "description": "main-4: check the claims and find their last row",
+          "parameters": {
+            "command": "$work = @'\n${param.workFolder}\n'@\n$service = @'\n${param.sheetService}\n'@\n$w = New-Object Net.WebClient; $w.Encoding = [Text.Encoding]::UTF8\n$rows = @(); $from = 2\ndo {\n  $w.Headers['Content-Type'] = 'application/json'\n  $q = @{ source = @{ path = \"$work/Data/Expenses.xlsx\"; sheet = 'Sheet1' }; startRow = $from; endRow = $from + 4999 } | ConvertTo-Json\n  $b = $w.UploadString(\"$service/batch\", $q) | ConvertFrom-Json\n  $rows += @($b.rows | Where-Object { $_ })\n  $from = $b.nextStartRow\n} until ($b.endOfData)\n$bad = @($rows | Where-Object { $_.values.PSObject.Properties | Where-Object { [string]$_.Value -match \"(^|[\\r\\n])\\s*['\\u2018-\\u201B]@\" } })\nif ($bad.Count) { throw \"row $($bad[0].row) holds a text that would end a here-string\" }\nif ($rows.Count) { $rows[-1].row } else { 1 }",
+            "storeAs": "last"
+          }
+        },
+        {
+          "stepNumber": 3,
+          "action": "shell.run",
+          "description": "main-5, main-6, main-7: ids of the claims already in the report",
+          "parameters": {
+            "command": "$work = @'\n${param.workFolder}\n'@\nif (-not [IO.File]::Exists(\"$work/Reports/ExpenseReport.xlsx\")) { '|' } else {\n$work = @'\n${param.workFolder}\n'@\n$service = @'\n${param.sheetService}\n'@\n$w = New-Object Net.WebClient; $w.Encoding = [Text.Encoding]::UTF8\n$rows = @(); $from = 2\ndo {\n  $w.Headers['Content-Type'] = 'application/json'\n  $q = @{ source = @{ path = \"$work/Reports/ExpenseReport.xlsx\"; sheet = 'Sheet1' }; startRow = $from; endRow = $from + 4999 } | ConvertTo-Json\n  $b = $w.UploadString(\"$service/batch\", $q) | ConvertFrom-Json\n  $rows += @($b.rows | Where-Object { $_ })\n  $from = $b.nextStartRow\n} until ($b.endOfData)\nif ($rows.Count -and $b.header -cnotcontains 'Claim ID') { throw 'the report has no column Claim ID' }\n$list = '|' + ((@($rows | ForEach-Object { ([string]$_.values.'Claim ID').Trim() + '|' })) -join '')\nif ($list.Length -gt 90000) { throw 'the list of finished claims is too long for one step output' }\n$list\n}",
+            "storeAs": "settled"
+          }
+        },
+        {
+          "stepNumber": 4,
+          "action": "while",
+          "description": "main-8: one claim per pass, in sheet order",
+          "parameters": {
+            "maxIterations": "100000",
+            "onError": "stop"
+          }
+        },
+        {
+          "stepNumber": 5,
+          "action": "shell.run",
+          "description": "main-8: sheet row of this pass",
+          "parameters": {
+            "shell": "cmd",
+            "command": "set /a ${loop.index}+1",
+            "storeAs": "row"
+          }
+        },
+        {
+          "stepNumber": 6,
+          "action": "break",
+          "description": "main-8: no claim left",
+          "parameters": {
+            "left": "${row.value}",
+            "op": "gt",
+            "right": "${last.value}"
+          }
+        },
+        {
+          "stepNumber": 7,
+          "action": "http.post",
+          "description": "main-10: claim id",
+          "parameters": {
+            "url": "${param.sheetService}/cell",
+            "body": "{\"source\":{\"path\":\"${param.workFolder}/Data/Expenses.xlsx\",\"sheet\":\"Sheet1\"},\"row\":${row.value},\"column\":\"Claim ID\"}",
+            "storeAs": "claimId"
+          }
+        },
+        {
+          "stepNumber": 8,
+          "action": "if",
+          "description": "main-11, main-12: is the claim in the report?",
+          "parameters": {
+            "left": "${settled.value}",
+            "op": "contains",
+            "right": "|${claimId.value}|"
+          }
+        },
+        {
+          "stepNumber": 9,
+          "action": "shell.run",
+          "description": "main-55: log the skipped claim",
+          "parameters": {
+            "command": "$l = @'\nClaim ${claimId.value} already processed earlier - mails NOT resent.\n'@\n$work = @'\n${param.workFolder}\n'@\nAdd-Content -LiteralPath (Join-Path $work 'expense-approval.log') -Encoding UTF8 -Value (\"{0:yyyy-MM-dd HH:mm:ss}  {1}\" -f (Get-Date), $l)\n$l"
+          }
+        },
+        {
+          "stepNumber": 10,
+          "action": "else",
+          "description": "main-12: a claim that is not in the report"
+        },
+        {
+          "stepNumber": 11,
+          "action": "http.post",
+          "description": "main-14: employee name",
+          "parameters": {
+            "url": "${param.sheetService}/cell",
+            "body": "{\"source\":{\"path\":\"${param.workFolder}/Data/Expenses.xlsx\",\"sheet\":\"Sheet1\"},\"row\":${row.value},\"column\":\"Employee Name\"}",
+            "storeAs": "empName"
+          }
+        },
+        {
+          "stepNumber": 12,
+          "action": "http.post",
+          "description": "main-15: employee address",
+          "parameters": {
+            "url": "${param.sheetService}/cell",
+            "body": "{\"source\":{\"path\":\"${param.workFolder}/Data/Expenses.xlsx\",\"sheet\":\"Sheet1\"},\"row\":${row.value},\"column\":\"Employee Email\"}",
+            "storeAs": "empEmail"
+          }
+        },
+        {
+          "stepNumber": 13,
+          "action": "http.post",
+          "description": "main-16: approver address",
+          "parameters": {
+            "url": "${param.sheetService}/cell",
+            "body": "{\"source\":{\"path\":\"${param.workFolder}/Data/Expenses.xlsx\",\"sheet\":\"Sheet1\"},\"row\":${row.value},\"column\":\"Manager Email\"}",
+            "storeAs": "mgrEmail"
+          }
+        },
+        {
+          "stepNumber": 14,
+          "action": "http.post",
+          "description": "main-17: amount as shown in the sheet",
+          "parameters": {
+            "url": "${param.sheetService}/cell",
+            "body": "{\"source\":{\"path\":\"${param.workFolder}/Data/Expenses.xlsx\",\"sheet\":\"Sheet1\"},\"row\":${row.value},\"column\":\"Amount\"}",
+            "storeAs": "cellAmount"
+          }
+        },
+        {
+          "stepNumber": 15,
+          "action": "shell.run",
+          "description": "main-17: amount as a number",
+          "parameters": {
+            "command": "Add-Type -AssemblyName Microsoft.VisualBasic\n[Threading.Thread]::CurrentThread.CurrentCulture = [Globalization.CultureInfo]::GetCultureInfo('${param.culture}')\n$t = @'\n${cellAmount.value}\n'@\n$d = [Microsoft.VisualBasic.CompilerServices.Conversions]::ToDouble($t)\n$d.ToString('0.##########', [Globalization.CultureInfo]::InvariantCulture)",
+            "storeAs": "amount"
+          }
+        },
+        {
+          "stepNumber": 16,
+          "action": "shell.run",
+          "description": "main-35, main-50, main-51: amount with thousands separators and two decimals",
+          "parameters": {
+            "command": "([double]::Parse('${amount.value}', [Globalization.CultureInfo]::InvariantCulture)).ToString('N2', [Globalization.CultureInfo]::GetCultureInfo('${param.culture}'))",
+            "storeAs": "amountText"
+          }
+        },
+        {
+          "stepNumber": 17,
+          "action": "http.post",
+          "description": "main-18: category",
+          "parameters": {
+            "url": "${param.sheetService}/cell",
+            "body": "{\"source\":{\"path\":\"${param.workFolder}/Data/Expenses.xlsx\",\"sheet\":\"Sheet1\"},\"row\":${row.value},\"column\":\"Category\"}",
+            "storeAs": "category"
+          }
+        },
+        {
+          "stepNumber": 18,
+          "action": "shell.run",
+          "description": "main-20, main-21, main-22: decided by policy unless the amount needs a person",
+          "parameters": {
+            "shell": "cmd",
+            "command": "echo Policy",
+            "storeAs": "decisionBy"
+          }
+        },
+        {
+          "stepNumber": 19,
+          "action": "shell.run",
+          "description": "main-19, main-23: cost centre and reason of an automatic approval",
+          "parameters": {
+            "command": "$c = @'\n${category.value}\n'@\n$cc = switch -CaseSensitive -Exact ($c) { 'Travel' {'CC-100'} 'Meals' {'CC-200'} 'Equipment' {'CC-300'} default {'CC-000'} }\n\"Category: $c | Cost center: $cc\"",
+            "storeAs": "reason"
+          }
+        },
+        {
+          "stepNumber": 20,
+          "action": "if",
+          "description": "main-24: up to 1000",
+          "parameters": {
+            "left": "${amount.value}",
+            "op": "lte",
+            "right": "1000"
+          }
+        },
+        {
+          "stepNumber": 21,
+          "action": "shell.run",
+          "description": "main-25: approve a small claim",
+          "parameters": {
+            "shell": "cmd",
+            "command": "echo Approved",
+            "storeAs": "status"
+          }
+        },
+        {
+          "stepNumber": 22,
+          "action": "elseif",
+          "description": "main-24: above 1000 and up to 5000",
+          "parameters": {
+            "left": "${amount.value}",
+            "op": "lte",
+            "right": "5000"
+          }
+        },
+        {
+          "stepNumber": 23,
+          "action": "shell.run",
+          "description": "main-28, main-29: the manager decides",
+          "parameters": {
+            "shell": "cmd",
+            "command": "echo Manager",
+            "storeAs": "decisionBy"
+          }
+        },
+        {
+          "stepNumber": 24,
+          "action": "else",
+          "description": "main-24: above 5000"
+        },
+        {
+          "stepNumber": 25,
+          "action": "shell.run",
+          "description": "main-31, main-32: the director decides",
+          "parameters": {
+            "shell": "cmd",
+            "command": "echo Director",
+            "storeAs": "decisionBy"
+          }
+        },
+        {
+          "stepNumber": 26,
+          "action": "endif"
+        },
+        {
+          "stepNumber": 27,
+          "action": "if",
+          "description": "main-33: a person has to decide",
+          "parameters": {
+            "left": "${decisionBy.value}",
+            "op": "notEquals",
+            "right": "Policy"
+          }
+        },
+        {
+          "stepNumber": 28,
+          "action": "http.post",
+          "description": "main-35, sendmail-2: ask the approver by mail",
+          "parameters": {
+            "url": "${param.mailService}/mail/send",
+            "body": "{\"account\":{\"name\":\"gmail\",\"kind\":\"imap\",\"imap\":{\"smtpHost\":\"${param.smtpHost}\",\"smtpPort\":${param.smtpPort},\"smtpTls\":\"${param.smtpTls}\",\"user\":\"${env:GP100_MAIL_USER}\",\"password\":\"${env:GP100_MAIL_PASSWORD}\"}},\"to\":[\"${mgrEmail.value}\"],\"subject\":\"Approval request: ${decisionBy.value} - Claim ${claimId.value} (${amountText.value})\",\"body\":\"Approval needed for claim ${claimId.value} - ${empName.value} - Amount: ${amountText.value} - Category: ${category.value}.\"}",
+            "timeoutMs": "150000"
+          }
+        },
+        {
+          "stepNumber": 29,
+          "action": "shell.run",
+          "description": "main-36, main-37: read the decisions and find the one for this claim",
+          "parameters": {
+            "command": "$work = @'\n${param.workFolder}\n'@\n$service = @'\n${param.sheetService}\n'@\n$w = New-Object Net.WebClient; $w.Encoding = [Text.Encoding]::UTF8\n$rows = @(); $from = 2\ndo {\n  $w.Headers['Content-Type'] = 'application/json'\n  $q = @{ source = @{ path = \"$work/Data/Decisions.xlsx\"; sheet = 'Sheet1' }; startRow = $from; endRow = $from + 4999 } | ConvertTo-Json\n  $b = $w.UploadString(\"$service/batch\", $q) | ConvertFrom-Json\n  $rows += @($b.rows | Where-Object { $_ })\n  $from = $b.nextStartRow\n} until ($b.endOfData)\nif ($rows.Count -and ($b.header -cnotcontains 'Claim ID' -or $b.header -cnotcontains 'Decision')) { throw 'the decisions lack the column Claim ID or Decision' }\n$id = @'\n${claimId.value}\n'@\n$hit = $rows | Where-Object { [string]::Equals(([string]$_.values.'Claim ID').Trim(), $id) } | Select-Object -First 1\nif ($hit) { ([string]$hit.values.Decision).Trim().ToUpper() } else { 'NO_DECISION' }",
+            "storeAs": "decisionVal"
+          }
+        },
+        {
+          "stepNumber": 30,
+          "action": "if",
+          "description": "main-38: approved",
+          "parameters": {
+            "left": "${decisionVal.value}",
+            "op": "equals",
+            "right": "APPROVED"
+          }
+        },
+        {
+          "stepNumber": 31,
+          "action": "shell.run",
+          "description": "main-40: status approved",
+          "parameters": {
+            "shell": "cmd",
+            "command": "echo Approved",
+            "storeAs": "status"
+          }
+        },
+        {
+          "stepNumber": 32,
+          "action": "shell.run",
+          "description": "main-41: who approved",
+          "parameters": {
+            "shell": "cmd",
+            "command": "echo ${decisionBy.value} approved the claim",
+            "storeAs": "reason"
+          }
+        },
+        {
+          "stepNumber": 33,
+          "action": "elseif",
+          "description": "main-38: rejected",
+          "parameters": {
+            "left": "${decisionVal.value}",
+            "op": "equals",
+            "right": "REJECTED"
+          }
+        },
+        {
+          "stepNumber": 34,
+          "action": "shell.run",
+          "description": "main-44: status rejected",
+          "parameters": {
+            "shell": "cmd",
+            "command": "echo Rejected",
+            "storeAs": "status"
+          }
+        },
+        {
+          "stepNumber": 35,
+          "action": "shell.run",
+          "description": "main-45: who rejected",
+          "parameters": {
+            "shell": "cmd",
+            "command": "echo ${decisionBy.value} rejected the claim",
+            "storeAs": "reason"
+          }
+        },
+        {
+          "stepNumber": 36,
+          "action": "else",
+          "description": "main-38: no usable decision"
+        },
+        {
+          "stepNumber": 37,
+          "action": "shell.run",
+          "description": "main-47: still pending",
+          "parameters": {
+            "shell": "cmd",
+            "command": "echo Pending ${decisionBy.value} approval",
+            "storeAs": "status"
+          }
+        },
+        {
+          "stepNumber": 38,
+          "action": "endif"
+        },
+        {
+          "stepNumber": 39,
+          "action": "endif"
+        },
+        {
+          "stepNumber": 40,
+          "action": "if",
+          "description": "main-48: only a final decision is mailed and reported",
+          "parameters": {
+            "left": "${status.value}",
+            "op": "equals",
+            "right": "Approved",
+            "left2": "${status.value}",
+            "op2": "equals",
+            "right2": "Rejected",
+            "match": "any"
+          }
+        },
+        {
+          "stepNumber": 41,
+          "action": "http.post",
+          "description": "main-50, sendmail-2: mail the employee",
+          "parameters": {
+            "url": "${param.mailService}/mail/send",
+            "body": "{\"account\":{\"name\":\"gmail\",\"kind\":\"imap\",\"imap\":{\"smtpHost\":\"${param.smtpHost}\",\"smtpPort\":${param.smtpPort},\"smtpTls\":\"${param.smtpTls}\",\"user\":\"${env:GP100_MAIL_USER}\",\"password\":\"${env:GP100_MAIL_PASSWORD}\"}},\"to\":[\"${empEmail.value}\"],\"subject\":\"Claim ${claimId.value} - ${status.value}\",\"body\":\"Your expense claim ${claimId.value} (${amountText.value}) status: ${status.value}. Reason: ${reason.value}\"}",
+            "timeoutMs": "150000"
+          }
+        },
+        {
+          "stepNumber": 42,
+          "action": "http.post",
+          "description": "main-51, main-52, appendreport-2 to appendreport-5: add the claim to the report",
+          "parameters": {
+            "url": "${param.sheetService}/append",
+            "body": "{\"source\":{\"path\":\"${param.workFolder}/Reports/ExpenseReport.xlsx\",\"sheet\":\"Sheet1\"},\"rows\":[{\"Claim ID\":\"${claimId.value}\",\"Employee Name\":\"${empName.value}\",\"Amount\":\"${amountText.value}\",\"Category\":\"${category.value}\",\"Status\":\"${status.value}\",\"Decision By\":\"${decisionBy.value}\",\"Reason\":\"${reason.value}\"}]}"
+          }
+        },
+        {
+          "stepNumber": 43,
+          "action": "endif"
+        },
+        {
+          "stepNumber": 44,
+          "action": "shell.run",
+          "description": "main-53: log the outcome",
+          "parameters": {
+            "command": "$l = @'\nClaim ${claimId.value} [${empName.value}] Status: ${status.value} | By: ${decisionBy.value}\n'@\n$work = @'\n${param.workFolder}\n'@\nAdd-Content -LiteralPath (Join-Path $work 'expense-approval.log') -Encoding UTF8 -Value (\"{0:yyyy-MM-dd HH:mm:ss}  {1}\" -f (Get-Date), $l)\n$l"
+          }
+        },
+        {
+          "stepNumber": 45,
+          "action": "endif"
+        },
+        {
+          "stepNumber": 46,
+          "action": "endwhile"
+        },
+        {
+          "stepNumber": 47,
+          "action": "shell.run",
+          "description": "main-56: log the end",
+          "parameters": {
+            "command": "$l = @'\nExpenseApproval finished. Report: ${param.workFolder}/Reports/ExpenseReport.xlsx\n'@\n$work = @'\n${param.workFolder}\n'@\nAdd-Content -LiteralPath (Join-Path $work 'expense-approval.log') -Encoding UTF8 -Value (\"{0:yyyy-MM-dd HH:mm:ss}  {1}\" -f (Get-Date), $l)\n$l"
+          }
+        }
+      ]
+    }
+  ]
+}

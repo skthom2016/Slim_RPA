@@ -6,6 +6,9 @@ Source: `demo/uipath-to-v/expense-approval/expense-approval.v.json`. It holds to
 none of its eight questions is answered. The formulas are in [formulas.md](../formulas.md) (F and the
 section number below). Code references are relative to `tracto/`.
 
+The script differs from this mapping in two places: report rows are added with `POST /append`, and mail is
+sent with `POST /mail/send` of `integration-service`. They replace the ways shown below.
+
 ## 1. Plan
 
 **One terminal segment with one step loop.**

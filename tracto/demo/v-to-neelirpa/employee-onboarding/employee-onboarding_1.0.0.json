@@ -1,0 +1,160 @@
+{
+  "id": "employee-onboarding",
+  "name": "EmployeeOnboarding",
+  "version": "1.0.0",
+  "params": {
+    "workFolder": "C:\\Users\\TNT\\AppData\\Local\\Temp\\neelirpa-bench\\work\\employee-onboarding",
+    "sheetService": "http://127.0.0.1:5191"
+  },
+  "segments": [
+    {
+      "name": "Start",
+      "runtime": "terminal",
+      "steps": [
+        { "stepNumber": 1, "action": "shell.run", "description": "Log the start",
+          "parameters": { "command": "Write-Output 'EmployeeOnboarding started. Reading employee list...'" } },
+        { "stepNumber": 2, "action": "shell.run", "description": "Read the employees, refuse unsafe cell text and find the last row",
+          "parameters": {
+            "command": "$ErrorActionPreference = 'Stop'\n$root = @'\n${param.workFolder}\n'@\n$w = New-Object Net.WebClient; $w.Encoding = [Text.Encoding]::UTF8\n$rows = @(); $from = 2\ndo {\n  $w.Headers['Content-Type'] = 'application/json'\n  $q = @{ source = @{ path = \"$root/Data/Employees.xlsx\"; sheet = 'Sheet1' }; startRow = $from; endRow = $from + 4999 } | ConvertTo-Json\n  $b = $w.UploadString('${param.sheetService}/batch', $q) | ConvertFrom-Json\n  $rows += @($b.rows | Where-Object { $_ })\n  $from = $b.nextStartRow\n} until ($b.endOfData)\n$bad = @($rows | Where-Object { $_.values.PSObject.Properties | Where-Object { [string]$_.Value -match \"(^|[\\r\\n])\\s*['\\u2018-\\u201B]@\" } })\nif ($bad.Count) { throw \"row $($bad[0].row) holds a text that would end a here-string\" }\nif ($rows.Count) { $rows[-1].row } else { 1 }",
+            "storeAs": "last"
+          } },
+        { "stepNumber": 3, "action": "shell.run", "description": "Address of the portal page as a file URL",
+          "parameters": {
+            "command": "$root = @'\n${param.workFolder}\n'@\n([Uri]\"$root/portal/HRPortal.html\").AbsoluteUri",
+            "storeAs": "portal"
+          } }
+      ]
+    },
+    {
+      "name": "Next employee",
+      "runtime": "terminal",
+      "steps": [
+        { "stepNumber": 1, "action": "shell.run", "description": "Sheet row of this pass",
+          "parameters": { "shell": "cmd", "command": "set /a ${param.loop.index}+1", "storeAs": "row" } },
+        { "stepNumber": 2, "action": "if", "description": "Is there such a row",
+          "parameters": { "left": "${row.value}", "op": "lte", "right": "${param.last.value}" } },
+        { "stepNumber": 3, "action": "http.post", "description": "Employee name",
+          "parameters": {
+            "url": "${param.sheetService}/cell",
+            "body": "{\"source\":{\"path\":\"${param.workFolder}/Data/Employees.xlsx\",\"sheet\":\"Sheet1\"},\"row\":${row.value},\"column\":\"Employee Name\"}",
+            "storeAs": "empName"
+          } },
+        { "stepNumber": 4, "action": "http.post", "description": "Employee id",
+          "parameters": {
+            "url": "${param.sheetService}/cell",
+            "body": "{\"source\":{\"path\":\"${param.workFolder}/Data/Employees.xlsx\",\"sheet\":\"Sheet1\"},\"row\":${row.value},\"column\":\"Employee ID\"}",
+            "storeAs": "empId"
+          } },
+        { "stepNumber": 5, "action": "http.post", "description": "Department",
+          "parameters": {
+            "url": "${param.sheetService}/cell",
+            "body": "{\"source\":{\"path\":\"${param.workFolder}/Data/Employees.xlsx\",\"sheet\":\"Sheet1\"},\"row\":${row.value},\"column\":\"Department\"}",
+            "storeAs": "dept"
+          } },
+        { "stepNumber": 6, "action": "shell.run", "description": "Company email from the name",
+          "parameters": {
+            "command": "$n = @'\n${empName.value}\n'@\n$n.Replace(' ', '.').ToLower() + '@globalcorp.com'",
+            "storeAs": "empEmail"
+          } },
+        { "stepNumber": 7, "action": "shell.run", "description": "Log who is looked at",
+          "parameters": {
+            "command": "$l = @'\nOnboarding: ${empName.value} (${empId.value}) - ${dept.value}\n'@\nWrite-Output $l"
+          } },
+        { "stepNumber": 8, "action": "shell.run", "description": "Create the employee folders unless the employee folder exists",
+          "parameters": {
+            "command": "$ErrorActionPreference = 'Stop'\n$root = @'\n${param.workFolder}\n'@\n$n = @'\n${empName.value}\n'@\n$i = @'\n${empId.value}\n'@\n$f = $root + '/Data/Onboarded/' + $i + '_' + $n.Replace(' ', '_')\nif ([IO.Directory]::Exists($f)) { 'exists' } else {\n  foreach ($d in $f, \"$f/Documents\", \"$f/Payroll\") { [void][IO.Directory]::CreateDirectory($d) }\n  'new'\n}",
+            "storeAs": "state"
+          } },
+        { "stepNumber": 9, "action": "if", "description": "Already onboarded",
+          "parameters": { "left": "${state.value}", "op": "equals", "right": "exists" } },
+        { "stepNumber": 10, "action": "shell.run", "description": "Log the skipped employee",
+          "parameters": {
+            "command": "$l = @'\n${empName.value} (${empId.value}) is already onboarded - skipping.\n'@\nWrite-Output $l"
+          } },
+        { "stepNumber": 11, "action": "endif" },
+        { "stepNumber": 12, "action": "else" },
+        { "stepNumber": 13, "action": "shell.run", "description": "No row left",
+          "parameters": { "shell": "cmd", "command": "echo none", "storeAs": "state" } },
+        { "stepNumber": 14, "action": "endif" }
+      ]
+    },
+    {
+      "name": "HR portal form",
+      "runtime": "browser",
+      "when": { "left": "${param.state.value}", "op": "equals", "right": "new" },
+      "steps": [
+        { "stepNumber": 1, "action": "navigate", "description": "Open the portal form",
+          "parameters": { "url": "${param.portal.value}" } },
+        { "stepNumber": 2, "action": "if",
+          "parameters": { "left": "${param.empName.value}", "op": "notEmpty" } },
+        { "stepNumber": 3, "action": "fill", "description": "Employee Full Name",
+          "parameters": { "css": "#empName", "value": "${param.empName.value}" } },
+        { "stepNumber": 4, "action": "endif" },
+        { "stepNumber": 5, "action": "if",
+          "parameters": { "left": "${param.empId.value}", "op": "notEmpty" } },
+        { "stepNumber": 6, "action": "fill", "description": "Employee ID",
+          "parameters": { "css": "#empId", "value": "${param.empId.value}" } },
+        { "stepNumber": 7, "action": "endif" },
+        { "stepNumber": 8, "action": "if",
+          "parameters": { "left": "${param.dept.value}", "op": "notEmpty" } },
+        { "stepNumber": 9, "action": "select", "description": "Department",
+          "parameters": { "css": "#dept", "value": "${param.dept.value}" } },
+        { "stepNumber": 10, "action": "endif" },
+        { "stepNumber": 11, "action": "fill", "description": "Company Email",
+          "parameters": { "css": "#empEmail", "value": "${param.empEmail.value}" } },
+        { "stepNumber": 12, "action": "fill", "description": "Temporary Password",
+          "parameters": { "css": "#empPassword", "value": "${env:GP100_TEMP_PASSWORD_PREFIX}${param.empId.value}" } },
+        { "stepNumber": 13, "action": "check", "description": "Laptop",
+          "parameters": { "label": "Laptop" } },
+        { "stepNumber": 14, "action": "check", "description": "Access Card",
+          "parameters": { "label": "Access Card" } },
+        { "stepNumber": 15, "action": "click", "description": "Submit the form",
+          "parameters": { "role": "button", "name": "Submit Onboarding" } },
+        { "stepNumber": 16, "action": "wait", "description": "Wait for the portal's message",
+          "parameters": { "css": "#confirmPanel" } },
+        { "stepNumber": 17, "action": "getText", "description": "Read the portal's message",
+          "parameters": { "css": "#confirmPanel", "storeAs": "confirm" } }
+      ]
+    },
+    {
+      "name": "Report",
+      "runtime": "terminal",
+      "when": { "left": "${param.state.value}", "op": "equals", "right": "new" },
+      "steps": [
+        { "stepNumber": 1, "action": "shell.run", "description": "Log the portal's message",
+          "parameters": {
+            "command": "$l = @'\nPortal confirmation: ${param.confirm.value}\n'@\nWrite-Output $l"
+          } },
+        { "stepNumber": 2, "action": "http.post", "description": "Add the employee to the report",
+          "parameters": {
+            "url": "${param.sheetService}/append",
+            "body": "{\"source\":{\"path\":\"${param.workFolder}/Reports/OnboardingReport.xlsx\",\"sheet\":\"Sheet1\"},\"rows\":[{\"Employee Name\":\"${param.empName.value}\",\"Employee ID\":\"${param.empId.value}\",\"Department\":\"${param.dept.value}\",\"Company Email\":\"${param.empEmail.value}\",\"Temp Password\":\"${env:GP100_TEMP_PASSWORD_PREFIX}${param.empId.value}\",\"Portal Confirmation\":\"${param.confirm.value}\",\"Status\":\"Onboarded\"}]}"
+          } },
+        { "stepNumber": 3, "action": "shell.run", "description": "Log the finished employee",
+          "parameters": {
+            "command": "$l = @'\nOnboarded ${param.empName.value} - portal says: ${param.confirm.value}\n'@\nWrite-Output $l"
+          } }
+      ]
+    },
+    {
+      "name": "End",
+      "runtime": "terminal",
+      "steps": [
+        { "stepNumber": 1, "action": "shell.run", "description": "Log the end",
+          "parameters": {
+            "command": "$l = @'\nEmployeeOnboarding finished. Report: ${param.workFolder}/Reports/OnboardingReport.xlsx\n'@\nWrite-Output $l"
+          } }
+      ]
+    }
+  ],
+  "loops": [
+    {
+      "name": "employees",
+      "from": "Next employee",
+      "to": "Report",
+      "onError": "stop",
+      "breakWhen": { "left": "${param.state.value}", "op": "equals", "right": "none" },
+      "item": "${param.empName.value} (${param.empId.value})"
+    }
+  ]
+}

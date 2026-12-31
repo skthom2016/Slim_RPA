@@ -38,6 +38,12 @@ missing ability of the platform itself is a story of its own (VN5) and not part 
   say is a gap in V, and is corrected in the importer.
 - **`agreed` wins over today's behaviour.** Where V holds an agreed change, the script is built from it.
 - **Nothing is dropped silently.** A step that cannot be built is reported as `needs redesign`.
+- **What NeeliRPA cannot do becomes a Go service with an API**, called with `http.post`. This holds for any
+  feature of any source bot; mail is one case. A service that already does it is used; otherwise the call is
+  added to the service it belongs to, or a new service is made. `needs redesign` is left for what no
+  service can do, such as reading a picture of a screen.
+- **The designs of the NeeliRPA skills are reused:** straight segments, inline flow with `if` and `while`,
+  segment loops, and a main job with child jobs. The exporter chooses among them and does not describe them again.
 - **No password in a script.** Logins are group variables, `${env:GP<number>_<name>}`.
 - **The two samples are samples.** Nothing in the skill depends on their names or content.
 - **A mapping is `verified` only after a run** that reached `SUCCEEDED` and whose result was checked.
@@ -49,33 +55,33 @@ missing ability of the platform itself is a story of its own (VN5) and not part 
 | Need | Bot | NeeliRPA today | Gap |
 |---|---|---|---|
 | Read rows of a workbook | both | sheet-service `/row/next`, `/batch`, `/cell` | `/row/next` needs a status column; both input workbooks have none |
-| Add a row to a report workbook | both | sheet-service `/update` with the row number after the last one. Run on `.xlsx` | Two calls, and another writer could take the row in between |
+| Add a row to a report workbook | both | sheet-service `/update` with the row number after the last one. Run on `.xlsx` | Two calls, and another writer could take the row in between; closed by `POST /append` (VN5) |
 | Look up a claim in another workbook | Expense | `/cell` by row number | No lookup by value |
 | Loop, decisions | both | `while`, `if` / `elseif` / `else` | none |
 | Set a variable, build a text, format a number, `If(...)` | both, 50 different formulas | Only `storeAs` and `${...}` in a text | A terminal step with PowerShell works them out |
-| Send a mail | Expense, through a Gmail connection | A browser signed in to the mail site, or PowerShell | **No mail action** |
+| Send a mail | Expense, through a Gmail connection | The email backend `integration-service`, `POST /mail/send`, for Gmail and Outlook | none |
 | Create folders, close programs | Onboarding | Terminal step | none |
 | Fill a web form, read the reply | Onboarding, a local HTML page | Browser segment; a `file:///` page opens | An empty value in `fill` or `select` ends the run; an `if` around the step avoids it |
 | Write a log line | both | A terminal step prints it | No log action. In a step loop only the first 20 passes are logged step by step, so a log file is written too |
 | Several runtimes for one item | Onboarding | Segment loop | Slower: the browser opens again for every employee |
 
-## Decisions needed
+## Decisions
 
-| No. | Question | Proposal | Needed for |
+| No. | Question | Decision | Needed for |
 |---|---|---|---|
-| D1 | How does a NeeliRPA script send a mail? | A PowerShell step over SMTP, with the login in a group. It works without a browser and says whether the server accepted the mail. A signed-in browser stays the alternative where SMTP is not allowed | VN3 |
-| D2 | How is a row added to a workbook? | Now: `/update` on the row after the last one, which needs no change. Later: a sheet-service call `POST /append`, one call that no other writer can get in between. It is a change of the platform, so it is made on `general` and merged into `v-design` | VN5 |
-| D3 | How do the four NeeliRPA skills reach a colleague without this repository? | They are part of the plugin as a copy made from `.claude/skills`, with a check that fails when the two differ. The skills in the repository stay the original | VN13 |
+| D1 | How does a NeeliRPA script send a mail? | `http.post` to `/mail/send` of `integration-service`. Gmail with an app password, Outlook with an application's client secret and permissions; the values come from a group. A script holds the form for one of the two, chosen at export | VN3 |
+| D2 | How is a row added to a workbook? | A sheet-service call `POST /append`, one call that no other writer can get in between | VN5 |
+| D3 | How do the NeeliRPA skills reach a colleague without this repository? | They are part of the plugin as a copy made from `.claude/skills`, with a check that fails when the two differ. The skills in the repository stay the original | VN13 |
 
 ## Sprint status
 
 | Sprint | Stories | Status | Missing, and why |
 |---|---|---|---|
 | 1. Know the gap | VN1, VN2 | Completed | |
-| 2. Scripts by hand | VN5, VN3, VN4 | Not started | VN3 waits for D1, VN5 for D2. VN4 can start |
-| 3. The parts the skill needs | VN6, VN7, VN8 | Not started | Waits for sprint 2 |
+| 2. Scripts by hand | VN5, VN3, VN4 | Completed | |
+| 3. The parts the skill needs | VN6, VN7, VN8, VN15 | Not started | Waits for sprint 2 |
 | 4. The skill | VN9, VN10, VN11, VN12 | Not started | Waits for sprint 3 |
-| 5. The plugin | VN13, VN14 | Not started | Waits for sprint 4 and D3 |
+| 5. The plugin | VN13, VN14 | Not started | Waits for sprint 4 |
 
 ## Sprint board
 
@@ -83,17 +89,18 @@ missing ability of the platform itself is a story of its own (VN5) and not part 
 |---|---|---|---|---|
 | VN1 | Map both V documents onto NeeliRPA | 1 | none | Done |
 | VN2 | Test bench and expected results | 1 | none | Done |
-| VN5 | Add a row to a workbook | 2 | D2 | To do |
-| VN3 | ExpenseApproval script, by hand | 2 | VN1, VN2, D1 | To do |
-| VN4 | EmployeeOnboarding script, by hand | 2 | VN1, VN2 | To do |
+| VN5 | Add a row to a workbook | 2 | none | Done |
+| VN3 | ExpenseApproval script, by hand | 2 | VN1, VN2, VN5 | Done |
+| VN4 | EmployeeOnboarding script, by hand | 2 | VN1, VN2 | Done |
 | VN6 | Reference: V to NeeliRPA | 3 | VN3, VN4 | To do |
 | VN7 | Coverage check script | 3 | VN3, VN4 | To do |
 | VN8 | Tune the four NeeliRPA skills | 3 | VN3, VN4 | To do |
-| VN9 | Skill: V to NeeliRPA | 4 | VN6, VN7, VN8 | To do |
+| VN15 | Common skill for every conversion | 3 | VN3, VN4 | To do |
+| VN9 | Skill: V to NeeliRPA | 4 | VN6, VN7, VN8, VN15 | To do |
 | VN10 | Test on ExpenseApproval | 4 | VN9 | To do |
 | VN11 | Test on EmployeeOnboarding | 4 | VN10 | To do |
 | VN12 | Test open questions, agreed changes and what cannot be built | 4 | VN10 | To do |
-| VN13 | Plugin | 5 | VN11, VN12, D3 | To do |
+| VN13 | Plugin | 5 | VN11, VN12 | To do |
 | VN14 | Test the installed plugins from zip to run | 5 | VN13 | To do |
 
 ### What can run in parallel
@@ -101,7 +108,7 @@ missing ability of the platform itself is a story of its own (VN5) and not part 
 - **VN1 and VN2:** no shared files.
 - **VN3 and VN4:** one script each. Their runs take turns, because the test bench has one worker of each
   kind.
-- **VN6, VN7 and VN8:** each has its own files.
+- **VN6, VN7, VN8 and VN15:** each has its own files.
 - **VN11 and VN12:** separate testers, once VN10 has passed.
 
 ---
@@ -136,9 +143,9 @@ appears halfway through a script.
 - ExpenseApproval becomes one terminal segment with a step loop, EmployeeOnboarding five segments with a
   segment loop. Neither needs a status column.
 - Run on the bench: a local page in the browser runtime, a mail over SMTP, a row added with `/update`.
-- **Text from a sheet can run as a command:** a cell that starts with `'@` ends a PowerShell here-string,
+- **Text from a sheet could run as a command:** a cell that starts with `'@` ends a PowerShell here-string,
   and the rest of the cell is executed. Shown on the bench with a harmless value. The scripts check for it before
-  the loop; the terminal skill is corrected in VN8.
+  the loop; the terminal runtime refuses such a value and the terminal skill says so.
 
 ### VN2: Test bench and expected results
 
@@ -181,8 +188,8 @@ appears halfway through a script.
 
 | Field | Value |
 |---|---|
-| Status | To do |
-| Depends on | D2 |
+| Status | Done |
+| Depends on | none |
 
 **User story.** As a script author, I want to add a row to a sheet, so that a script can write a report.
 
@@ -198,12 +205,18 @@ appears halfway through a script.
 - Rows land below the last used row, also in a sheet that has only headers.
 - Tests pass for `.xlsx`; Google Sheets and SharePoint are marked `not run` until they have been.
 
+**Result**
+- `POST /append` for the three kinds of source; `/update` now answers `400` for a column or row that does not fit.
+- Run with `.xlsx` files, in tests and by both scripts. Google Sheets and SharePoint were tested against
+  stand-ins only: `not run` with real accounts.
+- No source reports a file changed meanwhile, so the README no longer promises a `409` for `/update`.
+
 ### VN3: ExpenseApproval script, by hand
 
 | Field | Value |
 |---|---|
-| Status | To do |
-| Depends on | VN1, VN2, D1 |
+| Status | Done |
+| Depends on | VN1, VN2, VN5 |
 
 **User story.** As a developer, I want one script made by hand from V, so that the skill has a proven
 example to learn from.
@@ -211,7 +224,9 @@ example to learn from.
 **Tasks**
 - Mark in both sample V documents which open questions block; none is marked today, so an exporter would
   ask nothing.
-- Write the script from the V document only, with the NeeliRPA skills.
+- Write the script from the V document only, with the NeeliRPA skills. Mail goes through `integration-service`.
+- Add `integration-service` to the bench: Gmail form against the mail catcher, Outlook form against a stand-in
+  for Microsoft Graph. A real Gmail or Outlook account is `not run`.
 - A `compare` command in the bench: report rows, mails, folders and form entries against `expected.<set>.json`.
 - Note every place where V, a skill or the platform did not give what was needed. Known so far: V does not
   ask for the regional settings that decide how amounts are read and written (`1,00,000.00` or `100,000.00`).
@@ -221,11 +236,21 @@ example to learn from.
 - The run reaches `SUCCEEDED` with both data sets, and report rows and mails equal the expected ones.
 - A second run on the same data sends nothing again for finished claims.
 
+**Result**
+- [expense-approval_1.0.0.json](../../demo/v-to-neelirpa/expense-approval/expense-approval_1.0.0.json): one
+  terminal segment with a step loop. Both data sets, first and second run, equal the expected results.
+- Mail: the Gmail form, against the mail catcher. The Outlook call of `integration-service` was made once
+  against the stand-in; no script uses it yet. Real Gmail and Outlook accounts are `not run`.
+- The open questions that block are marked in copies of the two V documents, in the demo folders.
+- For the parts to come: V holds no regional settings and no number format for amounts; the skills say nothing
+  about sending mail, looking a row up in a sheet, or a row loop without a status column; a mail whose reply
+  is lost, or whose report row cannot be written, is sent again by the next run.
+
 ### VN4: EmployeeOnboarding script, by hand
 
 | Field | Value |
 |---|---|
-| Status | To do |
+| Status | Done |
 | Depends on | VN1, VN2 |
 
 **User story.** As VN3, for a bot that works in a browser, so that the example set covers UI steps and
@@ -237,6 +262,16 @@ several runtimes for one item.
 **Acceptance**
 - The run reaches `SUCCEEDED`; folders, form entries and report rows equal the expected ones.
 - An employee whose folder exists is skipped.
+
+**Result**
+- [employee-onboarding_1.0.0.json](../../demo/v-to-neelirpa/employee-onboarding/employee-onboarding_1.0.0.json):
+  five segments with a segment loop. Both data sets, first and second run, equal the expected results.
+- What the form received is checked through the portal's reply in the report; the reply does not hold the
+  password, so the password field itself is not compared.
+- The temporary password prefix is a secret of the group. It was found in no run log and no run output.
+- For the parts to come: an empty value cannot be given to `fill` or `select`, which the browser skill
+  should say; a portal that repeated the password would stop the run after the form was sent; a blank row in
+  the middle of the employee sheet is treated as an employee, as V does not say otherwise.
 
 ---
 
@@ -307,6 +342,31 @@ scripts written without V profit too.
 
 ---
 
+### VN15: Common skill for every conversion
+
+| Field | Value |
+|---|---|
+| Status | To do |
+| Depends on | VN3, VN4 |
+
+**User story.** As a script author, I want one place for the rules that hold for every script made from another
+bot, so that a new feature of a source bot is handled the same way each time.
+
+**Tasks**
+- A new skill beside the four NeeliRPA skills: how to choose the design (straight segments, inline flow,
+  segment loop, main job with child jobs), with a pointer to the skill that describes each.
+- The missing-ability rule: how to look for an existing service and call, when to add a call and when to
+  make a service, the shape of such an API (JSON, errors, no secrets in replies), tests, and telling the
+  developer what has to be started.
+- A list of the services and what each does, with mail through `integration-service` as a worked case.
+
+**Acceptance**
+- An agent with the skill, given a feature no service has, creates a tested Go service or call for it instead
+  of leaving the step out or building it in PowerShell.
+- What the four skills already say is pointed to, not repeated.
+
+---
+
 ## Sprint 4: the skill
 
 ### VN9: Skill: V to NeeliRPA
@@ -320,6 +380,9 @@ scripts written without V profit too.
 hand.
 
 **Tasks**
+- Before a step is reported as `needs redesign`, the skill looks for a Go service that does it. When there is
+  none, it creates one with the APIs the script needs, tests it, connects the script to it and tells the
+  developer what was created and what has to be started (VN15).
 - `v-to-neelirpa/SKILL.md`: check Node, validate V, ask, plan the segments, write, validate, check
   coverage, report; publish and run only when asked.
 - Ask before writing: blocking questions of V, the group number, folders on the worker. Answers about
@@ -401,7 +464,9 @@ build something wrong.
 **User story.** As a developer, I want to install the export as a plugin, so that it works in any folder.
 
 **Tasks**
-- `rpa-export-neelirpa` in the marketplace of `rpa-plugins`, with `rpa-v-core` as a dependency.
+- `rpa-export-neelirpa` in the marketplace of `rpa-plugins`, with `rpa-v-core` as a dependency. It is the one
+  install for the export: the NeeliRPA skills, the common skill and the V to NeeliRPA skill, each a skill of
+  its own.
 - Put the four NeeliRPA skills in as decided in D3; correct commands that point to `.claude/skills`.
 - Guide: install, use, what has been tested and what has not.
 

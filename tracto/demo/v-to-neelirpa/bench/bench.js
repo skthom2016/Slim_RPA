@@ -3,16 +3,23 @@
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), net = require('net'), crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
+const { compare } = require('./compare');
 
 const TRACTO = path.resolve(__dirname, '..', '..', '..');
 const DEMO = path.resolve(__dirname, '..');
 const HOME = path.join(os.tmpdir(), 'neelirpa-bench');
 const WORK = path.join(HOME, 'work'), MAILS = path.join(HOME, 'mails'), LOGS = path.join(HOME, 'logs');
 const STATE = path.join(HOME, 'state.json');
-const PORTS = { orchestrator: 5099, sheets: 5191, smtp: 2525 };
-const SCHEMAS = ['vbench_orchestrator', 'vbench_sheets'];
+const PORTS = { orchestrator: 5099, sheets: 5191, integration: 5210, smtp: 2525, graph: 5291 };
+const SCHEMAS = ['vbench_orchestrator', 'vbench_sheets', 'vbench_integration'];
+const REPORTS = {
+  'expense-approval': { file: 'Reports/ExpenseReport.xlsx', sheet: 'Sheet1' },
+  'employee-onboarding': { file: 'Reports/OnboardingReport.xlsx', sheet: 'Sheet1' },
+};
 const ORCH = `http://127.0.0.1:${PORTS.orchestrator}`;
 const CONTAINER = 'tracto-postgres';
+// The workers run as `dotnet <dll>`: antivirus software can block a freshly built .exe.
+const NO_EXE = '-p:UseAppHost=false';
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const fail = msg => { console.error(msg); process.exit(1); };
@@ -21,10 +28,43 @@ const portOpen = port => new Promise(res => {
   s.once('connect', () => { s.destroy(); res(true); });
   s.once('error', () => res(false));
 });
+// The services that need PostgreSQL take its address from the Orchestrator's own settings.
+function databaseUrl() {
+  if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
+  const env = path.join(TRACTO, 'orchestrator-go', '.env');
+  const m = fs.existsSync(env) && /^DATABASE_URL=(.*)$/m.exec(fs.readFileSync(env, 'utf8'));
+  return m ? m[1].trim().replace(/^["']|["']$/g, '') : fail('DATABASE_URL is not set and orchestrator-go/.env has none.');
+}
+
+// Group 100 (the first of an empty database) holds made-up logins for the mail stand-ins.
+// Its secrets are new at every start.
+async function seedGroup() {
+  const doc = fs.readFileSync(path.join(TRACTO, 'CLAUDE.md'), 'utf8');
+  const first = /creates the\s+user `(\w+)` with the password `([^`]+)`/.exec(doc);
+  if (!first) throw new Error('tracto/CLAUDE.md no longer names the first user of a new Orchestrator.');
+  const { token } = await api('POST', '/auth/login', { username: first[1], password: first[2] });
+  const call = (method, url, body) => api(method, url, body, token);
+  const secrets = {
+    'bench-mail-password': crypto.randomBytes(12).toString('hex'),
+    'bench-graph-secret': crypto.randomBytes(12).toString('hex'),
+    'bench-temp-password-prefix': 'Wel@',
+  };
+  for (const [name, value] of Object.entries(secrets)) await call('POST', '/admin/secrets', { name, value });
+  await call('POST', '/admin/credential-groups', { name: 'bench', scripts: ['*'] });
+  const plain = (name, value) => ({ name, value });
+  await call('PUT', '/admin/credential-groups/bench/variables', { variables: [
+    plain('MAIL_USER', 'robot@example.com'), { name: 'MAIL_PASSWORD', secret: 'bench-mail-password' },
+    plain('MS_TENANT_ID', 'bench-tenant'), plain('MS_CLIENT_ID', 'bench-client'),
+    { name: 'MS_CLIENT_SECRET', secret: 'bench-graph-secret' }, plain('MS_MAILBOX', 'robot@example.com'),
+    { name: 'TEMP_PASSWORD_PREFIX', secret: 'bench-temp-password-prefix' },
+  ] });
+}
+
 const readState = () => fs.existsSync(STATE) ? JSON.parse(fs.readFileSync(STATE, 'utf8')) : null;
 
-async function api(method, url, body) {
-  const r = await fetch(ORCH + url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+async function api(method, url, body, token) {
+  const headers = { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) };
+  const r = await fetch(ORCH + url, { method, headers, body: body && JSON.stringify(body) });
   const text = await r.text();
   if (!r.ok) throw new Error(`${method} ${url}: ${r.status} ${text}`);
   return text ? JSON.parse(text) : {};
@@ -42,8 +82,12 @@ function services(withDesktop) {
       env: { SHEET_SERVICE_PORT: String(PORTS.sheets), SHEET_SERVICE_SCHEMA: SCHEMAS[1], SHEET_SERVICE_ORCHESTRATOR_URL: ORCH,
         TRACTO_SECRET_KEY: crypto.randomBytes(32).toString('base64'), GOOGLE_APPLICATION_CREDENTIALS: '', GOOGLE_ACCESS_TOKEN: '',
         MS_TENANT_ID: '', MS_CLIENT_ID: '', MS_ACCESS_TOKEN: '' } },
-    { name: 'terminal', cmd: 'dotnet', args: ['run', '--project', 'terminal-runtime/src/Tracto.TerminalRuntime.Host'], cwd: TRACTO, env: worker('terminal'), after: true },
-    { name: 'browser', cmd: 'dotnet', args: ['run', '--project', 'browser-runtime/src/TractoRuntime.Browser.Host'], cwd: TRACTO,
+    { name: 'graph', cmd: process.execPath, args: [path.join(__dirname, 'fake-graph.js'), String(PORTS.graph), MAILS], cwd: HOME, port: PORTS.graph },
+    { name: 'integration', cmd: 'go', args: ['run', '.'], cwd: path.join(TRACTO, 'integration-service'), port: PORTS.integration,
+      env: { INTEGRATION_PORT: String(PORTS.integration), INTEGRATION_SCHEMA: SCHEMAS[2], SIS_DEMO_ROOT: WORK, DATABASE_URL: databaseUrl(),
+        GRAPH_BASE_URL: `http://127.0.0.1:${PORTS.graph}/v1.0`, GRAPH_LOGIN_URL: `http://127.0.0.1:${PORTS.graph}` } },
+    { name: 'terminal', cmd: 'dotnet', args: ['run', '--project', 'terminal-runtime/src/Tracto.TerminalRuntime.Host', NO_EXE], cwd: TRACTO, env: worker('terminal'), after: true },
+    { name: 'browser', cmd: 'dotnet', args: ['run', '--project', 'browser-runtime/src/TractoRuntime.Browser.Host', NO_EXE], cwd: TRACTO,
       env: { ...worker('browser'), BROWSER_MODE: 'headless' }, after: true },
   ];
   if (withDesktop) list.push({ name: 'desktop', cmd: 'dotnet', cwd: TRACTO, env: worker('desktop'), after: true,
@@ -58,6 +102,8 @@ function launch(s) {
   p.unref();
   return { name: s.name, pid: p.pid, startedAt: Date.now() };
 }
+
+const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 async function start(args) {
   if (readState()) fail('The bench is running already, or was not stopped. Run "stop" first.');
@@ -74,9 +120,15 @@ async function start(args) {
       await sleep(300);
     }
   }
+  try { await seedGroup(); }
+  catch (e) { stop(); fail(`The test group was not set up: ${e.message}`); }
   for (const s of all.filter(s => s.after)) running.push(launch(s));
   save();
-  console.log(`Bench started: ${running.map(r => r.name).join(', ')}\nOrchestrator ${ORCH}, sheet-service http://127.0.0.1:${PORTS.sheets}, mail catcher 127.0.0.1:${PORTS.smtp}\nWork folder ${WORK}`);
+  // An open port does not show that our own program opened it, so each one must still be running.
+  await sleep(20000);
+  const dead = running.filter(r => !alive(r.pid)).map(r => r.name);
+  if (dead.length) { stop(); fail(`Stopped again: ${dead.join(', ')} ended right after starting. See the logs in ${LOGS}`); }
+  console.log(`Bench started: ${running.map(r => r.name).join(', ')}\nOrchestrator ${ORCH}, sheet-service http://127.0.0.1:${PORTS.sheets}, integration-service http://127.0.0.1:${PORTS.integration}, mail catcher 127.0.0.1:${PORTS.smtp}\nWork folder ${WORK}`);
 }
 
 // Only the processes this bench started: a process id that was given to another program since then is left alone.
@@ -129,13 +181,30 @@ function mails() {
   console.log(JSON.stringify(all, null, 1));
 }
 
+async function check([bot, set = 'sample', which]) {
+  if (!REPORTS[bot]) fail('Usage: compare <bot> [sample|edges] [second]');
+  const readRows = async (file, sheet) => {
+    const r = await fetch(`http://127.0.0.1:${PORTS.sheets}/batch`, { method: 'POST', body: JSON.stringify({ source: { path: file, sheet } }) });
+    const reply = await r.json();
+    if (!r.ok) throw new Error(`${file}: ${reply.error}`);
+    return (reply.rows || []).map(row => row.values);
+  };
+  const { problems, rows, mails } = await compare({
+    expected: JSON.parse(fs.readFileSync(path.join(DEMO, bot, `expected.${set}.json`), 'utf8')), second: which === 'second',
+    source: path.join(DEMO, bot, 'data', set), work: path.join(WORK, bot), mailFolder: MAILS, report: REPORTS[bot], readRows,
+  });
+  console.log(problems.length ? problems.join('\n') : 'Same as expected.');
+  console.log(`${rows} report rows added, ${mails} mails, ${problems.length} differences`);
+  process.exitCode = problems.length ? 1 : 0;
+}
+
 async function status() {
   const st = readState();
   for (const [name, port] of Object.entries(PORTS)) console.log(`${name} ${port}: ${await portOpen(port) ? 'open' : 'closed'}`);
-  console.log(st ? `started: ${st.running.map(r => `${r.name} (${r.pid})`).join(', ')}` : 'not started by this bench');
+  console.log(st ? `started: ${st.running.map(r => `${r.name} (${r.pid}${alive(r.pid) ? '' : ', ENDED'})`).join(', ')}` : 'not started by this bench');
 }
 
 const [cmd, ...args] = process.argv.slice(2);
-const commands = { start, stop, status, reset, run, mails };
-if (!commands[cmd]) fail('Usage: node bench.js start [--desktop] | stop | status | reset <bot> [sample|edges] | run <script.json> [name=value ...] | mails');
+const commands = { start, stop, status, reset, run, mails, compare: check };
+if (!commands[cmd]) fail('Usage: node bench.js start [--desktop] | stop | status | reset <bot> [sample|edges] | run <script.json> [name=value ...] | mails | compare <bot> [sample|edges] [second]');
 Promise.resolve(commands[cmd](args)).catch(e => fail(e.message));

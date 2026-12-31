@@ -111,10 +111,10 @@ func (x *xlsxSource) Write(ctx context.Context, updates []CellUpdate) error {
 		}
 		c, ok := cols[u.Column]
 		if !ok {
-			return fmt.Errorf("column %q not found in header", u.Column)
+			return invalidf("column %q not found in header", u.Column)
 		}
 		if u.Row <= x.cfg.HeaderRow {
-			return fmt.Errorf("row %d is not a data row", u.Row)
+			return invalidf("row %d is not a data row", u.Row)
 		}
 		cell, err := excelize.CoordinatesToCellName(c, u.Row)
 		if err != nil {

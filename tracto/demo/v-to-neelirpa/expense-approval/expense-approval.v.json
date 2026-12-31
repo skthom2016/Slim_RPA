@@ -1,0 +1,2095 @@
+{
+  "vVersion": "0.1",
+  "process": {
+    "id": "expense-approval",
+    "name": "Expense Approval",
+    "description": "Reads expense claims from a workbook and decides each one by its amount: small claims are approved at once, larger ones need the decision of a manager or a director. Approvers are asked by mail and their decisions are read from a second workbook. The employee is mailed the final decision and it is added to a report. A claim whose id is in the report is not handled again.",
+    "version": "1.0.10",
+    "source": {
+      "tool": "uipath",
+      "toolVersion": "26.0.190.0",
+      "package": "ExpenseApproval.1.0.10.nupkg",
+      "language": "vbnet"
+    }
+  },
+  "sources": [
+    {
+      "id": "pkg",
+      "kind": "package",
+      "file": "ExpenseApproval.1.0.10.nupkg",
+      "version": "1.0.10"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "kind": "difference",
+      "about": [
+        "main-48",
+        "main-47"
+      ],
+      "question": "Should a claim that is still waiting for a decision be mailed to the employee and written to the report?",
+      "found": [
+        {
+          "source": "pkg",
+          "where": "Main.xaml, If status = \"Approved\" OrElse status = \"Rejected\"",
+          "says": "No. Only approved and rejected claims are mailed to the employee and reported; a pending claim is only logged."
+        },
+        {
+          "source": "pkg",
+          "where": "readme.md, Approval rules",
+          "says": "Yes. The final decision (Approved / Rejected / Pending) is emailed to the employee and written to the report."
+        },
+        {
+          "source": "pkg",
+          "where": "ProcessOverview.md, step 4",
+          "says": "Yes. A decision mail (Approved, Rejected, Pending) is sent to the employee and the result is appended to the report."
+        }
+      ],
+      "status": "open",
+      "blocks": true
+    },
+    {
+      "id": "q2",
+      "kind": "unclear",
+      "about": [
+        "main-35",
+        "main-24"
+      ],
+      "question": "Who receives the approval request for a claim above 5000: the address in the Manager Email column, or a separate director address?",
+      "found": [
+        {
+          "source": "pkg",
+          "where": "Main.xaml, SendMail (approval request), in_To = mgrEmail",
+          "says": "The Manager Email address of the claim, for the manager and the director route alike. The claims workbook has no director address."
+        },
+        {
+          "source": "pkg",
+          "where": "ProcessOverview.md, Approval rules & mappings",
+          "says": "Above 5000 the route and the decision belong to the director."
+        }
+      ],
+      "status": "open",
+      "blocks": true
+    },
+    {
+      "id": "q3",
+      "kind": "difference",
+      "about": [
+        "main-35"
+      ],
+      "question": "Should the approver be asked again on every run while a claim has no decision, and be asked at all when the decision is already in the workbook?",
+      "found": [
+        {
+          "source": "pkg",
+          "where": "Main.xaml, SendMail (approval request) before Read Range - Decisions.xlsx",
+          "says": "The request is sent on every run until a decision is found, and always before the decision is looked up."
+        },
+        {
+          "source": "pkg",
+          "where": "ProcessOverview.md, step 5 and Notes",
+          "says": "Runs again cause no duplicate mails."
+        }
+      ],
+      "status": "open",
+      "blocks": true
+    },
+    {
+      "id": "q4",
+      "kind": "unclear",
+      "about": [
+        "main-8",
+        "main-11"
+      ],
+      "question": "When the same claim id is listed twice in one workbook, is it one claim or two?",
+      "found": [
+        {
+          "source": "pkg",
+          "where": "Main.xaml, claim already processed?",
+          "says": "Both rows are handled in the same run, because the report is read only once at the start. In later runs both are skipped."
+        },
+        {
+          "source": "pkg",
+          "where": "Data/Expenses.xlsx, EXP2006",
+          "says": "The id is on two rows of the same employee with the same amount but different categories, Equipment and Travel."
+        }
+      ],
+      "status": "open",
+      "blocks": true
+    },
+    {
+      "id": "q5",
+      "kind": "unclear",
+      "about": [
+        "main-11",
+        "main-12"
+      ],
+      "question": "Should claims that stand in the report as pending be handled again once a decision exists?",
+      "found": [
+        {
+          "source": "pkg",
+          "where": "Main.xaml, claim already processed?",
+          "says": "No. Any claim id in the report is skipped, whatever its status."
+        },
+        {
+          "source": "pkg",
+          "where": "Reports/ExpenseReport.xlsx, EXP2004 and EXP2005",
+          "says": "Both have the status Pending Manager approval, so they are never handled again."
+        }
+      ],
+      "status": "open",
+      "blocks": true
+    },
+    {
+      "id": "q6",
+      "kind": "gap",
+      "about": [
+        "main-36",
+        "main-47"
+      ],
+      "question": "How is the bot started, and how often? A pending claim is only looked at again when the bot runs again.",
+      "found": [
+        {
+          "source": "pkg",
+          "where": "readme.md, Run",
+          "says": "Started by hand in Studio. No schedule or other trigger is named."
+        }
+      ],
+      "status": "open",
+      "blocks": false
+    },
+    {
+      "id": "q7",
+      "kind": "gap",
+      "about": [
+        "main-2"
+      ],
+      "question": "In which folder do the claims, the decisions and the report live when the bot runs in production?",
+      "found": [
+        {
+          "source": "pkg",
+          "where": "Main.xaml, FullPath",
+          "says": "In Data and Reports under the working directory of the run. The package does not say which folder that is on the robot."
+        }
+      ],
+      "status": "open",
+      "blocks": false
+    },
+    {
+      "id": "q8",
+      "kind": "gap",
+      "about": [
+        "sendmail-2"
+      ],
+      "question": "Which Gmail connection and mail account does the bot send from in production?",
+      "found": [
+        {
+          "source": "pkg",
+          "where": "bindings_v2.json",
+          "says": "A connection of the connector uipath-google-gmail, without its name or its account."
+        }
+      ],
+      "status": "open",
+      "blocks": false
+    }
+  ],
+  "observations": [
+    {
+      "about": [
+        "main-24"
+      ],
+      "text": "The limits are inclusive: exactly 1000 is approved automatically and exactly 5000 goes to the manager. readme.md and ProcessOverview.md write the manager range as 1000 - 5000, which leaves the claim of exactly 1000 in two ranges; their row above it (up to 1000) agrees with the workflow.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-24"
+      ],
+      "text": "A zero or negative amount is approved automatically.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-24"
+      ],
+      "text": "One flag, needsMgr, stands for an approval by a manager or by a director. decisionBy tells the two routes apart.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-35",
+        "main-36",
+        "main-47"
+      ],
+      "text": "The bot does not wait for a decision, although the branch is named Await decision. It reads the decision workbook right after sending the request; without a decision there the claim stays pending until the next run.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-37",
+        "main-38"
+      ],
+      "text": "Only APPROVED and REJECTED count, in any case and with spaces around them. An empty decision or any other word, such as Approve, is treated as pending. When a claim has several decision rows, the first one counts.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-41",
+        "main-45"
+      ],
+      "text": "ProcessOverview.md names the approver's Reason as part of the decision. The workflow does not read that column; the reason in the mail and the report is a fixed sentence such as Manager approved the claim.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-19",
+        "main-23",
+        "main-41",
+        "main-45"
+      ],
+      "text": "The cost centre is only part of the reason text. It reaches the employee and the report for automatically approved claims only; after a manager's or director's decision the text is replaced. The report has no cost centre column.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-19",
+        "main-11"
+      ],
+      "text": "Categories and claim ids are compared with upper and lower case taken into account, so travel gives CC-000 and exp2001 is not EXP2001.",
+      "inferred": true
+    },
+    {
+      "about": [
+        "main-11",
+        "main-12"
+      ],
+      "text": "The skip rule looks at the claim id only. ProcessOverview.md says that a claim is handled again when its row is removed from the report, which agrees with the workflow.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-6",
+        "main-8"
+      ],
+      "text": "The report is read once, before the loop. If a claim id stands twice among the new claims and is final, the employee gets two mails and the report two rows.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-50",
+        "main-52"
+      ],
+      "text": "The employee is mailed before the report row is written. When writing fails, for example because the report is open in another program, the claim is not recorded and the mail is sent again on the next run.",
+      "inferred": true
+    },
+    {
+      "about": [
+        "main-5",
+        "appendreport-2"
+      ],
+      "text": "A missing report is accepted at the start but not when a row is added: no step creates the workbook or its header row. The first final decision then fails, or no usable row is written.",
+      "inferred": true
+    },
+    {
+      "about": [
+        "appendreport-4"
+      ],
+      "text": "The report row follows the columns found in the report. An extra column gets empty text; a renamed column gets empty text and its value is lost without an error.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-17"
+      ],
+      "text": "An empty or non-numeric amount fails and ends the run. A blank row inside the claims does the same.",
+      "inferred": true
+    },
+    {
+      "about": [
+        "main-17",
+        "main-35",
+        "main-50",
+        "main-51"
+      ],
+      "text": "The regional settings of the machine decide how an amount stored as text is read and how amounts are written in mails and the report, such as 3,500.00. The amounts of the shipped claims are partly text and partly number cells.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-8"
+      ],
+      "text": "No step handles errors. The first error in a claim ends the whole run and the claims after it are not handled; claims already in the report stay there.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-4",
+        "main-36"
+      ],
+      "text": "A missing claims workbook, a missing decisions workbook when a claim needs approval, or a missing column ends the run.",
+      "inferred": true
+    },
+    {
+      "about": [
+        "main-16",
+        "main-15",
+        "sendmail-2"
+      ],
+      "text": "Mail addresses are not checked. An empty or wrong address goes to the mail service as it is.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "sendmail-2"
+      ],
+      "text": "The project description and the title and introduction of readme.md speak of Microsoft 365 mail. The workflow sends through Gmail, and a note in readme.md says that Gmail was used instead.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "sendmail-2"
+      ],
+      "text": "readme.md places the connection in two Send Mail activities in Main.xaml. There is one send step, in SendMail.xaml, which Main calls for the request and for the decision. ProcessOverview.md leaves SendMail.xaml out of its component list.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "sendmail-2"
+      ],
+      "text": "No sender, copy recipient, attachment or body format (plain text or HTML) is set.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-48",
+        "main-53"
+      ],
+      "text": "ProcessOverview.md says that every decision is logged with one report row per claim. The report holds final decisions only; the run log has a line for every claim.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-4"
+      ],
+      "text": "readme.md speaks of three sample claims (850, 3500, 7500). The shipped workbook has seven rows with six claim ids. A run on the shipped files skips EXP2001 to EXP2005, sends two approval requests for EXP2006, mails no employee and adds no report row.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-4",
+        "main-36"
+      ],
+      "text": "The Description column of the claims and the Reason column of the decisions are not used.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-2"
+      ],
+      "text": "All files are found from the working directory. On a robot this is normally the folder of the installed package, so the report would lie there and a new package version would begin with the report shipped in it.",
+      "inferred": true
+    },
+    {
+      "about": [
+        "main-19",
+        "main-24",
+        "main-52",
+        "sendmail-2"
+      ],
+      "text": "The limits 1000 and 5000, the cost centres, the file paths, the sheet name, the mail texts and the connection are fixed in the workflows. None is a setting or an argument.",
+      "inferred": false
+    }
+  ],
+  "features": [
+    "excel-file",
+    "email-send",
+    "connection",
+    "sub-flows",
+    "conditional-routing",
+    "table-loop",
+    "logging"
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "text": "Skip rule: a claim whose id is already in the report, with any status, is not handled again. No mail is sent and no row is added; only a log line is written.",
+      "steps": [
+        "main-6",
+        "main-11",
+        "main-12",
+        "main-55"
+      ]
+    },
+    {
+      "id": "r2",
+      "text": "Automatic route: a claim of 1000 or less is approved at once by policy. No approver is asked.",
+      "steps": [
+        "main-24",
+        "main-25"
+      ]
+    },
+    {
+      "id": "r3",
+      "text": "Manager route: a claim above 1000 and up to 5000 needs the decision of the manager.",
+      "steps": [
+        "main-24",
+        "main-28",
+        "main-29",
+        "main-33"
+      ]
+    },
+    {
+      "id": "r4",
+      "text": "Director route: a claim above 5000 needs the decision of the director. The request goes to the address in the Manager Email column, as on the manager route.",
+      "steps": [
+        "main-24",
+        "main-31",
+        "main-32",
+        "main-33",
+        "main-35"
+      ]
+    },
+    {
+      "id": "r5",
+      "text": "On the manager and director routes the approver is first asked by mail, then the decision is read at once from the decisions workbook by claim id. The first row with the claim id counts; case and surrounding spaces do not matter.",
+      "steps": [
+        "main-35",
+        "main-36",
+        "main-37"
+      ]
+    },
+    {
+      "id": "r6",
+      "text": "The decision APPROVED makes the claim Approved, and REJECTED makes it Rejected. The reason names who decided: the manager or the director.",
+      "steps": [
+        "main-38",
+        "main-40",
+        "main-41",
+        "main-44",
+        "main-45"
+      ]
+    },
+    {
+      "id": "r7",
+      "text": "Pending case: with no decision, or any other word, the claim is pending. The employee is not mailed and nothing is added to the report, so the next run takes the claim again and sends the approval request again.",
+      "steps": [
+        "main-38",
+        "main-47",
+        "main-48",
+        "main-53"
+      ]
+    },
+    {
+      "id": "r8",
+      "text": "Final decisions only: for an approved or rejected claim the employee is mailed the status and the reason, and then one row is added to the report.",
+      "steps": [
+        "main-48",
+        "main-50",
+        "main-51",
+        "main-52"
+      ]
+    },
+    {
+      "id": "r9",
+      "text": "The cost centre follows the category: Travel is CC-100, Meals is CC-200, Equipment is CC-300, anything else is CC-000.",
+      "steps": [
+        "main-19"
+      ]
+    },
+    {
+      "id": "r10",
+      "text": "The reason given for an automatically approved claim is its category and cost centre.",
+      "steps": [
+        "main-23",
+        "main-24"
+      ]
+    }
+  ],
+  "run": {
+    "attended": true,
+    "background": true,
+    "needsDesktop": false,
+    "longRunning": false
+  },
+  "requirements": [
+    {
+      "text": "The Gmail connection exists in Integration Service, is signed in, and the robot may use it.",
+      "kind": "connection"
+    },
+    {
+      "text": "The robot can reach the Gmail service.",
+      "kind": "network"
+    },
+    {
+      "text": "The report workbook exists with its header row in Sheet1 before the first final decision is written.",
+      "kind": "file"
+    },
+    {
+      "text": "The report workbook is not open in another program while the bot runs.",
+      "kind": "closedProgram"
+    },
+    {
+      "text": "The regional settings of the machine fit the amounts in the claims workbook.",
+      "kind": "setting"
+    },
+    {
+      "text": "A Windows robot that runs .NET 8 projects (net8.0-windows7.0).",
+      "kind": "program"
+    }
+  ],
+  "defaults": [
+    {
+      "for": "run",
+      "values": {
+        "level": "Info"
+      }
+    },
+    {
+      "for": "email",
+      "values": {
+        "continueOnError": false,
+        "uipath": {
+          "RequestTimeoutSeconds": 0,
+          "RetryTimeoutSeconds": 0
+        }
+      }
+    },
+    {
+      "for": "call",
+      "values": {
+        "uipath": {
+          "Timeout": 0,
+          "LogEntry": "No",
+          "LogExit": "No"
+        }
+      }
+    }
+  ],
+  "connections": [
+    {
+      "id": "mail",
+      "connector": "gmail",
+      "usedFor": "Sending approval requests to approvers and final decisions to employees",
+      "from": "UiPath Integration Service, connector uipath-google-gmail; set up outside the package"
+    }
+  ],
+  "files": [
+    {
+      "id": "claims",
+      "role": [
+        "input",
+        "shipped"
+      ],
+      "path": "Data/Expenses.xlsx",
+      "base": "workingDirectory",
+      "sheet": "Sheet1",
+      "headers": true,
+      "columns": [
+        "Claim ID",
+        "Employee Name",
+        "Employee Email",
+        "Manager Email",
+        "Amount",
+        "Category",
+        "Description"
+      ]
+    },
+    {
+      "id": "decisions",
+      "role": [
+        "input",
+        "shipped"
+      ],
+      "path": "Data/Decisions.xlsx",
+      "base": "workingDirectory",
+      "sheet": "Sheet1",
+      "headers": true,
+      "columns": [
+        "Claim ID",
+        "Decision",
+        "Reason"
+      ]
+    },
+    {
+      "id": "report",
+      "role": [
+        "input",
+        "output",
+        "state",
+        "shipped"
+      ],
+      "path": "Reports/ExpenseReport.xlsx",
+      "base": "workingDirectory",
+      "sheet": "Sheet1",
+      "headers": true,
+      "columns": [
+        "Claim ID",
+        "Employee Name",
+        "Amount",
+        "Category",
+        "Status",
+        "Decision By",
+        "Reason"
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "name": "UiPath.Excel.Activities",
+      "version": "3.4.1"
+    },
+    {
+      "name": "UiPath.GSuite.Activities",
+      "version": "[3.8.0-preview]"
+    },
+    {
+      "name": "UiPath.System.Activities.Runtime",
+      "version": "25.12.2"
+    }
+  ],
+  "flows": [
+    {
+      "id": "Main",
+      "entry": true,
+      "type": "sequence",
+      "variables": [
+        {
+          "name": "FullPath",
+          "type": "text"
+        },
+        {
+          "name": "expDT",
+          "type": "table"
+        },
+        {
+          "name": "repDT",
+          "type": "table"
+        },
+        {
+          "name": "decDT",
+          "type": "table"
+        },
+        {
+          "name": "claimAlready",
+          "type": "boolean"
+        },
+        {
+          "name": "claimId",
+          "type": "text"
+        },
+        {
+          "name": "empName",
+          "type": "text"
+        },
+        {
+          "name": "empEmail",
+          "type": "text"
+        },
+        {
+          "name": "mgrEmail",
+          "type": "text"
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "sourceType": "Double"
+        },
+        {
+          "name": "category",
+          "type": "text"
+        },
+        {
+          "name": "costCenter",
+          "type": "text"
+        },
+        {
+          "name": "status",
+          "type": "text"
+        },
+        {
+          "name": "decisionBy",
+          "type": "text"
+        },
+        {
+          "name": "reason",
+          "type": "text"
+        },
+        {
+          "name": "needsMgr",
+          "type": "boolean"
+        },
+        {
+          "name": "decisionVal",
+          "type": "text"
+        },
+        {
+          "name": "resultsDict",
+          "type": "dictionary",
+          "sourceType": "Dictionary(Of String, String)"
+        }
+      ],
+      "trace": {
+        "file": "Main.xaml",
+        "no": 1,
+        "activity": "Main - Expense Approval (conditional routing + Gmail)",
+        "type": "Sequence",
+        "ref": "Sequence_1"
+      },
+      "steps": [
+        {
+          "id": "main-2",
+          "kind": "action",
+          "intent": "Fix the folder from which the claims, the decisions and the report are found.",
+          "impl": {
+            "action": "var.set",
+            "args": {
+              "value": {
+                "expr": {
+                  "language": "vbnet",
+                  "text": "Directory.GetCurrentDirectory()+\"/\"",
+                  "intent": "The working directory of the run, with a slash at the end."
+                }
+              }
+            },
+            "result": "FullPath"
+          },
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2,
+            "activity": "Assign - project root path",
+            "type": "Assign",
+            "ref": "Assign_0"
+          }
+        },
+        {
+          "id": "main-3",
+          "kind": "action",
+          "intent": "Let whoever follows the run log see that the approval run has begun.",
+          "impl": {
+            "action": "run.log",
+            "args": {
+              "message": {
+                "expr": {
+                  "language": "vbnet",
+                  "text": "\"ExpenseApproval started. Reading claims...\"",
+                  "intent": "A fixed text saying that the run has started."
+                }
+              }
+            }
+          },
+          "trace": {
+            "file": "Main.xaml",
+            "no": 3,
+            "activity": "Log Message - start",
+            "type": "LogMessage",
+            "ref": "LogMessage_1"
+          }
+        },
+        {
+          "id": "main-4",
+          "kind": "action",
+          "intent": "Get all expense claims that employees have submitted.",
+          "impl": {
+            "action": "excel.readRange",
+            "args": {
+              "file": "claims",
+              "path": {
+                "expr": {
+                  "language": "vbnet",
+                  "text": "FullPath+\"Data/Expenses.xlsx\"",
+                  "intent": "The claims workbook in the Data folder."
+                }
+              },
+              "sheet": "Sheet1",
+              "range": "",
+              "headers": true
+            },
+            "result": "expDT"
+          },
+          "trace": {
+            "file": "Main.xaml",
+            "no": 4,
+            "activity": "Read Range - Expenses.xlsx",
+            "type": "ReadRange",
+            "ref": "ReadRange_1"
+          }
+        },
+        {
+          "id": "main-5",
+          "kind": "if",
+          "intent": "Find out which claims were settled in earlier runs, allowing for a first run without a report.",
+          "condition": {
+            "what": "file",
+            "left": {
+              "expr": {
+                "language": "vbnet",
+                "text": "FullPath+\"Reports/ExpenseReport.xlsx\"",
+                "intent": "The report workbook in the Reports folder."
+              }
+            },
+            "op": "exists",
+            "sourceText": "File.Exists(FullPath+\"Reports/ExpenseReport.xlsx\")"
+          },
+          "then": [
+            {
+              "id": "main-6",
+              "kind": "action",
+              "intent": "Load the report as the memory of claims that must not be handled again.",
+              "impl": {
+                "action": "excel.readRange",
+                "args": {
+                  "file": "report",
+                  "path": {
+                    "expr": {
+                      "language": "vbnet",
+                      "text": "FullPath+\"Reports/ExpenseReport.xlsx\"",
+                      "intent": "The report workbook in the Reports folder."
+                    }
+                  },
+                  "sheet": "Sheet1",
+                  "headers": true
+                },
+                "result": "repDT"
+              },
+              "trace": {
+                "file": "Main.xaml",
+                "no": 6,
+                "activity": "Read Range - already processed claims",
+                "type": "ReadRange",
+                "ref": "ReadRange_2"
+              }
+            }
+          ],
+          "else": [
+            {
+              "id": "main-7",
+              "kind": "action",
+              "intent": "Without a report, treat every claim as new.",
+              "impl": {
+                "action": "var.set",
+                "args": {
+                  "value": {
+                    "expr": {
+                      "language": "vbnet",
+                      "text": "New DataTable()",
+                      "intent": "A table with no rows and no columns, in which no claim is found."
+                    }
+                  }
+                },
+                "result": "repDT"
+              },
+              "trace": {
+                "file": "Main.xaml",
+                "no": 7,
+                "activity": "Assign - empty processed table",
+                "type": "Assign",
+                "ref": "Assign_23"
+              }
+            }
+          ],
+          "trace": {
+            "file": "Main.xaml",
+            "no": 5,
+            "activity": "If report exists - read already processed claims",
+            "type": "If",
+            "ref": "If_0"
+          }
+        },
+        {
+          "id": "main-8",
+          "kind": "forEach",
+          "intent": "Decide the claims one after the other, in the order of the workbook.",
+          "item": "row",
+          "in": {
+            "expr": {
+              "language": "vbnet",
+              "text": "expDT.AsEnumerable().Cast(Of DataRow)()",
+              "intent": "Every row of the claims table, in sheet order."
+            }
+          },
+          "steps": [
+            {
+              "id": "main-10",
+              "kind": "action",
+              "intent": "Identify the claim, so that it can be matched with the report and the decisions.",
+              "impl": {
+                "action": "var.set",
+                "args": {
+                  "value": {
+                    "expr": {
+                      "language": "vbnet",
+                      "text": "row(\"Claim ID\").ToString.Trim",
+                      "intent": "The Claim ID of the row as text, without surrounding spaces."
+                    }
+                  }
+                },
+                "result": "claimId"
+              },
+              "trace": {
+                "file": "Main.xaml",
+                "no": 10,
+                "activity": "Assign - claim ID",
+                "type": "Assign",
+                "ref": "Assign_1"
+              }
+            },
+            {
+              "id": "main-11",
+              "kind": "action",
+              "intent": "Find out whether the claim was already settled in an earlier run.",
+              "impl": {
+                "action": "var.set",
+                "args": {
+                  "value": {
+                    "expr": {
+                      "language": "vbnet",
+                      "text": "repDT.AsEnumerable().Any(Function(r) r(\"Claim ID\").ToString.Trim = claimId)",
+                      "intent": "True when any report row has this claim id, whatever its status."
+                    }
+                  }
+                },
+                "result": "claimAlready"
+              },
+              "trace": {
+                "file": "Main.xaml",
+                "no": 11,
+                "activity": "Assign - claim already processed?",
+                "type": "Assign",
+                "ref": "Assign_1b"
+              }
+            },
+            {
+              "id": "main-12",
+              "kind": "if",
+              "intent": "Handle only claims that are not in the report, so that nobody is mailed twice about a settled claim.",
+              "condition": {
+                "left": {
+                  "ref": "claimAlready"
+                },
+                "op": "equals",
+                "right": false,
+                "sourceText": "Not claimAlready"
+              },
+              "then": [
+                {
+                  "id": "main-14",
+                  "kind": "action",
+                  "intent": "Take the claimant's name for the approval request, the report and the log.",
+                  "impl": {
+                    "action": "var.set",
+                    "args": {
+                      "value": {
+                        "expr": {
+                          "language": "vbnet",
+                          "text": "row(\"Employee Name\").ToString.Trim",
+                          "intent": "The Employee Name of the claim, without surrounding spaces."
+                        }
+                      }
+                    },
+                    "result": "empName"
+                  },
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 14,
+                    "activity": "Assign - employee name",
+                    "type": "Assign",
+                    "ref": "Assign_2"
+                  }
+                },
+                {
+                  "id": "main-15",
+                  "kind": "action",
+                  "intent": "Take the address to which the final decision is sent.",
+                  "impl": {
+                    "action": "var.set",
+                    "args": {
+                      "value": {
+                        "expr": {
+                          "language": "vbnet",
+                          "text": "row(\"Employee Email\").ToString.Trim",
+                          "intent": "The Employee Email of the claim, without surrounding spaces."
+                        }
+                      }
+                    },
+                    "result": "empEmail"
+                  },
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 15,
+                    "activity": "Assign - employee email",
+                    "type": "Assign",
+                    "ref": "Assign_3"
+                  }
+                },
+                {
+                  "id": "main-16",
+                  "kind": "action",
+                  "intent": "Take the address of the approver, used on the manager and the director route.",
+                  "impl": {
+                    "action": "var.set",
+                    "args": {
+                      "value": {
+                        "expr": {
+                          "language": "vbnet",
+                          "text": "row(\"Manager Email\").ToString.Trim",
+                          "intent": "The Manager Email of the claim, without surrounding spaces."
+                        }
+                      }
+                    },
+                    "result": "mgrEmail"
+                  },
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 16,
+                    "activity": "Assign - manager email",
+                    "type": "Assign",
+                    "ref": "Assign_4"
+                  }
+                },
+                {
+                  "id": "main-17",
+                  "kind": "action",
+                  "intent": "Take the claimed amount as a number, because it decides the approval route.",
+                  "impl": {
+                    "action": "var.set",
+                    "args": {
+                      "value": {
+                        "expr": {
+                          "language": "vbnet",
+                          "text": "CDbl(row(\"Amount\").ToString)",
+                          "intent": "The Amount of the claim converted from text to a number by the regional settings of the machine."
+                        }
+                      }
+                    },
+                    "result": "amount"
+                  },
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 17,
+                    "activity": "Assign - amount",
+                    "type": "Assign",
+                    "ref": "Assign_5"
+                  }
+                },
+                {
+                  "id": "main-18",
+                  "kind": "action",
+                  "intent": "Take the kind of expense, which decides the cost centre.",
+                  "impl": {
+                    "action": "var.set",
+                    "args": {
+                      "value": {
+                        "expr": {
+                          "language": "vbnet",
+                          "text": "row(\"Category\").ToString.Trim",
+                          "intent": "The Category of the claim, without surrounding spaces."
+                        }
+                      }
+                    },
+                    "result": "category"
+                  },
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 18,
+                    "activity": "Assign - category",
+                    "type": "Assign",
+                    "ref": "Assign_6"
+                  }
+                },
+                {
+                  "id": "main-19",
+                  "kind": "action",
+                  "intent": "Determine which cost centre bears the expense.",
+                  "impl": {
+                    "action": "var.set",
+                    "args": {
+                      "value": {
+                        "expr": {
+                          "language": "vbnet",
+                          "text": "If(category=\"Travel\",\"CC-100\",If(category=\"Meals\",\"CC-200\",If(category=\"Equipment\",\"CC-300\",\"CC-000\")))",
+                          "intent": "Travel gives CC-100, Meals CC-200, Equipment CC-300 and any other category CC-000."
+                        }
+                      }
+                    },
+                    "result": "costCenter"
+                  },
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 19,
+                    "activity": "Assign - cost center by category",
+                    "type": "Assign",
+                    "ref": "Assign_7"
+                  }
+                },
+                {
+                  "id": "main-20",
+                  "kind": "action",
+                  "intent": "Regard the claim as undecided until a rule or an approver settles it.",
+                  "impl": {
+                    "action": "var.set",
+                    "args": {
+                      "value": "Pending"
+                    },
+                    "result": "status"
+                  },
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 20,
+                    "activity": "Assign - init status",
+                    "type": "Assign",
+                    "ref": "Assign_8"
+                  }
+                },
+                {
+                  "id": "main-21",
+                  "kind": "action",
+                  "intent": "Name company policy as the decision maker unless the amount calls for a person.",
+                  "impl": {
+                    "action": "var.set",
+                    "args": {
+                      "value": "Policy"
+                    },
+                    "result": "decisionBy"
+                  },
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 21,
+                    "activity": "Assign - init decisionBy",
+                    "type": "Assign",
+                    "ref": "Assign_9"
+                  }
+                },
+                {
+                  "id": "main-22",
+                  "kind": "action",
+                  "intent": "Assume that no person has to approve, and clear the answer of the claim before.",
+                  "impl": {
+                    "action": "var.set",
+                    "args": {
+                      "value": {
+                        "expr": {
+                          "language": "vbnet",
+                          "text": "False",
+                          "intent": "No approval by a person is needed so far."
+                        }
+                      }
+                    },
+                    "result": "needsMgr"
+                  },
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 22,
+                    "activity": "Assign - init needsMgr",
+                    "type": "Assign",
+                    "ref": "Assign_10"
+                  }
+                },
+                {
+                  "id": "main-23",
+                  "kind": "action",
+                  "intent": "Prepare the explanation given for an automatically approved claim; a decision by a person replaces it.",
+                  "impl": {
+                    "action": "var.set",
+                    "args": {
+                      "value": {
+                        "expr": {
+                          "language": "vbnet",
+                          "text": "\"Category: \" + category + \" | Cost center: \" + costCenter",
+                          "intent": "The category and the cost centre in one line, such as Category: Meals | Cost center: CC-200."
+                        }
+                      }
+                    },
+                    "result": "reason"
+                  },
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 23,
+                    "activity": "Assign - reason",
+                    "type": "Assign",
+                    "ref": "Assign_11"
+                  }
+                },
+                {
+                  "id": "main-24",
+                  "kind": "if",
+                  "intent": "Choose who decides the claim by its amount: up to 1000 policy approves it at once, up to 5000 the manager decides, above 5000 the director.",
+                  "condition": {
+                    "left": {
+                      "ref": "amount"
+                    },
+                    "op": "lessOrEqual",
+                    "right": 1000,
+                    "sourceText": "amount <= 1000"
+                  },
+                  "then": [
+                    {
+                      "id": "main-25",
+                      "kind": "action",
+                      "intent": "Approve a small claim without asking anyone.",
+                      "impl": {
+                        "action": "var.set",
+                        "args": {
+                          "value": "Approved"
+                        },
+                        "result": "status"
+                      },
+                      "trace": {
+                        "file": "Main.xaml",
+                        "no": 25,
+                        "activity": "Assign - auto approve",
+                        "type": "Assign",
+                        "ref": "Assign_12"
+                      }
+                    }
+                  ],
+                  "elseIf": [
+                    {
+                      "intent": "A claim above 1000 and up to 5000 goes to the manager.",
+                      "condition": {
+                        "left": {
+                          "ref": "amount"
+                        },
+                        "op": "lessOrEqual",
+                        "right": 5000,
+                        "sourceText": "amount <= 5000"
+                      },
+                      "steps": [
+                        {
+                          "id": "main-28",
+                          "kind": "action",
+                          "intent": "Name the manager as the one who decides the claim.",
+                          "impl": {
+                            "action": "var.set",
+                            "args": {
+                              "value": "Manager"
+                            },
+                            "result": "decisionBy"
+                          },
+                          "trace": {
+                            "file": "Main.xaml",
+                            "no": 28,
+                            "activity": "Assign - manager routing",
+                            "type": "Assign",
+                            "ref": "Assign_13"
+                          }
+                        },
+                        {
+                          "id": "main-29",
+                          "kind": "action",
+                          "intent": "Require the manager's approval before the claim is settled.",
+                          "impl": {
+                            "action": "var.set",
+                            "args": {
+                              "value": {
+                                "expr": {
+                                  "language": "vbnet",
+                                  "text": "True",
+                                  "intent": "An approval by a person is needed."
+                                }
+                              }
+                            },
+                            "result": "needsMgr"
+                          },
+                          "trace": {
+                            "file": "Main.xaml",
+                            "no": 29,
+                            "activity": "Assign - needs manager",
+                            "type": "Assign",
+                            "ref": "Assign_14"
+                          }
+                        }
+                      ],
+                      "trace": {
+                        "file": "Main.xaml",
+                        "no": 26,
+                        "activity": "Else If amount <= 5000 (manager)",
+                        "type": "If",
+                        "ref": "If_2",
+                        "covers": [
+                          27
+                        ]
+                      }
+                    }
+                  ],
+                  "else": [
+                    {
+                      "id": "main-31",
+                      "kind": "action",
+                      "intent": "Name the director as the one who decides a claim above 5000.",
+                      "impl": {
+                        "action": "var.set",
+                        "args": {
+                          "value": "Director"
+                        },
+                        "result": "decisionBy"
+                      },
+                      "trace": {
+                        "file": "Main.xaml",
+                        "no": 31,
+                        "activity": "Assign - director routing",
+                        "type": "Assign",
+                        "ref": "Assign_15"
+                      }
+                    },
+                    {
+                      "id": "main-32",
+                      "kind": "action",
+                      "intent": "Require the director's approval before the claim is settled.",
+                      "impl": {
+                        "action": "var.set",
+                        "args": {
+                          "value": {
+                            "expr": {
+                              "language": "vbnet",
+                              "text": "True",
+                              "intent": "An approval by a person is needed."
+                            }
+                          }
+                        },
+                        "result": "needsMgr"
+                      },
+                      "trace": {
+                        "file": "Main.xaml",
+                        "no": 32,
+                        "activity": "Assign - needs director",
+                        "type": "Assign",
+                        "ref": "Assign_16"
+                      }
+                    }
+                  ],
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 24,
+                    "activity": "If amount <= 1000 (auto-approve)",
+                    "type": "If",
+                    "ref": "If_1",
+                    "covers": [
+                      30
+                    ]
+                  }
+                },
+                {
+                  "id": "main-33",
+                  "kind": "if",
+                  "intent": "For a claim that a manager or director must decide, ask the approver and see whether a decision is there.",
+                  "condition": {
+                    "left": {
+                      "ref": "needsMgr"
+                    },
+                    "op": "equals",
+                    "right": true,
+                    "sourceText": "needsMgr"
+                  },
+                  "then": [
+                    {
+                      "id": "main-35",
+                      "kind": "call",
+                      "intent": "Ask the approver by mail to decide the claim, giving the claim id, employee, amount and category.",
+                      "flow": "SendMail",
+                      "args": {
+                        "in_To": {
+                          "ref": "mgrEmail"
+                        },
+                        "in_Subject": {
+                          "expr": {
+                            "language": "vbnet",
+                            "text": "\"Approval request: \" + decisionBy + \" - Claim \" + claimId + \" (\" + amount.ToString(\"N2\") + \")\"",
+                            "intent": "Who has to decide, the claim id and the amount, such as Approval request: Manager - Claim EXP2002 (3,500.00)."
+                          }
+                        },
+                        "in_Body": {
+                          "expr": {
+                            "language": "vbnet",
+                            "text": "\"Approval needed for claim \" + claimId + \" - \" + empName + \" - Amount: \" + amount.ToString(\"N2\") + \" - Category: \" + category + \".\"",
+                            "intent": "One sentence with the claim id, employee name, amount and category."
+                          }
+                        }
+                      },
+                      "uipath": {
+                        "UnSafe": false
+                      },
+                      "trace": {
+                        "file": "Main.xaml",
+                        "no": 35,
+                        "activity": "SendMail (approval request) - Invoke Workflow File",
+                        "type": "InvokeWorkflowFile",
+                        "ref": "InvokeWorkflowFile_2"
+                      }
+                    },
+                    {
+                      "id": "main-36",
+                      "kind": "action",
+                      "intent": "Get the decisions that approvers have entered so far, without waiting for an answer to the request.",
+                      "impl": {
+                        "action": "excel.readRange",
+                        "args": {
+                          "file": "decisions",
+                          "path": {
+                            "expr": {
+                              "language": "vbnet",
+                              "text": "FullPath+\"Data/Decisions.xlsx\"",
+                              "intent": "The decisions workbook in the Data folder."
+                            }
+                          },
+                          "sheet": "Sheet1",
+                          "range": "",
+                          "headers": true
+                        },
+                        "result": "decDT"
+                      },
+                      "trace": {
+                        "file": "Main.xaml",
+                        "no": 36,
+                        "activity": "Read Range - Decisions.xlsx",
+                        "type": "ReadRange",
+                        "ref": "ReadRange_3"
+                      }
+                    },
+                    {
+                      "id": "main-37",
+                      "kind": "action",
+                      "intent": "Find what the approver decided for this claim, if anything.",
+                      "impl": {
+                        "action": "var.set",
+                        "args": {
+                          "value": {
+                            "expr": {
+                              "language": "vbnet",
+                              "text": "If(decDT.AsEnumerable().Any(Function(r) r(\"Claim ID\").ToString.Trim = claimId), decDT.AsEnumerable().First(Function(r) r(\"Claim ID\").ToString.Trim = claimId)(\"Decision\").ToString.Trim.ToUpper, \"NO_DECISION\")",
+                              "intent": "The Decision of the first row with this claim id, trimmed and in capitals; NO_DECISION when no row has the id."
+                            }
+                          }
+                        },
+                        "result": "decisionVal"
+                      },
+                      "trace": {
+                        "file": "Main.xaml",
+                        "no": 37,
+                        "activity": "Assign - lookup decision",
+                        "type": "Assign",
+                        "ref": "Assign_17"
+                      }
+                    },
+                    {
+                      "id": "main-38",
+                      "kind": "if",
+                      "intent": "Settle the claim as the approver decided, or keep it pending when there is no usable decision.",
+                      "condition": {
+                        "left": {
+                          "ref": "decisionVal"
+                        },
+                        "op": "equals",
+                        "right": "APPROVED",
+                        "sourceText": "decisionVal = \"APPROVED\""
+                      },
+                      "then": [
+                        {
+                          "id": "main-40",
+                          "kind": "action",
+                          "intent": "Settle the claim as approved, as the approver decided.",
+                          "impl": {
+                            "action": "var.set",
+                            "args": {
+                              "value": "Approved"
+                            },
+                            "result": "status"
+                          },
+                          "trace": {
+                            "file": "Main.xaml",
+                            "no": 40,
+                            "activity": "Assign - approved status",
+                            "type": "Assign",
+                            "ref": "Assign_18"
+                          }
+                        },
+                        {
+                          "id": "main-41",
+                          "kind": "action",
+                          "intent": "Tell the employee and the report who approved the claim.",
+                          "impl": {
+                            "action": "var.set",
+                            "args": {
+                              "value": {
+                                "expr": {
+                                  "language": "vbnet",
+                                  "text": "decisionBy + \" approved the claim\"",
+                                  "intent": "Manager approved the claim, or Director approved the claim."
+                                }
+                              }
+                            },
+                            "result": "reason"
+                          },
+                          "trace": {
+                            "file": "Main.xaml",
+                            "no": 41,
+                            "activity": "Assign - approval reason",
+                            "type": "Assign",
+                            "ref": "Assign_19"
+                          }
+                        }
+                      ],
+                      "elseIf": [
+                        {
+                          "intent": "The approver turned the claim down.",
+                          "condition": {
+                            "left": {
+                              "ref": "decisionVal"
+                            },
+                            "op": "equals",
+                            "right": "REJECTED",
+                            "sourceText": "decisionVal = \"REJECTED\""
+                          },
+                          "steps": [
+                            {
+                              "id": "main-44",
+                              "kind": "action",
+                              "intent": "Settle the claim as rejected, as the approver decided.",
+                              "impl": {
+                                "action": "var.set",
+                                "args": {
+                                  "value": "Rejected"
+                                },
+                                "result": "status"
+                              },
+                              "trace": {
+                                "file": "Main.xaml",
+                                "no": 44,
+                                "activity": "Assign - rejected status",
+                                "type": "Assign",
+                                "ref": "Assign_20"
+                              }
+                            },
+                            {
+                              "id": "main-45",
+                              "kind": "action",
+                              "intent": "Tell the employee and the report who rejected the claim.",
+                              "impl": {
+                                "action": "var.set",
+                                "args": {
+                                  "value": {
+                                    "expr": {
+                                      "language": "vbnet",
+                                      "text": "decisionBy + \" rejected the claim\"",
+                                      "intent": "Manager rejected the claim, or Director rejected the claim."
+                                    }
+                                  }
+                                },
+                                "result": "reason"
+                              },
+                              "trace": {
+                                "file": "Main.xaml",
+                                "no": 45,
+                                "activity": "Assign - rejection reason",
+                                "type": "Assign",
+                                "ref": "Assign_21"
+                              }
+                            }
+                          ],
+                          "trace": {
+                            "file": "Main.xaml",
+                            "no": 42,
+                            "activity": "Else If decision REJECTED",
+                            "type": "If",
+                            "ref": "If_5",
+                            "covers": [
+                              43
+                            ]
+                          }
+                        }
+                      ],
+                      "else": [
+                        {
+                          "id": "main-47",
+                          "kind": "action",
+                          "intent": "Leave the claim open for a later run and show whose approval is missing.",
+                          "impl": {
+                            "action": "var.set",
+                            "args": {
+                              "value": {
+                                "expr": {
+                                  "language": "vbnet",
+                                  "text": "\"Pending \" + decisionBy + \" approval\"",
+                                  "intent": "Pending Manager approval, or Pending Director approval."
+                                }
+                              }
+                            },
+                            "result": "status"
+                          },
+                          "trace": {
+                            "file": "Main.xaml",
+                            "no": 47,
+                            "activity": "Assign - pending status",
+                            "type": "Assign",
+                            "ref": "Assign_24"
+                          }
+                        }
+                      ],
+                      "trace": {
+                        "file": "Main.xaml",
+                        "no": 38,
+                        "activity": "If decision APPROVED",
+                        "type": "If",
+                        "ref": "If_4",
+                        "covers": [
+                          39,
+                          46
+                        ]
+                      }
+                    }
+                  ],
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 33,
+                    "activity": "If manager/director approval needed",
+                    "type": "If",
+                    "ref": "If_3",
+                    "covers": [
+                      34
+                    ]
+                  }
+                },
+                {
+                  "id": "main-48",
+                  "kind": "if",
+                  "intent": "Close the claim only when it is approved or rejected. A pending claim is neither mailed to the employee nor reported, so the next run takes it again.",
+                  "condition": {
+                    "any": [
+                      {
+                        "left": {
+                          "ref": "status"
+                        },
+                        "op": "equals",
+                        "right": "Approved"
+                      },
+                      {
+                        "left": {
+                          "ref": "status"
+                        },
+                        "op": "equals",
+                        "right": "Rejected"
+                      }
+                    ],
+                    "sourceText": "status = \"Approved\" OrElse status = \"Rejected\""
+                  },
+                  "then": [
+                    {
+                      "id": "main-50",
+                      "kind": "call",
+                      "intent": "Tell the employee by mail whether the claim was approved or rejected, and why.",
+                      "flow": "SendMail",
+                      "args": {
+                        "in_To": {
+                          "ref": "empEmail"
+                        },
+                        "in_Subject": {
+                          "expr": {
+                            "language": "vbnet",
+                            "text": "\"Claim \" + claimId + \" - \" + status",
+                            "intent": "The claim id and the decision, such as Claim EXP2001 - Approved."
+                          }
+                        },
+                        "in_Body": {
+                          "expr": {
+                            "language": "vbnet",
+                            "text": "\"Your expense claim \" + claimId + \" (\" + amount.ToString(\"N2\") + \") status: \" + status + \". Reason: \" + reason",
+                            "intent": "One sentence with the claim id, amount, decision and reason."
+                          }
+                        }
+                      },
+                      "uipath": {
+                        "UnSafe": false
+                      },
+                      "trace": {
+                        "file": "Main.xaml",
+                        "no": 50,
+                        "activity": "SendMail (decision notification) - Invoke Workflow File",
+                        "type": "InvokeWorkflowFile",
+                        "ref": "InvokeWorkflowFile_2"
+                      }
+                    },
+                    {
+                      "id": "main-51",
+                      "kind": "action",
+                      "intent": "Gather what the report has to show about the settled claim.",
+                      "impl": {
+                        "action": "var.set",
+                        "args": {
+                          "value": {
+                            "expr": {
+                              "language": "vbnet",
+                              "text": "New Dictionary(Of String, String) From { {\"Claim ID\", claimId}, {\"Employee Name\", empName}, {\"Amount\", amount.ToString(\"N2\")}, {\"Category\", category}, {\"Status\", status}, {\"Decision By\", decisionBy}, {\"Reason\", reason} }",
+                              "intent": "The seven report values by column name, all as text; the amount has thousands separators and two decimals."
+                            }
+                          }
+                        },
+                        "result": "resultsDict"
+                      },
+                      "trace": {
+                        "file": "Main.xaml",
+                        "no": 51,
+                        "activity": "Assign - build report row",
+                        "type": "Assign",
+                        "ref": "Assign_23"
+                      }
+                    },
+                    {
+                      "id": "main-52",
+                      "kind": "call",
+                      "intent": "Record the final decision in the report, which also keeps the claim from being handled again.",
+                      "flow": "AppendReport",
+                      "args": {
+                        "in_ExtractedResultsDict": {
+                          "ref": "resultsDict"
+                        },
+                        "in_ExcelFilePath": {
+                          "expr": {
+                            "language": "vbnet",
+                            "text": "FullPath+\"Reports/ExpenseReport.xlsx\"",
+                            "intent": "The report workbook in the Reports folder."
+                          }
+                        },
+                        "in_SheetName": "Sheet1"
+                      },
+                      "uipath": {
+                        "UnSafe": false
+                      },
+                      "trace": {
+                        "file": "Main.xaml",
+                        "no": 52,
+                        "activity": "AppendReport - Invoke Workflow File",
+                        "type": "InvokeWorkflowFile",
+                        "ref": "InvokeWorkflowFile_3"
+                      }
+                    }
+                  ],
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 48,
+                    "activity": "If final decision reached (notify employee)",
+                    "type": "If",
+                    "ref": "If_6",
+                    "covers": [
+                      49
+                    ]
+                  }
+                },
+                {
+                  "id": "main-53",
+                  "kind": "action",
+                  "intent": "Leave a line in the run log with the outcome of the claim. For a pending claim this is the only record.",
+                  "impl": {
+                    "action": "run.log",
+                    "args": {
+                      "message": {
+                        "expr": {
+                          "language": "vbnet",
+                          "text": "\"Claim \" + claimId + \" [\" + empName + \"] Status: \" + status + \" | By: \" + decisionBy",
+                          "intent": "The claim id, employee name, status and who decides."
+                        }
+                      }
+                    }
+                  },
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 53,
+                    "activity": "Log Message - claim processed",
+                    "type": "LogMessage",
+                    "ref": "LogMessage_2"
+                  }
+                }
+              ],
+              "else": [
+                {
+                  "id": "main-55",
+                  "kind": "action",
+                  "intent": "Show in the run log that the claim was skipped because it is already in the report.",
+                  "impl": {
+                    "action": "run.log",
+                    "args": {
+                      "message": {
+                        "expr": {
+                          "language": "vbnet",
+                          "text": "\"Claim \" + claimId + \" already processed earlier - mails NOT resent.\"",
+                          "intent": "The claim id and the statement that no mail was sent again."
+                        }
+                      }
+                    }
+                  },
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 55,
+                    "activity": "Log Message - claim already processed",
+                    "type": "LogMessage",
+                    "ref": "LogMessage_3"
+                  }
+                }
+              ],
+              "trace": {
+                "file": "Main.xaml",
+                "no": 12,
+                "activity": "If claim NOT already processed (no duplicate mails)",
+                "type": "If",
+                "ref": "If_7",
+                "covers": [
+                  13,
+                  54
+                ]
+              }
+            }
+          ],
+          "trace": {
+            "file": "Main.xaml",
+            "no": 8,
+            "activity": "For Each expense claim",
+            "type": "ForEach",
+            "ref": "ForEach_1",
+            "covers": [
+              9
+            ]
+          }
+        },
+        {
+          "id": "main-56",
+          "kind": "action",
+          "intent": "Show in the run log that all claims were handled and where the report is.",
+          "impl": {
+            "action": "run.log",
+            "args": {
+              "message": {
+                "expr": {
+                  "language": "vbnet",
+                  "text": "\"ExpenseApproval finished. Report: \" + FullPath + \"Reports/ExpenseReport.xlsx\"",
+                  "intent": "The statement that the run has finished, with the path of the report."
+                }
+              }
+            }
+          },
+          "trace": {
+            "file": "Main.xaml",
+            "no": 56,
+            "activity": "Log Message - finish",
+            "type": "LogMessage",
+            "ref": "LogMessage_4"
+          }
+        }
+      ]
+    },
+    {
+      "id": "SendMail",
+      "type": "sequence",
+      "inputs": [
+        {
+          "name": "in_To",
+          "type": "text"
+        },
+        {
+          "name": "in_Subject",
+          "type": "text"
+        },
+        {
+          "name": "in_Body",
+          "type": "text"
+        }
+      ],
+      "trace": {
+        "file": "SendMail.xaml",
+        "no": 1,
+        "activity": "SendMail - send email via Gmail connection",
+        "type": "Sequence",
+        "ref": "Sequence_1"
+      },
+      "steps": [
+        {
+          "id": "sendmail-2",
+          "kind": "action",
+          "intent": "Deliver one message, an approval request or a decision, to one recipient from the bot's Gmail account.",
+          "impl": {
+            "action": "email.send",
+            "args": {
+              "connection": "mail",
+              "to": {
+                "expr": {
+                  "language": "vbnet",
+                  "text": "New String(){in_To}",
+                  "intent": "A list holding the one address passed in."
+                }
+              },
+              "subject": {
+                "ref": "in_Subject"
+              },
+              "body": {
+                "ref": "in_Body"
+              },
+              "saveAsDraft": false
+            },
+            "uipath": {
+              "UseConnectionService": true
+            }
+          },
+          "trace": {
+            "file": "SendMail.xaml",
+            "no": 2,
+            "activity": "Send Mail - Gmail connection",
+            "type": "SendEmailConnections",
+            "ref": "SendEmailConnections_1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "AppendReport",
+      "type": "sequence",
+      "inputs": [
+        {
+          "name": "in_ExtractedResultsDict",
+          "type": "dictionary",
+          "sourceType": "Dictionary(Of String, String)"
+        },
+        {
+          "name": "in_ExcelFilePath",
+          "type": "text"
+        },
+        {
+          "name": "in_SheetName",
+          "type": "text"
+        }
+      ],
+      "variables": [
+        {
+          "name": "dataTable",
+          "type": "table"
+        },
+        {
+          "name": "DataToAppend",
+          "type": "table"
+        }
+      ],
+      "trace": {
+        "file": "AppendReport.xaml",
+        "no": 1,
+        "activity": "AppendReport - append expense decision to report",
+        "type": "Sequence",
+        "ref": "Sequence_2"
+      },
+      "steps": [
+        {
+          "id": "appendreport-2",
+          "kind": "action",
+          "intent": "Learn which columns the report has and in which order, so that the new row fits it.",
+          "impl": {
+            "action": "excel.readRange",
+            "args": {
+              "file": "report",
+              "path": {
+                "ref": "in_ExcelFilePath"
+              },
+              "sheet": {
+                "ref": "in_SheetName"
+              },
+              "range": "",
+              "headers": true
+            },
+            "result": "dataTable"
+          },
+          "trace": {
+            "file": "AppendReport.xaml",
+            "no": 2,
+            "activity": "Read Range - get report columns",
+            "type": "ReadRange",
+            "ref": "ReadRange_3"
+          }
+        },
+        {
+          "id": "appendreport-3",
+          "kind": "action",
+          "intent": "Prepare an empty row set shaped like the report, so that existing rows are not written again.",
+          "impl": {
+            "action": "table.copyStructure",
+            "args": {
+              "table": {
+                "ref": "dataTable"
+              }
+            },
+            "result": "DataToAppend",
+            "uipath": {
+              "Value": {
+                "expr": {
+                  "language": "vbnet",
+                  "text": "dataTable.Clone",
+                  "intent": "An empty table with the columns of the report."
+                }
+              }
+            }
+          },
+          "trace": {
+            "file": "AppendReport.xaml",
+            "no": 3,
+            "activity": "Assign - initialize data to append",
+            "type": "Assign",
+            "ref": "Assign_1"
+          }
+        },
+        {
+          "id": "appendreport-4",
+          "kind": "action",
+          "intent": "Put each value of the decision under the report column of the same name.",
+          "impl": {
+            "action": "table.addRow",
+            "args": {
+              "table": {
+                "ref": "DataToAppend"
+              },
+              "values": {
+                "expr": {
+                  "language": "vbnet",
+                  "text": "dataTable.Columns.Cast(Of DataColumn)().[Select](Function(col) If(in_ExtractedResultsDict.ContainsKey(col.ColumnName), in_ExtractedResultsDict(col.ColumnName), String.Empty)).ToArray()",
+                  "intent": "One value per report column, in column order: the value passed in under that column name, or empty text when there is none."
+                }
+              }
+            }
+          },
+          "trace": {
+            "file": "AppendReport.xaml",
+            "no": 4,
+            "activity": "Add New Row with expense decision values",
+            "type": "AddDataRow",
+            "ref": "AddDataRow_2"
+          }
+        },
+        {
+          "id": "appendreport-5",
+          "kind": "action",
+          "intent": "Add the settled claim below the rows already in the report.",
+          "impl": {
+            "action": "excel.appendRange",
+            "args": {
+              "file": "report",
+              "path": {
+                "ref": "in_ExcelFilePath"
+              },
+              "sheet": {
+                "ref": "in_SheetName"
+              },
+              "table": {
+                "ref": "DataToAppend"
+              }
+            }
+          },
+          "trace": {
+            "file": "AppendReport.xaml",
+            "no": 5,
+            "activity": "Append Range - report",
+            "type": "AppendRange",
+            "ref": "AppendRange_2"
+          }
+        }
+      ]
+    }
+  ],
+  "logging": {
+    "excluded": [
+      "Private:*",
+      "*password*"
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 # sheet-service
 
-Created: 2026-11-02 | Last updated: 2026-12-15
+Created: 2026-11-02 | Last updated: 2026-12-31
 
 Stateless Go service that reads and writes spreadsheet rows in bounded batches. Sources sit behind one interface (`internal/sheet.Source`), so the engine and API work the same for every source.
 
@@ -75,7 +75,16 @@ Setup notes:
 }
 ```
 
-The older single-cell form (`"updates": [ { "row": 32, "column": "Bot_Status", "value": "SUCCESS" } ]`) is also accepted, alone or together with `rows`. The response is `{"rows": 2, "cells": 4}`. If any row or column in the call is invalid, nothing is written. A `409` means the file changed after it was read (see below).
+The older single-cell form (`"updates": [ { "row": 32, "column": "Bot_Status", "value": "SUCCESS" } ]`) is also accepted, alone or together with `rows`. The response is `{"rows": 2, "cells": 4}`. If any row or column in the call is invalid, nothing is written and the reply is a `400`.
+
+`POST /append` adds rows after the data, with the values given by column name:
+
+```json
+{ "source": { "path": "C:/data/report.xlsx", "sheet": "Report" },
+  "rows": [ { "Id": "349236", "Result": "Sent" } ] }
+```
+
+The reply is flat: `{"rows": 1, "row": 12, "lastRow": 12}`, where `row` is the first row written. 1 to 5000 rows go in one call. A column that is not in the header, or a row with no value, is a `400` and nothing is written. Values are written as text, so `=1+1` stays text. For `.xlsx` and SharePoint the rows go below the last row that has a value; two calls to this service on one file never take the same row, but another program writing to a SharePoint file at that moment could. Google Sheets uses its own append, which is safe against other writers and inserts rows after the first unbroken block of data. Tested with `.xlsx` files and with stand-ins for Google and Microsoft, not with a real Google or SharePoint account.
 
 `POST /cell` reads one value: the cell in `column` (a header name) on sheet row `row`. The reply is flat, so a script reads it as `${name.value}`:
 

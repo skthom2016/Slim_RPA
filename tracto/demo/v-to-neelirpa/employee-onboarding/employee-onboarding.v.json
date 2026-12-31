@@ -1,0 +1,1914 @@
+{
+  "vVersion": "0.1",
+  "process": {
+    "id": "employee-onboarding",
+    "name": "EmployeeOnboarding",
+    "description": "UI-based employee onboarding: fills a local HR portal in Edge, creates IT folders, generates credentials, writes onboarding report",
+    "version": "1.0.3",
+    "source": {
+      "tool": "uipath",
+      "toolVersion": "26.0.190.0",
+      "package": "EmployeeOnboarding.1.0.3.nupkg",
+      "language": "vbnet"
+    }
+  },
+  "sources": [
+    {
+      "id": "pkg",
+      "kind": "package",
+      "file": "EmployeeOnboarding.1.0.3.nupkg",
+      "version": "1.0.3"
+    }
+  ],
+  "questions": [
+    {
+      "id": "q1",
+      "kind": "unclear",
+      "about": [
+        "onboard-11",
+        "main-20",
+        "main-21"
+      ],
+      "question": "What must happen when the portal answers with an error, or does not confirm the submission?",
+      "found": [
+        {
+          "source": "pkg",
+          "where": "ProcessOverview.md, Process Overview, step 4",
+          "says": "The robot reads the confirmation and verifies the submission was accepted."
+        },
+        {
+          "source": "pkg",
+          "where": "OnboardEmployee.xaml 11 to 13 and Main.xaml 20",
+          "says": "The text is read, logged and stored, never checked. The report status is always Onboarded."
+        }
+      ],
+      "status": "open",
+      "blocks": true
+    },
+    {
+      "id": "q2",
+      "kind": "gap",
+      "about": [
+        "onboard-2",
+        "onboard-10"
+      ],
+      "question": "Is the local HR page the real target, or does it stand in for a real HR portal? If there is a real one, what are its address and its sign-in?",
+      "found": [
+        {
+          "source": "pkg",
+          "where": "portal/HRPortal.html, submitForm()",
+          "says": "The page only shows a message. It sends and stores nothing."
+        }
+      ],
+      "status": "open",
+      "blocks": true
+    },
+    {
+      "id": "q3",
+      "kind": "gap",
+      "about": [
+        "main-14",
+        "main-16",
+        "main-19",
+        "main-21"
+      ],
+      "question": "How must an employee be handled whose onboarding stopped halfway, after the folder was created but before the form was submitted or the report row was written?",
+      "found": [
+        {
+          "source": "pkg",
+          "where": "Main.xaml 14 and 16",
+          "says": "The folder is created first and its existence means done, so the next run skips the employee."
+        }
+      ],
+      "status": "open",
+      "blocks": true
+    },
+    {
+      "id": "q4",
+      "kind": "gap",
+      "about": [
+        "main-20",
+        "append-4",
+        "append-5"
+      ],
+      "question": "May the temporary password be kept in clear text in the report workbook? If not, how does it reach the people who need it?",
+      "found": [
+        {
+          "source": "pkg",
+          "where": "Main.xaml 20 and AppendChecklist.xaml 5",
+          "says": "The password is written to the column Temp Password and stays there."
+        }
+      ],
+      "status": "open",
+      "blocks": true
+    },
+    {
+      "id": "q5",
+      "kind": "gap",
+      "about": [
+        "main-12"
+      ],
+      "question": "Must the temporary password keep being built from the employee id, or may it be a random one?",
+      "found": [
+        {
+          "source": "pkg",
+          "where": "Main.xaml 12",
+          "says": "A fixed prefix followed by the employee id."
+        }
+      ],
+      "status": "open",
+      "blocks": false
+    },
+    {
+      "id": "q6",
+      "kind": "gap",
+      "about": [
+        "main-6",
+        "main-14"
+      ],
+      "question": "When one employee fails, must the run stop or go on with the next employee, and who is told?",
+      "found": [
+        {
+          "source": "pkg",
+          "where": "Main.xaml, whole file",
+          "says": "There is no error handling and no message to anyone."
+        }
+      ],
+      "status": "open",
+      "blocks": false
+    },
+    {
+      "id": "q7",
+      "kind": "gap",
+      "about": [
+        "main-8",
+        "main-9",
+        "main-10",
+        "onboard-5"
+      ],
+      "question": "What must happen with a row that has an empty name, id or department, or a department the portal does not offer?",
+      "found": [
+        {
+          "source": "pkg",
+          "where": "Main.xaml 8 to 10",
+          "says": "The values are trimmed and used without a check."
+        },
+        {
+          "source": "pkg",
+          "where": "portal/HRPortal.html, field dept",
+          "says": "The choices are Finance, IT, HR, Operations and Sales."
+        }
+      ],
+      "status": "open",
+      "blocks": true
+    },
+    {
+      "id": "q8",
+      "kind": "gap",
+      "about": [
+        "main-11"
+      ],
+      "question": "What email address must the second of two employees with the same name get?",
+      "found": [
+        {
+          "source": "pkg",
+          "where": "Main.xaml 11",
+          "says": "The address comes from the name alone, so both get the same one."
+        }
+      ],
+      "status": "open",
+      "blocks": true
+    },
+    {
+      "id": "q9",
+      "kind": "gap",
+      "about": [
+        "onboard-8",
+        "onboard-9"
+      ],
+      "question": "Does every employee get a laptop and an access card, or must the equipment come from the input?",
+      "found": [
+        {
+          "source": "pkg",
+          "where": "OnboardEmployee.xaml 8 and 9",
+          "says": "Both boxes are ticked for everyone. The input has no equipment column."
+        }
+      ],
+      "status": "open",
+      "blocks": false
+    },
+    {
+      "id": "q10",
+      "kind": "gap",
+      "about": [
+        "main-2"
+      ],
+      "question": "In which folder do the input, the employee folders and the report live in daily use, and must they be kept when a new version is installed?",
+      "found": [
+        {
+          "source": "pkg",
+          "where": "Main.xaml 2",
+          "says": "All paths start at the current folder of the run."
+        },
+        {
+          "source": "pkg",
+          "where": "ProcessOverview.md, How to run",
+          "says": "The project is opened from D:\\EmployeeOnboardingDemo."
+        }
+      ],
+      "status": "open",
+      "blocks": false
+    },
+    {
+      "id": "q11",
+      "kind": "gap",
+      "about": [
+        "main-3"
+      ],
+      "question": "How is the bot started, how often, and does a person watch it?",
+      "found": [
+        {
+          "source": "pkg",
+          "where": "project.json, runtimeOptions",
+          "says": "Attended, with no user interaction needed. The package holds no trigger or schedule."
+        }
+      ],
+      "status": "open",
+      "blocks": false
+    },
+    {
+      "id": "q12",
+      "kind": "gap",
+      "about": [
+        "main-4"
+      ],
+      "question": "May the bot close every Edge window on the machine at the start, including those of a person working there?",
+      "found": [
+        {
+          "source": "pkg",
+          "where": "Main.xaml 4",
+          "says": "All msedge processes are ended."
+        },
+        {
+          "source": "pkg",
+          "where": "readme.md, Run, step 2",
+          "says": "Open Browser hangs if it attaches to an Edge that is already running."
+        }
+      ],
+      "status": "open",
+      "blocks": false
+    }
+  ],
+  "observations": [
+    {
+      "about": [
+        "onboard-11",
+        "onboard-13",
+        "main-20"
+      ],
+      "text": "The portal's answer is never checked. An answer that starts with ERROR is stored under Portal Confirmation while Status still says Onboarded.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-14",
+        "main-16",
+        "main-17",
+        "main-18"
+      ],
+      "text": "The folders are created before the form is submitted and before the report row is written. The folder is also the only mark that an employee is done, so an employee whose run fails later is skipped by every following run until the folder is deleted.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-6"
+      ],
+      "text": "Only the ending of Edge continues on an error. Any other error stops the whole run, and the remaining employees are not handled.",
+      "inferred": true
+    },
+    {
+      "about": [
+        "main-12",
+        "main-20",
+        "append-5"
+      ],
+      "text": "The temporary password can be worked out by anyone who knows the employee id, which appears in the folder name, the logs and the portal's message. It is stored in clear text in the report, and the shipped report already holds passwords.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-20",
+        "main-21",
+        "append-2",
+        "append-4"
+      ],
+      "text": "The log exclusion *password* fits the names empPassword and in_Password. It does not fit resultsDict, in_ExtractedResultsDict, dataTable and DataToAppend, which hold the password too.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "onboard-3",
+        "onboard-8"
+      ],
+      "text": "The project declares that no user interaction is needed, but typing and clicking use real keyboard and mouse input in a visible Edge window, which needs an unlocked desktop.",
+      "inferred": true
+    },
+    {
+      "about": [
+        "onboard-8",
+        "onboard-9"
+      ],
+      "text": "A click changes the state of a checkbox and does not set it. The boxes end up ticked because the page is opened fresh for each employee with both unticked.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "onboard-3",
+        "onboard-4",
+        "onboard-5",
+        "onboard-6",
+        "onboard-7"
+      ],
+      "text": "The labels of the text fields and the department are not linked to their fields in the page. These fields can be found by id, not by label. The checkbox labels are linked.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "onboard-10",
+        "onboard-11"
+      ],
+      "text": "The message panel is hidden and empty until the form is submitted. The page fills it at once in the same script call and does not navigate.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "onboard-10"
+      ],
+      "text": "The page rejects a submission only when the name, the email or the department is empty. An empty employee id or password is accepted without a message.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "onboard-5"
+      ],
+      "text": "A department the page does not offer makes the selection fail and stops the run, after the employee's folders were created. How an empty department or other letter case is handled is not known.",
+      "inferred": true
+    },
+    {
+      "about": [
+        "main-4",
+        "onboard-2",
+        "onboard-14"
+      ],
+      "text": "Edge is ended once before the loop. The portal page is opened and closed for every employee. After a failure in the browser steps the page stays open until the next run ends Edge.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-2"
+      ],
+      "text": "Every path depends on the current folder. If a new version runs from its own folder, it starts without the earlier employee folders and with the shipped report, so everyone in the input is onboarded again.",
+      "inferred": true
+    },
+    {
+      "about": [
+        "main-13",
+        "main-24"
+      ],
+      "text": "The onboarding message is logged before the check, so it also appears for an employee who is then skipped.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "append-2",
+        "append-4"
+      ],
+      "text": "The report workbook must exist with its header row. A value whose column is missing from the report is dropped without a message, and an extra column gets empty text.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "append-5"
+      ],
+      "text": "The shipped report holds two identical rows for one employee, and its recorded range covers fewer rows than it has. Whether the new row goes after the last used row or after the recorded range is not known.",
+      "inferred": false
+    },
+    {
+      "about": [
+        "main-14",
+        "main-24"
+      ],
+      "text": "ProcessOverview.md does not mention that employees already onboarded are skipped, and calls the bot repeatable. A second run with the same rows does nothing.",
+      "inferred": false
+    }
+  ],
+  "features": [
+    "excel-file",
+    "browser",
+    "folders",
+    "process-kill",
+    "sub-flows",
+    "generated-secret"
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "text": "An employee is onboarded only when the folder <id>_<name> does not exist yet. Otherwise the employee is skipped.",
+      "steps": [
+        "main-14"
+      ]
+    },
+    {
+      "id": "r2",
+      "text": "The company email is the name in small letters with each space turned into a dot, followed by @globalcorp.com.",
+      "steps": [
+        "main-11"
+      ]
+    },
+    {
+      "id": "r3",
+      "text": "The temporary password is a fixed prefix followed by the employee id.",
+      "steps": [
+        "main-12"
+      ]
+    },
+    {
+      "id": "r4",
+      "text": "Each new employee gets a folder named <id>_<name>, with spaces in the name turned into underscores, holding the subfolders Documents and Payroll.",
+      "steps": [
+        "main-16",
+        "main-17",
+        "main-18"
+      ]
+    },
+    {
+      "id": "r5",
+      "text": "Every new employee gets a laptop and an access card.",
+      "steps": [
+        "onboard-8",
+        "onboard-9"
+      ]
+    },
+    {
+      "id": "r6",
+      "text": "The department is one of Finance, IT, HR, Operations and Sales.",
+      "steps": [
+        "onboard-5"
+      ]
+    },
+    {
+      "id": "r7",
+      "text": "Each onboarded employee gets one row in the report, with the status Onboarded.",
+      "steps": [
+        "main-20",
+        "main-21"
+      ]
+    }
+  ],
+  "run": {
+    "attended": true,
+    "background": true,
+    "needsDesktop": true,
+    "longRunning": false
+  },
+  "requirements": [
+    {
+      "kind": "program",
+      "text": "Microsoft Edge."
+    },
+    {
+      "kind": "extension",
+      "text": "The UiPath Browser Automation extension for Edge, enabled."
+    },
+    {
+      "kind": "setting",
+      "text": "Developer mode is on in the Edge extensions page."
+    },
+    {
+      "kind": "setting",
+      "text": "\"Allow access to file URLs\" is on for the UiPath extension, because the portal is a local file."
+    },
+    {
+      "kind": "closedProgram",
+      "text": "No Edge window is open when the portal is opened. The bot ends Edge itself at the start."
+    }
+  ],
+  "defaults": [
+    {
+      "for": "ui",
+      "values": {
+        "delayBeforeMs": 200,
+        "delayAfterMs": 300,
+        "inputMethod": "hardwareEvents"
+      },
+      "uipath": {
+        "Generic.DelayBeforeMS": "200",
+        "Generic.DelayAfterMS": "300",
+        "Generic.AlterIfDisabled": "False",
+        "KeyboardEvents.SimulateType": "False",
+        "KeyboardEvents.SendWindowMessages": "False",
+        "KeyboardEvents.ClickBeforeTyping": "False",
+        "MouseEvents.SimulateClick": "False",
+        "MouseEvents.SendWindowMessages": "False"
+      }
+    },
+    {
+      "for": "app.close",
+      "values": {
+        "delayBeforeMs": 200,
+        "delayAfterMs": 300
+      },
+      "uipath": {
+        "Generic.DelayBeforeMS": "200",
+        "Generic.DelayAfterMS": "300"
+      }
+    },
+    {
+      "for": "web.open",
+      "values": {
+        "timeoutMs": 60000,
+        "retry": false,
+        "newSession": false,
+        "private": false,
+        "hidden": false
+      },
+      "uipath": {
+        "Browser.OpenBrowserTimeoutSeconds": "60",
+        "Browser.EnableOpenBrowserRetry_Edge": "False",
+        "Browser.NewSession": "False",
+        "Browser.Private": "False",
+        "Browser.Hidden": "False",
+        "Browser.CommunicationMethod": "Native",
+        "Browser.UserDataFolderMode": "Automatic"
+      }
+    },
+    {
+      "for": "run.log",
+      "values": {
+        "level": "info"
+      },
+      "uipath": {
+        "LogMessage.Level": "Info"
+      }
+    },
+    {
+      "for": "call",
+      "values": {
+        "timeoutMs": 0,
+        "logEntry": false,
+        "logExit": false
+      },
+      "uipath": {
+        "InvokeWorkflowFile.Timeout": "0",
+        "InvokeWorkflowFile.LogEntry": "No",
+        "InvokeWorkflowFile.LogExit": "No"
+      }
+    }
+  ],
+  "applications": [
+    {
+      "id": "edge",
+      "kind": "browser",
+      "title": "Microsoft Edge",
+      "path": "msedge.exe"
+    },
+    {
+      "id": "hr-portal",
+      "kind": "web",
+      "title": "HR Onboarding Portal",
+      "url": "file:///{project}/portal/HRPortal.html"
+    }
+  ],
+  "files": [
+    {
+      "id": "employees",
+      "role": [
+        "input",
+        "shipped"
+      ],
+      "path": "Data/Employees.xlsx",
+      "base": "workingDirectory",
+      "sheet": "Sheet1",
+      "headers": true,
+      "columns": [
+        "Employee Name",
+        "Employee ID",
+        "Department"
+      ]
+    },
+    {
+      "id": "employee-folder",
+      "role": [
+        "output",
+        "state"
+      ],
+      "path": "Data/Onboarded/{id}_{name}",
+      "base": "workingDirectory"
+    },
+    {
+      "id": "documents-folder",
+      "role": [
+        "output"
+      ],
+      "path": "Data/Onboarded/{id}_{name}/Documents",
+      "base": "workingDirectory"
+    },
+    {
+      "id": "payroll-folder",
+      "role": [
+        "output"
+      ],
+      "path": "Data/Onboarded/{id}_{name}/Payroll",
+      "base": "workingDirectory"
+    },
+    {
+      "id": "portal-page",
+      "role": [
+        "shipped"
+      ],
+      "path": "portal/HRPortal.html",
+      "base": "workingDirectory"
+    },
+    {
+      "id": "report",
+      "role": [
+        "output",
+        "shipped"
+      ],
+      "path": "Reports/OnboardingReport.xlsx",
+      "base": "workingDirectory",
+      "sheet": "Sheet1",
+      "headers": true,
+      "columns": [
+        "Employee Name",
+        "Employee ID",
+        "Department",
+        "Company Email",
+        {
+          "name": "Temp Password",
+          "sensitive": true
+        },
+        "Portal Confirmation",
+        "Status"
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "name": "UiPath.Excel.Activities",
+      "version": "3.4.1"
+    },
+    {
+      "name": "UiPath.System.Activities.Runtime",
+      "version": "25.12.2"
+    },
+    {
+      "name": "UiPath.UIAutomation.Activities.Runtime",
+      "version": "[24.10.7]"
+    }
+  ],
+  "logging": {
+    "excluded": [
+      "Private:*",
+      "*password*"
+    ]
+  },
+  "flows": [
+    {
+      "id": "Main",
+      "entry": true,
+      "type": "sequence",
+      "variables": [
+        {
+          "name": "FullPath",
+          "type": "text",
+          "sourceType": "x:String"
+        },
+        {
+          "name": "empDT",
+          "type": "table",
+          "sourceType": "sd:DataTable"
+        },
+        {
+          "name": "empName",
+          "type": "text",
+          "sourceType": "x:String"
+        },
+        {
+          "name": "empId",
+          "type": "text",
+          "sourceType": "x:String"
+        },
+        {
+          "name": "dept",
+          "type": "text",
+          "sourceType": "x:String"
+        },
+        {
+          "name": "empEmail",
+          "type": "text",
+          "sourceType": "x:String"
+        },
+        {
+          "name": "empPassword",
+          "type": "text",
+          "sourceType": "x:String",
+          "sensitive": true
+        },
+        {
+          "name": "confirmationText",
+          "type": "text",
+          "sourceType": "x:String"
+        },
+        {
+          "name": "resultsDict",
+          "type": "dictionary",
+          "sourceType": "scg:Dictionary(x:String, x:String)",
+          "sensitive": true,
+          "keys": [
+            "Employee Name",
+            "Employee ID",
+            "Department",
+            "Company Email",
+            {
+              "name": "Temp Password",
+              "sensitive": true
+            },
+            "Portal Confirmation",
+            "Status"
+          ]
+        }
+      ],
+      "trace": {
+        "file": "Main.xaml",
+        "no": 1,
+        "activity": "Main - Employee Onboarding (UI-based, local HR portal)",
+        "type": "Sequence",
+        "ref": "Sequence_1"
+      },
+      "steps": [
+        {
+          "id": "main-2",
+          "kind": "action",
+          "intent": "Find the folder the bot runs in, which every later path starts from.",
+          "impl": {
+            "action": "var.set",
+            "args": {
+              "value": {
+                "expr": {
+                  "language": "vbnet",
+                  "text": "Directory.GetCurrentDirectory()+\"/\"",
+                  "intent": "The current folder with a slash at the end."
+                }
+              }
+            },
+            "result": "FullPath"
+          },
+          "trace": {
+            "file": "Main.xaml",
+            "no": 2,
+            "activity": "Assign - project root path",
+            "type": "Assign",
+            "ref": "Assign_1"
+          }
+        },
+        {
+          "id": "main-3",
+          "kind": "action",
+          "intent": "Record in the log that the run has begun.",
+          "impl": {
+            "action": "run.log",
+            "args": {
+              "message": "EmployeeOnboarding started. Reading employee list..."
+            }
+          },
+          "trace": {
+            "file": "Main.xaml",
+            "no": 3,
+            "activity": "Log Message - start",
+            "type": "LogMessage",
+            "ref": "LogMessage_1"
+          }
+        },
+        {
+          "id": "main-4",
+          "kind": "action",
+          "intent": "End every running Edge so that the portal opens in a clean browser. A failure here does not stop the run.",
+          "impl": {
+            "action": "app.kill",
+            "args": {
+              "app": "edge",
+              "process": "msedge"
+            }
+          },
+          "continueOnError": true,
+          "trace": {
+            "file": "Main.xaml",
+            "no": 4,
+            "activity": "Kill Process - close any running Edge",
+            "type": "KillProcess",
+            "ref": "KillProcess_1"
+          }
+        },
+        {
+          "id": "main-5",
+          "kind": "action",
+          "intent": "Load the whole list of new employees, using the first row as column names.",
+          "impl": {
+            "action": "excel.readRange",
+            "args": {
+              "file": "employees",
+              "path": {
+                "expr": {
+                  "language": "vbnet",
+                  "text": "FullPath+\"Data/Employees.xlsx\"",
+                  "intent": "The employee workbook in the project folder."
+                }
+              },
+              "sheet": "Sheet1",
+              "range": "",
+              "headers": true
+            },
+            "result": "empDT"
+          },
+          "trace": {
+            "file": "Main.xaml",
+            "no": 5,
+            "activity": "Read Range - Employees.xlsx",
+            "type": "ReadRange",
+            "ref": "ReadRange_1"
+          }
+        },
+        {
+          "id": "main-6",
+          "kind": "forEach",
+          "intent": "Handle the employees one after another, in the order of the sheet.",
+          "item": "row",
+          "in": {
+            "expr": {
+              "language": "vbnet",
+              "text": "empDT.AsEnumerable().Cast(Of DataRow)()",
+              "intent": "Every row of the employee list."
+            }
+          },
+          "trace": {
+            "file": "Main.xaml",
+            "no": 6,
+            "activity": "For Each employee",
+            "type": "ForEach",
+            "ref": "ForEach_1",
+            "covers": [
+              7
+            ]
+          },
+          "steps": [
+            {
+              "id": "main-8",
+              "kind": "action",
+              "intent": "Take the employee's name from the row.",
+              "impl": {
+                "action": "var.set",
+                "args": {
+                  "value": {
+                    "expr": {
+                      "language": "vbnet",
+                      "text": "row(\"Employee Name\").ToString.Trim",
+                      "intent": "The column Employee Name without spaces at the ends."
+                    }
+                  }
+                },
+                "result": "empName"
+              },
+              "trace": {
+                "file": "Main.xaml",
+                "no": 8,
+                "activity": "Assign - employee details",
+                "type": "Assign",
+                "ref": "Assign_2"
+              }
+            },
+            {
+              "id": "main-9",
+              "kind": "action",
+              "intent": "Take the employee's id from the row.",
+              "impl": {
+                "action": "var.set",
+                "args": {
+                  "value": {
+                    "expr": {
+                      "language": "vbnet",
+                      "text": "row(\"Employee ID\").ToString.Trim",
+                      "intent": "The column Employee ID without spaces at the ends."
+                    }
+                  }
+                },
+                "result": "empId"
+              },
+              "trace": {
+                "file": "Main.xaml",
+                "no": 9,
+                "activity": "Assign - employee id",
+                "type": "Assign",
+                "ref": "Assign_4"
+              }
+            },
+            {
+              "id": "main-10",
+              "kind": "action",
+              "intent": "Take the employee's department from the row.",
+              "impl": {
+                "action": "var.set",
+                "args": {
+                  "value": {
+                    "expr": {
+                      "language": "vbnet",
+                      "text": "row(\"Department\").ToString.Trim",
+                      "intent": "The column Department without spaces at the ends."
+                    }
+                  }
+                },
+                "result": "dept"
+              },
+              "trace": {
+                "file": "Main.xaml",
+                "no": 10,
+                "activity": "Assign - department",
+                "type": "Assign",
+                "ref": "Assign_5"
+              }
+            },
+            {
+              "id": "main-11",
+              "kind": "action",
+              "intent": "Make the employee's company email address from the name.",
+              "impl": {
+                "action": "var.set",
+                "args": {
+                  "value": {
+                    "expr": {
+                      "language": "vbnet",
+                      "text": "empName.Replace(\" \", \".\").ToLower + \"@globalcorp.com\"",
+                      "intent": "The name in small letters with each space turned into a dot, followed by the company domain."
+                    }
+                  }
+                },
+                "result": "empEmail"
+              },
+              "trace": {
+                "file": "Main.xaml",
+                "no": 11,
+                "activity": "Assign - company email",
+                "type": "Assign",
+                "ref": "Assign_6"
+              }
+            },
+            {
+              "id": "main-12",
+              "kind": "action",
+              "intent": "Make the employee's first password from the id.",
+              "impl": {
+                "action": "var.set",
+                "args": {
+                  "value": {
+                    "expr": {
+                      "language": "vbnet",
+                      "text": "\"Wel@\" + empId",
+                      "intent": "A fixed prefix followed by the employee id."
+                    }
+                  }
+                },
+                "result": "empPassword"
+              },
+              "trace": {
+                "file": "Main.xaml",
+                "no": 12,
+                "activity": "Assign - temp password",
+                "type": "Assign",
+                "ref": "Assign_7"
+              }
+            },
+            {
+              "id": "main-13",
+              "kind": "action",
+              "intent": "Record in the log which employee is being looked at, before it is known whether the employee is skipped.",
+              "impl": {
+                "action": "run.log",
+                "args": {
+                  "message": {
+                    "expr": {
+                      "language": "vbnet",
+                      "text": "\"Onboarding: \" + empName + \" (\" + empId + \") - \" + dept",
+                      "intent": "The employee's name, id and department."
+                    }
+                  }
+                }
+              },
+              "trace": {
+                "file": "Main.xaml",
+                "no": 13,
+                "activity": "Log Message - onboarding employee",
+                "type": "LogMessage",
+                "ref": "LogMessage_2"
+              }
+            },
+            {
+              "id": "main-14",
+              "kind": "if",
+              "intent": "Onboard the employee only when no folder exists for this id and name. An existing folder means the employee was handled before.",
+              "condition": {
+                "what": "folder",
+                "left": {
+                  "expr": {
+                    "language": "vbnet",
+                    "text": "FullPath+\"Data/Onboarded/\"+empId+\"_\"+empName.Replace(\" \",\"_\")",
+                    "intent": "The employee's folder: Data/Onboarded/<id>_<name>, with spaces in the name turned into underscores."
+                  }
+                },
+                "op": "notExists",
+                "sourceText": "Not Directory.Exists(FullPath+\"Data/Onboarded/\"+empId+\"_\"+empName.Replace(\" \",\"_\"))"
+              },
+              "trace": {
+                "file": "Main.xaml",
+                "no": 14,
+                "activity": "If employee not already onboarded",
+                "type": "If",
+                "ref": "If_1",
+                "covers": [
+                  15,
+                  23
+                ]
+              },
+              "then": [
+                {
+                  "id": "main-16",
+                  "kind": "action",
+                  "intent": "Give the employee a folder of their own. From now on it also marks the employee as done.",
+                  "impl": {
+                    "action": "folder.create",
+                    "args": {
+                      "file": "employee-folder",
+                      "path": {
+                        "expr": {
+                          "language": "vbnet",
+                          "text": "FullPath+\"Data/Onboarded/\"+empId+\"_\"+empName.Replace(\" \",\"_\")",
+                          "intent": "The employee's folder, the same path as in the check."
+                        }
+                      }
+                    }
+                  },
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 16,
+                    "activity": "Create Folder - employee home",
+                    "type": "CreateDirectory",
+                    "ref": "CreateDirectory_1"
+                  }
+                },
+                {
+                  "id": "main-17",
+                  "kind": "action",
+                  "intent": "Prepare a place for the employee's documents.",
+                  "impl": {
+                    "action": "folder.create",
+                    "args": {
+                      "file": "documents-folder",
+                      "path": {
+                        "expr": {
+                          "language": "vbnet",
+                          "text": "FullPath+\"Data/Onboarded/\"+empId+\"_\"+empName.Replace(\" \",\"_\")+\"/Documents\"",
+                          "intent": "The subfolder Documents of the employee's folder."
+                        }
+                      }
+                    }
+                  },
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 17,
+                    "activity": "Create Folder - Documents",
+                    "type": "CreateDirectory",
+                    "ref": "CreateDirectory_2"
+                  }
+                },
+                {
+                  "id": "main-18",
+                  "kind": "action",
+                  "intent": "Prepare a place for the employee's payroll papers.",
+                  "impl": {
+                    "action": "folder.create",
+                    "args": {
+                      "file": "payroll-folder",
+                      "path": {
+                        "expr": {
+                          "language": "vbnet",
+                          "text": "FullPath+\"Data/Onboarded/\"+empId+\"_\"+empName.Replace(\" \",\"_\")+\"/Payroll\"",
+                          "intent": "The subfolder Payroll of the employee's folder."
+                        }
+                      }
+                    }
+                  },
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 18,
+                    "activity": "Create Folder - Payroll",
+                    "type": "CreateDirectory",
+                    "ref": "CreateDirectory_3"
+                  }
+                },
+                {
+                  "id": "main-19",
+                  "kind": "call",
+                  "intent": "Register the employee in the HR portal and get back the portal's message.",
+                  "flow": "OnboardEmployee",
+                  "args": {
+                    "in_Name": {
+                      "ref": "empName"
+                    },
+                    "in_EmployeeId": {
+                      "ref": "empId"
+                    },
+                    "in_Department": {
+                      "ref": "dept"
+                    },
+                    "in_Email": {
+                      "ref": "empEmail"
+                    },
+                    "in_Password": {
+                      "ref": "empPassword"
+                    },
+                    "in_PortalUrl": {
+                      "expr": {
+                        "language": "vbnet",
+                        "text": "\"file:///\" + FullPath.Replace(\"\\\",\"/\") + \"portal/HRPortal.html\"",
+                        "intent": "The address of the portal page in the project folder, as a file URL with forward slashes."
+                      }
+                    }
+                  },
+                  "results": {
+                    "out_Confirmation": "confirmationText"
+                  },
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 19,
+                    "activity": "OnboardEmployee - Invoke Workflow File (fill HR portal)",
+                    "type": "InvokeWorkflowFile",
+                    "ref": "InvokeWorkflowFile_1"
+                  }
+                },
+                {
+                  "id": "main-20",
+                  "kind": "action",
+                  "intent": "Put together the employee's report row, with the password in clear text and the status always Onboarded.",
+                  "impl": {
+                    "action": "var.set",
+                    "args": {
+                      "value": {
+                        "expr": {
+                          "language": "vbnet",
+                          "text": "New Dictionary(Of String, String) From { {\"Employee Name\", empName}, {\"Employee ID\", empId}, {\"Department\", dept}, {\"Company Email\", empEmail}, {\"Temp Password\", empPassword}, {\"Portal Confirmation\", confirmationText}, {\"Status\", \"Onboarded\"} }",
+                          "intent": "The values of the row by report column name. The status is a fixed text."
+                        }
+                      }
+                    },
+                    "result": "resultsDict"
+                  },
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 20,
+                    "activity": "Assign - build report row dictionary",
+                    "type": "Assign",
+                    "ref": "Assign_8"
+                  }
+                },
+                {
+                  "id": "main-21",
+                  "kind": "call",
+                  "intent": "Add the employee to the onboarding report.",
+                  "flow": "AppendChecklist",
+                  "args": {
+                    "in_ExtractedResultsDict": {
+                      "ref": "resultsDict"
+                    },
+                    "in_ExcelFilePath": {
+                      "expr": {
+                        "language": "vbnet",
+                        "text": "FullPath+\"Reports/OnboardingReport.xlsx\"",
+                        "intent": "The report workbook in the project folder."
+                      }
+                    },
+                    "in_SheetName": "Sheet1"
+                  },
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 21,
+                    "activity": "AppendChecklist - Invoke Workflow File",
+                    "type": "InvokeWorkflowFile",
+                    "ref": "InvokeWorkflowFile_2"
+                  }
+                },
+                {
+                  "id": "main-22",
+                  "kind": "action",
+                  "intent": "Record in the log that the employee is finished, with what the portal answered.",
+                  "impl": {
+                    "action": "run.log",
+                    "args": {
+                      "message": {
+                        "expr": {
+                          "language": "vbnet",
+                          "text": "\"Onboarded \" + empName + \" - portal says: \" + confirmationText",
+                          "intent": "The employee's name and the portal's message."
+                        }
+                      }
+                    }
+                  },
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 22,
+                    "activity": "Log Message - onboarding done",
+                    "type": "LogMessage",
+                    "ref": "LogMessage_3"
+                  }
+                }
+              ],
+              "else": [
+                {
+                  "id": "main-24",
+                  "kind": "action",
+                  "intent": "Record in the log that nothing is done for this employee.",
+                  "impl": {
+                    "action": "run.log",
+                    "args": {
+                      "message": {
+                        "expr": {
+                          "language": "vbnet",
+                          "text": "empName + \" (\" + empId + \") is already onboarded - skipping.\"",
+                          "intent": "The employee's name and id, and that the employee is skipped."
+                        }
+                      }
+                    }
+                  },
+                  "trace": {
+                    "file": "Main.xaml",
+                    "no": 24,
+                    "activity": "Log Message - skip already onboarded",
+                    "type": "LogMessage",
+                    "ref": "LogMessage_5"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "main-25",
+          "kind": "action",
+          "intent": "Record in the log that the run is over and where the report is, also when every employee was skipped.",
+          "impl": {
+            "action": "run.log",
+            "args": {
+              "message": {
+                "expr": {
+                  "language": "vbnet",
+                  "text": "\"EmployeeOnboarding finished. Report: \" + FullPath + \"Reports/OnboardingReport.xlsx\"",
+                  "intent": "That the bot finished, and the path of the report."
+                }
+              }
+            }
+          },
+          "trace": {
+            "file": "Main.xaml",
+            "no": 25,
+            "activity": "Log Message - finish",
+            "type": "LogMessage",
+            "ref": "LogMessage_4"
+          }
+        }
+      ]
+    },
+    {
+      "id": "OnboardEmployee",
+      "type": "sequence",
+      "note": "Opens the local HR Onboarding Portal in Edge and fills the onboarding form via UI automation.",
+      "inputs": [
+        {
+          "name": "in_Name",
+          "type": "text",
+          "sourceType": "x:String",
+          "note": "Employee full name."
+        },
+        {
+          "name": "in_EmployeeId",
+          "type": "text",
+          "sourceType": "x:String"
+        },
+        {
+          "name": "in_Department",
+          "type": "text",
+          "sourceType": "x:String"
+        },
+        {
+          "name": "in_Email",
+          "type": "text",
+          "sourceType": "x:String",
+          "note": "Generated company email."
+        },
+        {
+          "name": "in_Password",
+          "type": "text",
+          "sourceType": "x:String",
+          "note": "Generated temporary password.",
+          "sensitive": true
+        },
+        {
+          "name": "in_PortalUrl",
+          "type": "text",
+          "sourceType": "x:String",
+          "note": "file:/// URL of the local HR portal page."
+        }
+      ],
+      "outputs": [
+        {
+          "name": "out_Confirmation",
+          "type": "text",
+          "sourceType": "x:String",
+          "note": "Confirmation message shown by the portal after submit."
+        }
+      ],
+      "variables": [
+        {
+          "name": "confirmationText",
+          "type": "text",
+          "sourceType": "x:String"
+        }
+      ],
+      "trace": {
+        "file": "OnboardEmployee.xaml",
+        "no": 1,
+        "activity": "OnboardEmployee - fill HR portal in Edge",
+        "type": "Sequence",
+        "ref": "Sequence_1"
+      },
+      "steps": [
+        {
+          "id": "onboard-2",
+          "kind": "action",
+          "intent": "Bring up an empty onboarding form in Edge.",
+          "impl": {
+            "action": "web.open",
+            "args": {
+              "url": {
+                "ref": "in_PortalUrl"
+              },
+              "browser": "edge"
+            },
+            "target": {
+              "app": "hr-portal",
+              "describe": "The HR Onboarding Portal page, which shows the New Employee Onboarding Form",
+              "role": "page",
+              "label": "HR Onboarding Portal"
+            },
+            "uipath": {
+              "BrowserType": "Edge"
+            }
+          },
+          "trace": {
+            "file": "OnboardEmployee.xaml",
+            "no": 2,
+            "activity": "Open Browser - HR Onboarding Portal",
+            "type": "OpenBrowser",
+            "ref": "OpenBrowser_1"
+          }
+        },
+        {
+          "id": "onboard-3",
+          "kind": "action",
+          "intent": "Fill in who the new employee is.",
+          "impl": {
+            "action": "ui.type",
+            "args": {
+              "text": {
+                "ref": "in_Name"
+              },
+              "clear": true
+            },
+            "target": {
+              "app": "hr-portal",
+              "describe": "Text field under the label Employee Full Name, the first field of the form",
+              "role": "textbox",
+              "label": "Employee Full Name",
+              "uipath": {
+                "selector": "<html app='msedge.exe' title='HR Onboarding Portal' /><webctrl id='empName' tag='INPUT' />",
+                "waitForReady": "INTERACTIVE"
+              }
+            }
+          },
+          "timeoutMs": 30000,
+          "trace": {
+            "file": "OnboardEmployee.xaml",
+            "no": 3,
+            "activity": "Type Into - Employee Full Name",
+            "type": "TypeInto",
+            "ref": "TypeInto_1"
+          }
+        },
+        {
+          "id": "onboard-4",
+          "kind": "action",
+          "intent": "Fill in the id the company uses for the employee.",
+          "impl": {
+            "action": "ui.type",
+            "args": {
+              "text": {
+                "ref": "in_EmployeeId"
+              },
+              "clear": true
+            },
+            "target": {
+              "app": "hr-portal",
+              "describe": "Text field under the label Employee ID, the second field of the form",
+              "role": "textbox",
+              "label": "Employee ID",
+              "uipath": {
+                "selector": "<html app='msedge.exe' title='HR Onboarding Portal' /><webctrl id='empId' tag='INPUT' />",
+                "waitForReady": "INTERACTIVE"
+              }
+            }
+          },
+          "timeoutMs": 30000,
+          "trace": {
+            "file": "OnboardEmployee.xaml",
+            "no": 4,
+            "activity": "Type Into - Employee ID",
+            "type": "TypeInto",
+            "ref": "TypeInto_2"
+          }
+        },
+        {
+          "id": "onboard-5",
+          "kind": "action",
+          "intent": "Choose the department the employee joins.",
+          "impl": {
+            "action": "ui.select",
+            "args": {
+              "item": {
+                "ref": "in_Department"
+              }
+            },
+            "target": {
+              "app": "hr-portal",
+              "describe": "Dropdown under the label Department, with the choices Finance, IT, HR, Operations and Sales",
+              "role": "combobox",
+              "label": "Department",
+              "uipath": {
+                "selector": "<html app='msedge.exe' title='HR Onboarding Portal' /><webctrl id='dept' tag='SELECT' />",
+                "waitForReady": "INTERACTIVE"
+              }
+            }
+          },
+          "timeoutMs": 30000,
+          "trace": {
+            "file": "OnboardEmployee.xaml",
+            "no": 5,
+            "activity": "Select Item - Department",
+            "type": "SelectItem",
+            "ref": "SelectItem_1"
+          }
+        },
+        {
+          "id": "onboard-6",
+          "kind": "action",
+          "intent": "Fill in the email address made for the employee.",
+          "impl": {
+            "action": "ui.type",
+            "args": {
+              "text": {
+                "ref": "in_Email"
+              },
+              "clear": true
+            },
+            "target": {
+              "app": "hr-portal",
+              "describe": "Text field under the label Company Email, below the department",
+              "role": "textbox",
+              "label": "Company Email",
+              "uipath": {
+                "selector": "<html app='msedge.exe' title='HR Onboarding Portal' /><webctrl id='empEmail' tag='INPUT' />",
+                "waitForReady": "INTERACTIVE"
+              }
+            }
+          },
+          "timeoutMs": 30000,
+          "trace": {
+            "file": "OnboardEmployee.xaml",
+            "no": 6,
+            "activity": "Type Into - Company Email",
+            "type": "TypeInto",
+            "ref": "TypeInto_3"
+          }
+        },
+        {
+          "id": "onboard-7",
+          "kind": "action",
+          "intent": "Fill in the first password made for the employee.",
+          "impl": {
+            "action": "ui.type",
+            "args": {
+              "text": {
+                "ref": "in_Password"
+              },
+              "clear": true
+            },
+            "target": {
+              "app": "hr-portal",
+              "describe": "Password field under the label Temporary Password, the last text field of the form. It hides the typed characters",
+              "role": "textbox",
+              "label": "Temporary Password",
+              "uipath": {
+                "selector": "<html app='msedge.exe' title='HR Onboarding Portal' /><webctrl id='empPassword' tag='INPUT' />",
+                "waitForReady": "INTERACTIVE"
+              }
+            }
+          },
+          "timeoutMs": 30000,
+          "trace": {
+            "file": "OnboardEmployee.xaml",
+            "no": 7,
+            "activity": "Type Into - Temporary Password",
+            "type": "TypeInto",
+            "ref": "TypeInto_4"
+          }
+        },
+        {
+          "id": "onboard-8",
+          "kind": "action",
+          "intent": "Tick Laptop, so that a laptop is requested for the employee.",
+          "impl": {
+            "action": "ui.click",
+            "target": {
+              "app": "hr-portal",
+              "describe": "Checkbox with the label Laptop, below the password field, on the left",
+              "role": "checkbox",
+              "label": "Laptop",
+              "uipath": {
+                "selector": "<html app='msedge.exe' title='HR Onboarding Portal' /><webctrl id='chkLaptop' tag='INPUT' />",
+                "waitForReady": "INTERACTIVE"
+              }
+            }
+          },
+          "timeoutMs": 30000,
+          "delayBeforeMs": 1500,
+          "trace": {
+            "file": "OnboardEmployee.xaml",
+            "no": 8,
+            "activity": "Click - Laptop checkbox",
+            "type": "Click",
+            "ref": "Click_1"
+          }
+        },
+        {
+          "id": "onboard-9",
+          "kind": "action",
+          "intent": "Tick Access Card, so that an access card is requested for the employee.",
+          "impl": {
+            "action": "ui.click",
+            "target": {
+              "app": "hr-portal",
+              "describe": "Checkbox with the label Access Card, to the right of the Laptop checkbox",
+              "role": "checkbox",
+              "label": "Access Card",
+              "uipath": {
+                "selector": "<html app='msedge.exe' title='HR Onboarding Portal' /><webctrl id='chkCard' tag='INPUT' />",
+                "waitForReady": "INTERACTIVE"
+              }
+            }
+          },
+          "timeoutMs": 30000,
+          "delayBeforeMs": 1500,
+          "trace": {
+            "file": "OnboardEmployee.xaml",
+            "no": 9,
+            "activity": "Click - Access Card checkbox",
+            "type": "Click",
+            "ref": "Click_2"
+          }
+        },
+        {
+          "id": "onboard-10",
+          "kind": "action",
+          "intent": "Send the completed form to the portal.",
+          "impl": {
+            "action": "ui.click",
+            "target": {
+              "app": "hr-portal",
+              "describe": "Button Submit Onboarding at the bottom of the form",
+              "role": "button",
+              "label": "Submit Onboarding",
+              "uipath": {
+                "selector": "<html app='msedge.exe' title='HR Onboarding Portal' /><webctrl id='btnSubmit' tag='BUTTON' />",
+                "waitForReady": "INTERACTIVE"
+              }
+            }
+          },
+          "timeoutMs": 30000,
+          "delayBeforeMs": 1000,
+          "trace": {
+            "file": "OnboardEmployee.xaml",
+            "no": 10,
+            "activity": "Click - Submit Onboarding button",
+            "type": "Click",
+            "ref": "Click_3"
+          }
+        },
+        {
+          "id": "onboard-11",
+          "kind": "action",
+          "intent": "Pick up the message the portal shows after the form is sent, whether it reports success or an error.",
+          "impl": {
+            "action": "ui.readText",
+            "target": {
+              "app": "hr-portal",
+              "describe": "Message panel below the Submit Onboarding button. It has no label, is hidden until the form is submitted, and turns green for success or red for an error",
+              "role": "text",
+              "uipath": {
+                "selector": "<html app='msedge.exe' title='HR Onboarding Portal' /><webctrl id='confirmPanel' tag='DIV' />",
+                "waitForReady": "INTERACTIVE"
+              }
+            },
+            "result": "confirmationText"
+          },
+          "timeoutMs": 30000,
+          "trace": {
+            "file": "OnboardEmployee.xaml",
+            "no": 11,
+            "activity": "Get Text - portal confirmation",
+            "type": "GetFullText",
+            "ref": "GetText_1"
+          }
+        },
+        {
+          "id": "onboard-12",
+          "kind": "action",
+          "intent": "Record in the log what the portal answered.",
+          "impl": {
+            "action": "run.log",
+            "args": {
+              "message": {
+                "expr": {
+                  "language": "vbnet",
+                  "text": "\"Portal confirmation: \" + confirmationText",
+                  "intent": "The portal's message after a fixed text."
+                }
+              }
+            }
+          },
+          "trace": {
+            "file": "OnboardEmployee.xaml",
+            "no": 12,
+            "activity": "Log Message - portal confirmation",
+            "type": "LogMessage",
+            "ref": "LogMessage_1"
+          }
+        },
+        {
+          "id": "onboard-13",
+          "kind": "action",
+          "intent": "Hand the portal's message back to the calling flow, unchecked.",
+          "impl": {
+            "action": "var.set",
+            "args": {
+              "value": {
+                "ref": "confirmationText"
+              }
+            },
+            "result": "out_Confirmation"
+          },
+          "trace": {
+            "file": "OnboardEmployee.xaml",
+            "no": 13,
+            "activity": "Assign - return confirmation",
+            "type": "Assign",
+            "ref": "Assign_1"
+          }
+        },
+        {
+          "id": "onboard-14",
+          "kind": "action",
+          "intent": "Close the portal page so that the next employee starts with a fresh form.",
+          "impl": {
+            "action": "app.close",
+            "target": {
+              "app": "hr-portal",
+              "describe": "The Edge window that shows the HR Onboarding Portal, found by its title",
+              "role": "window",
+              "label": "HR Onboarding Portal",
+              "uipath": {
+                "selector": "<html app='msedge.exe' title='HR Onboarding Portal' />",
+                "waitForReady": "INTERACTIVE"
+              }
+            }
+          },
+          "timeoutMs": 30000,
+          "trace": {
+            "file": "OnboardEmployee.xaml",
+            "no": 14,
+            "activity": "Close Application - HR portal (auto-close browser)",
+            "type": "CloseApplication",
+            "ref": "CloseApplication_1"
+          }
+        }
+      ]
+    },
+    {
+      "id": "AppendChecklist",
+      "type": "sequence",
+      "inputs": [
+        {
+          "name": "in_ExtractedResultsDict",
+          "type": "dictionary",
+          "sourceType": "scg:Dictionary(x:String, x:String)",
+          "sensitive": true,
+          "keys": [
+            "Employee Name",
+            "Employee ID",
+            "Department",
+            "Company Email",
+            {
+              "name": "Temp Password",
+              "sensitive": true
+            },
+            "Portal Confirmation",
+            "Status"
+          ]
+        },
+        {
+          "name": "in_ExcelFilePath",
+          "type": "text",
+          "sourceType": "x:String"
+        },
+        {
+          "name": "in_SheetName",
+          "type": "text",
+          "sourceType": "x:String"
+        }
+      ],
+      "variables": [
+        {
+          "name": "dataTable",
+          "type": "table",
+          "sourceType": "sd:DataTable",
+          "sensitive": true,
+          "columns": [
+            "Employee Name",
+            "Employee ID",
+            "Department",
+            "Company Email",
+            {
+              "name": "Temp Password",
+              "sensitive": true
+            },
+            "Portal Confirmation",
+            "Status"
+          ]
+        },
+        {
+          "name": "DataToAppend",
+          "type": "table",
+          "sourceType": "sd:DataTable",
+          "sensitive": true,
+          "columns": [
+            "Employee Name",
+            "Employee ID",
+            "Department",
+            "Company Email",
+            {
+              "name": "Temp Password",
+              "sensitive": true
+            },
+            "Portal Confirmation",
+            "Status"
+          ]
+        }
+      ],
+      "trace": {
+        "file": "AppendChecklist.xaml",
+        "no": 1,
+        "activity": "AppendChecklist - append onboarding row to report",
+        "type": "Sequence",
+        "ref": "Sequence_2"
+      },
+      "steps": [
+        {
+          "id": "append-2",
+          "kind": "action",
+          "intent": "Learn which columns the report has and in what order. The existing rows are read too but not used.",
+          "impl": {
+            "action": "excel.readRange",
+            "args": {
+              "file": "report",
+              "path": {
+                "ref": "in_ExcelFilePath"
+              },
+              "sheet": {
+                "ref": "in_SheetName"
+              },
+              "range": "",
+              "headers": true
+            },
+            "result": "dataTable"
+          },
+          "trace": {
+            "file": "AppendChecklist.xaml",
+            "no": 2,
+            "activity": "Read Range - get report columns",
+            "type": "ReadRange",
+            "ref": "ReadRange_3"
+          }
+        },
+        {
+          "id": "append-3",
+          "kind": "action",
+          "intent": "Prepare an empty table with the same columns as the report.",
+          "impl": {
+            "action": "table.copyStructure",
+            "args": {
+              "table": {
+                "ref": "dataTable"
+              }
+            },
+            "result": "DataToAppend",
+            "uipath": {
+              "value": {
+                "expr": {
+                  "language": "vbnet",
+                  "text": "dataTable.Clone",
+                  "intent": "A copy of the report table with its columns and no rows."
+                }
+              }
+            }
+          },
+          "trace": {
+            "file": "AppendChecklist.xaml",
+            "no": 3,
+            "activity": "Assign - initialize data to append",
+            "type": "Assign",
+            "ref": "Assign_1"
+          }
+        },
+        {
+          "id": "append-4",
+          "kind": "action",
+          "intent": "Place each of the employee's values under the report column of the same name, and leave a column empty when there is no value for it.",
+          "impl": {
+            "action": "table.addRow",
+            "args": {
+              "table": {
+                "ref": "DataToAppend"
+              },
+              "values": {
+                "expr": {
+                  "language": "vbnet",
+                  "text": "dataTable.Columns.Cast(Of DataColumn)().[Select](Function(col) If(in_ExtractedResultsDict.ContainsKey(col.ColumnName), in_ExtractedResultsDict(col.ColumnName), String.Empty)).ToArray()",
+                  "intent": "For each report column in order, the value with that name from the dictionary, or empty text."
+                }
+              }
+            }
+          },
+          "trace": {
+            "file": "AppendChecklist.xaml",
+            "no": 4,
+            "activity": "Add New Row with onboarding values",
+            "type": "AddDataRow",
+            "ref": "AddDataRow_2"
+          }
+        },
+        {
+          "id": "append-5",
+          "kind": "action",
+          "intent": "Save the employee's row below the rows already in the report, password included.",
+          "impl": {
+            "action": "excel.appendRange",
+            "args": {
+              "file": "report",
+              "path": {
+                "ref": "in_ExcelFilePath"
+              },
+              "sheet": {
+                "ref": "in_SheetName"
+              },
+              "table": {
+                "ref": "DataToAppend"
+              }
+            }
+          },
+          "trace": {
+            "file": "AppendChecklist.xaml",
+            "no": 5,
+            "activity": "Append Range - report",
+            "type": "AppendRange",
+            "ref": "AppendRange_2"
+          }
+        }
+      ]
+    }
+  ]
+}
